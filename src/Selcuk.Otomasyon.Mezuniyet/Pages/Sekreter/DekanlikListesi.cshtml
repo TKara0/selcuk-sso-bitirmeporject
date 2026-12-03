@@ -35,7 +35,7 @@ else
 }
 @if (Model.FakulteAdaylari?.Count > 0 || (Model.FakulteAdaylari is null && Model.Gonderilecekler.Count > 0))
 {
-    <form method="post" class="dugmeler">
+    <form method="post" class="dugmeler dekanlik-gonder">
         <button type="submit" class="dugme dugme-uygulama">Listeyi dekanlığa gönder</button>
         <p class="ipucu">Temsili: liste gönderilmez, yalnızca işlem mesajı gösterilir.</p>
     </form>

@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
 Son güncelleme: 2026-12-03 (R18, Mezuniyet aday tablosunun sığdırılması).
-Son commit: bu belgeyi içeren "Mezuniyet adayları tablosunun sığdırılması" (öncesi `b515ca2`); hash için `git log -1`.
+Son commit: bu belgeyi içeren "Dekanlık listesinde gönder düğmesinin altına boşluk" (öncesi `b3175fe`); hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -50,6 +50,7 @@ Dal `main`.
 - Mezuniyet "Mezuniyet adayları" (Melez ve Mock): sütunlar birleştirildi, düğmeler yan yana ("Onayla", "Eksik"),
   stiller yalnızca `.aday-tablosu` (Mezuniyet `site.css`). 1280 ve 1440 px'te yatay kaydırma yok (KNOWN_ISSUES R33).
 - "Dekanlığa gidecek liste" ve "Gelen mezuniyet listeleri" ölçüldü: 1280 ve 1440 px'te taşma yok, değişmedi.
+- "Dekanlığa gidecek liste": gönder düğmesinin altına boşluk (`.dekanlik-gonder`). Bu ekranın depoda görüntüsü yok.
 - Testler: 1129 → 1131; hiçbiri silinmedi veya değiştirilmedi.
 
 ## Önceki adım (R17, kapanış)
