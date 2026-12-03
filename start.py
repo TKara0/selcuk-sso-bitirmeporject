@@ -22,6 +22,11 @@ olan hiçbir değeri değiştirmez. Sertifikayı kendiliğinden güvenilir yapma
 Tek istisna TEST_KULLANICILARI.md'dir (her başlatmada ve --hesaplar ile üretilir): yalnızca altı gösterim hesabının
 (GOSTERIM_HESAPLARI; kurgusal, yalnızca yerel Development) şifreleri user-secrets'tan bu yerel dosyaya yazılır; konsola
 yazılmaz. Dosya git'te yok sayılmıyorsa (`git check-ignore`) yazılmaz.
+
+Kurumsal hesapla giriş (Development'ta KurumsalHesap:Mod = TestApi): ön kontrol fakülte test API'sine GET /health
+atar (ulaşılamazsa yalnızca uyarır). TEST_KULLANICILARI.md'ye kurumsal örnek hesap satırı yazılır; örnek şifre bu
+betikte durmaz, API'nin herkese açık belgesinden (GET /openapi.json) okunup yalnızca o dosyaya yazılır. Hiçbir e-posta
+veya şifre API'ye gönderilmez.
 """
 from __future__ import annotations
 
@@ -81,6 +86,8 @@ GOSTERIM_HESAPLARI = {
     "Komisyon": ("Komisyon üyesi", "Test Komisyon Üyesi"),
 }
 ONERILEN_HESAPLAR = ("Ogrenci2", "BolumBaskani")
+# Fakülte test API'sinin belgelenmiş tek örnek hesabı (kurgusal). Şifresi burada tutulmaz.
+KURUMSAL_ORNEK_EPOSTA = "ekaraca@selcuk.edu.tr"
 
 # Uygulama (run-all.ps1 adı) -> kimlik sunucusundaki istemci anahtarı. Kimlik sunucusunda
 # `Istemciler:<anahtar>:ClientSecret`, uygulamada `Kimlik:ClientSecret` aynı değerde olmalıdır.
@@ -302,6 +309,48 @@ def veritabani_kontrol() -> tuple[bool, str]:
     return "VAR" in cikti, ad
 
 
+def kurumsal_api_adresi() -> str | None:
+    """Development ayarında KurumsalHesap:Mod = TestApi ise API'nin https adresi; değilse None."""
+    ayar: dict = {}
+    for ad in ("appsettings.json", "appsettings.Development.json"):
+        try:
+            ayar.update(json.loads((KOK / IDENTITY_PROJESI / ad).read_text(encoding="utf-8-sig")).get("KurumsalHesap") or {})
+        except (OSError, json.JSONDecodeError, AttributeError):
+            return None
+    adres = str(ayar.get("ApiAdresi") or "").rstrip("/")
+    return adres if ayar.get("Mod") == "TestApi" and adres.startswith("https://") else None
+
+
+def kurumsal_getir(adres: str, yol: str) -> dict | None:
+    """Fakülte test API'sinden GET (sertifika doğrulanır, yönlendirme izlenmez); alınamazsa None."""
+
+    class YonlendirmeYok(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):  # noqa: D401
+            return None
+
+    try:
+        with urllib.request.build_opener(YonlendirmeYok).open(f"{adres}/{yol}", timeout=5) as yanit:
+            veri = json.load(yanit)
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    return veri if isinstance(veri, dict) else None
+
+
+def kurumsal_ornek_satiri() -> str | None:
+    """TEST_KULLANICILARI.md'deki kurumsal örnek hesap satırı; kurumsal giriş kapalıysa None."""
+    adres = kurumsal_api_adresi()
+    if adres is None:
+        return None
+    sifre = None
+    try:
+        ornekler = kurumsal_getir(adres, "openapi.json")["components"]["schemas"]["HesapDogrulamaIstegi"]["examples"]
+        sifre = next(str(o["sifre"]) for o in ornekler if o.get("eposta") == KURUMSAL_ORNEK_EPOSTA)
+    except (KeyError, TypeError, AttributeError, StopIteration):
+        pass
+    son = f"şifre: `{sifre}` (API'nin herkese açık örneği)" if sifre else f"şifre API belgesindeki örnekte: {adres}/docs"
+    return f"Kurumsal örnek hesap: {KURUMSAL_ORNEK_EPOSTA} (bölüm başkanı rolü yerel eşlemeden) · {son}"
+
+
 def on_kontrol(uygulamalar: list[dict]) -> bool:
     yaz("Ön kontrol")
     hepsi = True
@@ -366,6 +415,14 @@ def on_kontrol(uygulamalar: list[dict]) -> bool:
         eksik("Şu portlar dolu: " + ", ".join(f"{u['port']} ({u['ad']})" for u in dolu),
               "Çalışan uygulamayı sen kapat (start.py başkasının işlemlerini kapatmaz); start.py ile başlattıysan: python start.py --durdur")
         hepsi = False
+
+    # Yalnızca bilgi: API'ye ulaşılamazsa kurumsal giriş çalışmaz ama başlatma durmaz (yerel hesaplar etkilenmez).
+    adres = kurumsal_api_adresi()
+    if adres is not None:
+        if (kurumsal_getir(adres, "health") or {}).get("durum") == "calisiyor":
+            tamam(f"Fakülte test API'si ({adres})")
+        else:
+            uyari(f"Fakülte test API'si yanıt vermiyor ({adres}); kurumsal hesapla giriş çalışmaz, yerel hesaplar çalışır")
     yaz()
     return hepsi
 
@@ -373,7 +430,7 @@ def on_kontrol(uygulamalar: list[dict]) -> bool:
 # ---------------------------------------------------------------------------------------------------------------
 # TEST_KULLANICILARI.md
 
-def hesap_listesi_metni(sirlar: dict[str, str]) -> str:
+def hesap_listesi_metni(sirlar: dict[str, str], kurumsal_satiri: str | None = None) -> str:
     """Dosyanın içeriği. Kullanıcı ve roller TEST_KULLANICILARI'ndan, şifreler kimlik sunucusunun user-secrets'ından."""
     kullanicilar = {anahtar: (ad, roller) for anahtar, ad, roller in TEST_KULLANICILARI}
     satirlar = [
@@ -398,6 +455,8 @@ def hesap_listesi_metni(sirlar: dict[str, str]) -> str:
         isaret = "★ " if anahtar in ONERILEN_HESAPLAR else ""
         satirlar.append(f"| {isaret}{kategori} | `{kullanici}` | {gorunen_ad} | {', '.join(roller)} "
                         f"| {', '.join(gorulen)} | {sifre} |")
+    if kurumsal_satiri:
+        satirlar += ["", kurumsal_satiri]
     satirlar += [
         "",
         f"**Giriş adresi:** {KIMLIK_ADRESI} (önce `python start.py`).",
@@ -424,7 +483,8 @@ def hesaplari_yaz() -> bool:
               f".gitignore'da '{HESAP_DOSYASI.name}' satırı olmalı ve dosya git'e eklenmemiş olmalı.")
         return False
     try:
-        HESAP_DOSYASI.write_text(hesap_listesi_metni(secrets_oku(IDENTITY_PROJESI)), encoding="utf-8")
+        metin = hesap_listesi_metni(secrets_oku(IDENTITY_PROJESI), kurumsal_ornek_satiri())
+        HESAP_DOSYASI.write_text(metin, encoding="utf-8")
     except OSError as hata:
         uyari(f"{HESAP_DOSYASI.name} yazılamadı ({type(hata).__name__}).")
         return False

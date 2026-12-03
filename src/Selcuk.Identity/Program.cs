@@ -11,6 +11,7 @@ using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Eposta;
 using Selcuk.Identity.Hesap;
+using Selcuk.Identity.Kurumsal;
 using Selcuk.Identity.Oidc;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -116,6 +117,25 @@ builder.Services.AddScoped<SifreDegisikligi>();
 builder.Services.AddScoped<RolDegisikligiIslemi>();
 builder.Services.AddScoped<IkiAdimIslemleri>();
 builder.Services.AddHizSiniri(builder.Configuration, builder.Environment);
+
+// Kurumsal hesapla giriş (KurumsalHesap): şifreyi fakülte test API'si doğrular. Varsayılan kapalı. İstemci yönlendirme
+// izlemez, yalnızca yapılandırılmış sunucuya istek atabilir ve hiçbir istek/yanıt loglamaz.
+builder.Services.AddSingleton(sp => KurumsalHesapAyarlari.Oku(sp.GetRequiredService<IConfiguration>(),
+    sp.GetRequiredService<IHostEnvironment>()));
+builder.Services.AddTransient<YalnizApiSunucusu>();
+builder.Services.AddHttpClient(KurumsalApiIstemcisi.HttpIstemciAdi, (sp, client) =>
+    {
+        var ayarlar = sp.GetRequiredService<KurumsalHesapAyarlari>();
+        client.BaseAddress = ayarlar.ApiAdresi;
+        client.Timeout = ayarlar.ZamanAsimi;
+        client.MaxResponseContentBufferSize = 1024 * 1024;
+    })
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+    .AddHttpMessageHandler<YalnizApiSunucusu>()
+    .RemoveAllLoggers();
+builder.Services.AddScoped<KurumsalApiIstemcisi>();
+builder.Services.AddScoped<KurumsalOturumAcici>();
+builder.Services.AddScoped<KurumsalGiris>();
 
 // Var olmayan kullanıcı adı ve kullanılmış TOTP kodları için anahtarlı özet (HMAC-SHA256). Anahtar Development dışında
 // zorunludur; yoksa uygulama açılmaz (aşağıda, Build'den hemen sonra çözümlenir).
@@ -272,6 +292,8 @@ var app = builder.Build();
 
 // Fail fast: HMAC anahtarı eksik veya geçersizse ilk istekte değil, açılışta dur.
 app.Services.GetRequiredService<AnahtarliOzet>();
+// Kurumsal hesap ayarları da açılışta doğrulanır.
+app.Services.GetRequiredService<KurumsalHesapAyarlari>();
 
 // İlk sırada: istek sınırı ve denetim kaydı gerçek istemci IP'sini görsün.
 app.UseForwardedHeaders();

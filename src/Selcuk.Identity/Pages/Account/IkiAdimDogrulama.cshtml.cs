@@ -28,6 +28,8 @@ public class IkiAdimDogrulamaModel(
 {
     public const string KodHatasiMesaji = "Kod doğrulanamadı. Uygulamadaki güncel 6 haneli kodu gir.";
     public const string OnayHatasiMesaji = "Şifre veya doğrulama kodu hatalı. İkisini de kontrol edip tekrar dene.";
+    public const string KurumsalServisYokMesaji =
+        "Kurumsal hesap doğrulama servisine şu an ulaşılamıyor. Daha sonra tekrar dene.";
     public const string KilitliMesaji =
         "Çok fazla hatalı deneme yapıldı, hesabın geçici olarak kilitlendi. Biraz bekleyip tekrar dene.";
 
@@ -173,6 +175,12 @@ public class IkiAdimDogrulamaModel(
         if (sonuc == IkiAdimIslemleri.DogrulamaSonucu.Gecerli)
         {
             return true;
+        }
+
+        if (sonuc == IkiAdimIslemleri.DogrulamaSonucu.ServisYok)
+        {
+            ModelState.AddModelError(string.Empty, KurumsalServisYokMesaji);
+            return false;
         }
 
         var kilitli = sonuc == IkiAdimIslemleri.DogrulamaSonucu.Kilitli;

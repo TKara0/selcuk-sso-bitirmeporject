@@ -7,6 +7,7 @@ using QRCoder;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Eposta;
+using Selcuk.Identity.Kurumsal;
 using Selcuk.Identity.Oidc;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -46,7 +47,8 @@ public sealed class IkiAdimIslemleri(
     TokenIptali tokenIptali,
     EpostaKuyrugu eposta,
     DenetimKaydedici denetim,
-    TimeProvider zaman)
+    TimeProvider zaman,
+    KurumsalApiIstemcisi kurumsalApi)
 {
     /// <summary>Doğrulayıcı uygulamada hesabın yanında görünen ad (otpauth URI'sindeki issuer).</summary>
     public const string Issuer = "Selcuk SSO (Test)";
@@ -58,6 +60,9 @@ public sealed class IkiAdimIslemleri(
         Gecerli,
         Hatali,
         Kilitli,
+
+        /// <summary>Kurumsal hesabın şifresi sorulamadı; deneme sayılmaz.</summary>
+        ServisYok,
     }
 
     /// <summary>Kullanıcının rolü 2FA gerektiriyor ve 2FA'sı kapalıysa true: kurulum bitene kadar token verilmez.</summary>
@@ -109,7 +114,17 @@ public sealed class IkiAdimIslemleri(
             return DogrulamaSonucu.Kilitli;
         }
 
-        var sifreDogru = !string.IsNullOrEmpty(sifre) && await userManager.CheckPasswordAsync(user, sifre);
+        bool sifreDogru;
+        try
+        {
+            sifreDogru = !string.IsNullOrEmpty(sifre) && await SifreDogruMuAsync(user, sifre);
+        }
+        catch (KurumsalServisException ex)
+        {
+            denetim.Ekle(DenetimOlayi.KurumsalServisHatasi, DenetimSonucu.Basarisiz, user.Id, ayrinti: $"neden={ex.Neden}");
+            return DogrulamaSonucu.ServisYok;
+        }
+
         var kodDogru = sifreDogru ? await KoduKullanAsync(user, kod) : await KodDogruMuAsync(user, kod);
         if (sifreDogru && kodDogru)
         {
@@ -119,6 +134,16 @@ public sealed class IkiAdimIslemleri(
         await HataliDenemeAsync(user, "neden=sifre-veya-kod-hatali");
         return await userManager.IsLockedOutAsync(user) ? DogrulamaSonucu.Kilitli : DogrulamaSonucu.Hatali;
     }
+
+    /// <summary>
+    /// Yerel hesapta Identity'nin özet doğrulaması. Yerel şifresi olmayan kurumsal hesapta şifre kurumsal servise sorulur
+    /// (saklanmaz); yoksa bu hesap 2FA'yı kapatamaz ve kurtarma kodlarını yenileyemezdi.
+    /// </summary>
+    private async Task<bool> SifreDogruMuAsync(ApplicationUser user, string sifre) =>
+        user.PasswordHash is null
+            ? sifre.Length <= KurumsalApiIstemcisi.EnUzunSifre
+              && await kurumsalApi.DogrulaAsync(user.Email!.ToLowerInvariant(), sifre, CancellationToken.None)
+            : await userManager.CheckPasswordAsync(user, sifre);
 
     /// <summary>Hatalı deneme sayacını artırır; deneme hesabı kilitlediyse denetim kaydına yazar.</summary>
     public async Task HataliDenemeAsync(ApplicationUser user, string neden)

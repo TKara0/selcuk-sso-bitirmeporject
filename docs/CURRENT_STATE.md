@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-11-26 (R13, test hesapları için yerel liste ve gösterim şifreleri).
-Son commit: bu belgeyi içeren "Test hesapları için yerel liste ve gösterim şifreleri" (öncesi `75b020f`);
+Son güncelleme: 2026-12-03 (R14, fakülte test API'si ile kurumsal hesapla giriş).
+Son commit: bu belgeyi içeren "Fakülte test API'si ile kurumsal hesapla giriş" (öncesi `df69a3f`);
 hash için `git log -1`. Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -14,6 +14,8 @@ hash için `git log -1`. Dal `main`.
 - Tek komutla başlatma: `python start.py` (ön kontrol, `run-all.ps1 -ArkaPlan`, https bekleme, Ctrl+C / `--durdur`;
   `--kurulum` eksik user-secrets'ı üretir; her başlatmada ve `--hesaplar` ile git dışı `TEST_KULLANICILARI.md`). Bkz.
   README > Hızlı başlangıç.
+- Kurumsal hesapla giriş (yalnızca Development, `KurumsalHesap:Mod=TestApi`): üniversite e-postasıyla giriş, şifre
+  fakülte test API'sinde doğrulanır ve saklanmaz; profil ve unvandan gelen roller API'den, görev rolleri yerel eşlemeden.
 - Ortak tasarım sistemi; Demo OBİS (gerçek bir öğrenci bilgi sisteminin sayfa düzenine benzeyen temsili arayüz: mavi şerit,
   sekme çubuğu, 10 öğrenci ve 2 akademisyen sekmesi), Demo Yemekhane, Demo API; on bir bölüm otomasyonunun hepsi hazır (temsili ekran,
   Mock veri): İntibak 5301, Staj 5302, Etik Kurul 5303, Mezuniyet 5304, Bölüm Kurul Karar 5305, Öğrenci Danışmanlık
@@ -31,15 +33,27 @@ hash için `git log -1`. Dal `main`.
 
 ## Doğrulama durumu
 
-- Bu adımda çalıştırıldı ve geçti: `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 .NET test projesi, **978** test), Tek Kapı
-  `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
-- Uçtan uca (R13, yerel): `python start.py` ile 15 uygulama başladı; altı gösterim hesabıyla `TEST_KULLANICILARI.md`'deki
-  şifrelerle giriş yapılıp Uygulamalarım açıldı; veritabanında yalnızca bu altı hesabın şifre özeti değişti; sistem
-  kapatıldı.
-- Kod kapsamı 2026-11-25'te (R12) 18 test projesiyle yeniden ölçüldü: satır %92,1 (10301 / 11180), dal %78,0 (2962 / 3797);
-  tablo 20 kaynak projeyi (Demo OBİS dahil) kapsar, 2026-11-24 değerleri (%91,7 / %77,4) `docs/test-kapsami.md`'de önceki ölçüm notu olarak durur.
+- Bu adımda çalıştırıldı ve geçti: `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 .NET test
+  projesi, **1047** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
+- Uçtan uca (R14, yerel, gerçek test API'si): `python start.py`; `ekaraca@selcuk.edu.tr` ile giriş, Uygulamalarım'da
+  akademisyen, danışman, bölüm başkanı ve kurul üyesi kartları, Hesabım'da API'den gelen ad/fakülte/bölüm, Danışmanlık
+  otomasyonuna şifresiz geçiş, çıkış; bilerek yanlış şifrede genel hata mesajı; sistem kapatıldı. Öğrenci girişi gerçek
+  API'de denenmedi (test şifresi yok).
+- Kod kapsamı R13 ve R14'te yeniden ölçülmedi; son ölçüm 2026-11-25 (R12): satır %92,1 (10301 / 11180), dal %78,0
+  (2962 / 3797) (`docs/test-kapsami.md`).
 
-## Bu adımın değişiklikleri (R13, test hesapları)
+## Bu adımın değişiklikleri (R14, kurumsal hesapla giriş)
+
+- `src/Selcuk.Identity/Kurumsal/` (yeni), giriş sayfası (alan etiketi "Kullanıcı adı veya üniversite e-postası"), üç
+  denetim olayı, `KurumsalHesap` ayarları. Veritabanı şeması değişmedi (hesap `AspNetUserLogins` ile işaretlenir); yeni
+  paket yok.
+- Yerel şifresi olmayan hesapta şifremi unuttum/sıfırlama/değiştirme kapalı; 2FA kapatma ve kod yenileme şifreyi API'ye
+  sorar ([DECISIONS](DECISIONS.md)).
+- `start.py`: test API'si ön kontrol satırı (yalnızca uyarı) ve `TEST_KULLANICILARI.md`'de kurumsal örnek hesap.
+- Otomasyonlar, Demo OBİS ve Demo API API'ye **bağlanmadı** (sonraki adım; [NEXT_TASKS](NEXT_TASKS.md)).
+- Testler: 978 → 1047 (+69 Identity); hiçbiri silinmedi veya değiştirilmedi.
+
+## Önceki adım (R13, test hesapları)
 
 - Altı gösterim hesabı (203011002, hoca.test, baskan.test, sekreter.test, fakultesekreter.test, komisyon.test) bu
   bilgisayarın user-secrets'ında akılda kalır, politikaya uyan şifreler aldı; depoda şifre yok. Diğer hesapların,

@@ -24,7 +24,8 @@ kapsamı alabildiği `Data/Istemciler.cs`'te. Token ömürleri: access 15 dk, re
 `/` Uygulamalarım (kartlar istemci `grup` özelliğine göre h2 başlıklı gruplarda) · `/Account/Login` · `/Account/IkiAdim` · `/Account/EkDogrulama` · `/Account/SifremiUnuttum` ·
 `/Account/SifreSifirla` · `/Account/Hesabim` · `/Account/SifreDegistir` · `/Account/IkiAdimDogrulama` ·
 `/Account/GuvenlikGecmisi` · `/Account/AccessDenied` · `/Hata`. POST'lar antiforgery'lidir; giriş, 2FA, şifre
-sayfaları IP + sayfa başına dakikada 10 POST (aşılırsa 429).
+sayfaları IP + sayfa başına dakikada 10 POST (aşılırsa 429). Giriş alanı kullanıcı adı veya üniversite e-postası kabul
+eder; e-posta yalnızca `KurumsalHesap:Mod=TestApi` iken kurumsal yola gider.
 
 ## Demo API (`https://localhost:5201`)
 
@@ -43,6 +44,22 @@ Parametreyle başka kullanıcı istenemez; `no-store` ve güvenlik başlıkları
 | `/Giris` | GET | Giriş başlatma (`iss` doğrulanır, yanlışsa 400) |
 | `/Cikis` | POST | RP-initiated logout |
 | `/Profilim`, `/Hata`, `/ErisimReddedildi` | GET | Ortak sayfalar |
+
+## Dış servis: fakülte test API'si (kurumsal hesapla giriş)
+
+`https://tf.selcuk.edu.tr/testapi` (`KurumsalHesap:ApiAdresi`; belge `/openapi.json`). Kurgusal veri döndüren test
+servisi, API anahtarı yok. **Yalnızca kimlik sunucusu**, yalnızca Development'ta çağırır; otomatik testler sahte
+handler kullanır.
+
+| Uç nokta | Method | Ne zaman | Kullanılan alanlar |
+|---|---|---|---|
+| `/hesap/dogrula` | POST `{ eposta, sifre }` | Her kurumsal giriş; kurumsal hesapta 2FA kapatma ve kod yenileme | `eposta`, `dogrulandi` (HTTP her iki durumda 200) |
+| `/ogrenci/{ogrenci_no}` | GET | Öğrenci girişi (404 = kişi yok) | `ogrenci_no`, `ad_soyad`, `fakulte`, `bolum` |
+| `/birimler`, `/birim/{birimkod}/personel` | GET | Personel girişi (bütün birimler, sırayla) | `birimkod`, `birim_adi`, `fakulte`; `sicil`, `unvan`, `ad_soyad` |
+| `/danisman/{sicil}/ogrenciler` | GET | Akademisyen girişi (404 = danışman değil) | `ogrenciler` boş mu |
+| `/health`, `/openapi.json` | GET | Yalnızca `start.py` (ön kontrol, örnek hesap satırı) | `durum`; örnek istek |
+
+Beklenmeyen durum kodu, yönlendirme, bozuk gövde veya zaman aşımı (`ZamanAsimi`, 5 sn) servis hatasıdır.
 
 ## Otomasyon API'leri
 

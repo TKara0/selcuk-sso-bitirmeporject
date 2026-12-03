@@ -14,6 +14,21 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   - **ASP.NET Core Identity**: kullanıcılar (`ApplicationUser`: `AdSoyad`, `Fakulte`, `Bolum`), roller (katalog
     `Selcuk.Roller`; açılışta hepsi oluşturulur, bir kullanıcının birden çok rolü olabilir), şifre politikası, hesap
     kilitleme.
+  - **Kurumsal hesapla giriş** (`Kurumsal/`, ayar `KurumsalHesap`: `Mod` Kapali|TestApi, `ApiAdresi`, `ZamanAsimi`,
+    `OgrenciAlanAdi`, `PersonelAlanAdi`, `EkRoller` sicil → rol): appsettings.json'da Kapali, yalnızca
+    appsettings.Development.json'da TestApi; açılışta doğrulanır (https, süre > 0, Development/Testing dışında TestApi
+    yok). Giriş alanı "Kullanıcı adı veya üniversite e-postası" (`YerlesimTests` giriş sayfasında "kurumsal" kelimesini
+    yasaklar); iki alan adından biriyle biten değer `KurumsalGiris`'e gider, diğer her şey yerel yoldur. Şifreyi fakülte
+    test API'si doğrular (POST `hesap/dogrula`), hiçbir yerde saklanmaz, her girişte yeniden sorulur. İlk girişte
+    `PasswordHash` boş kullanıcı + `AspNetUserLogins` kaydı (`KurumsalHesap`, e-posta); kullanıcı adı öğrenci numarası
+    veya e-postanın yerel kısmı; ad, fakülte, bölüm (sondaki " Bölümü" atılır) her girişte API'den. Personel–e-posta
+    eşleşmesi tahmindir: adın ilk harfi + soyadı, ASCII (`KurumsalKurallar`); birden çok kişi uyarsa ret. Roller her
+    girişte hesaplanır (öğrenci; akademik unvan → akademisyen, değilse personel; danışmanlık öğrencisi varsa danisman;
+    `EkRoller`), değişirse `RolDegisikligiIslemi`. Kilit (kilitliyse API'ye sorulmaz), istek sınırı (API'den önce) ve 2FA
+    yerel girişteki gibi (`KurumsalOturumAcici`); servis hatasında ret + ayrı mesaj. Denetim: `KurumsalGirisBasarili`,
+    `KurumsalGirisBasarisiz`, `KurumsalServisHatasi`. Yerel şifresi olmayan hesaba şifremi unuttum, sıfırlama ve
+    değiştirme kapalıdır; 2FA kapatma ve kurtarma kodu yenileme şifreyi API'ye sorar. HttpClient yönlendirme izlemez,
+    yalnızca `ApiAdresi` sunucusuna gider (`YalnizApiSunucusu`), istek loglamaz. Yerel hesap hiçbir zaman devralınmaz.
   - **OpenIddict Server**: authorize, token, userinfo, end-session, revocation (`/connect/revoke`, RFC 7009) ve
     discovery uç noktaları. Authorization Code + PKCE (zorunlu, yalnızca S256) ve Refresh Token akışları.
     `profile` kapsamıyla `name`, `fakulte`, `bolum`; `roles` kapsamıyla `role` claim'leri verilir (bütün roller, id_token
@@ -297,7 +312,7 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   test kullanıcıları, roller ve kullanıcı-uygulama eşlemesi koddaki `BaslangicVerisi`/`Istemciler` ile aynı mı; uyuşmazlıkta
   hangi kullanıcıda ne farklı olduğunu yazar; gösterim hesapları aynı mı, `TEST_KULLANICILARI.md` git dışı mı) ve
   `TestSifresiEsitlemeTests` (gösterim hesabında Development şifre eşitlemesi, diğer ortam ve hesaplarda çalışmaması)
-  testleri.
+  ve `KurumsalGirisTests` (kurumsal hesapla giriş; `SahteKurumsalApi` + `KurumsalOrnekler/*.json`, ağ yok) testleri.
   `IstemciMfaTests` "yalnızca şifreyle açılmış oturum + 2FA açık" durumunu, 2FA'yı depoya güvenlik damgasını
   değiştirmeden yazarak kurar. `OidcYardimcisi` istemci parametreli (varsayılan
   demo-obis; public istemci için `PublicTokenIsteAsync`).
@@ -377,7 +392,8 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   sinav-analizi) yalnızca o grupları çeker ve yalnızca onların eski PNG'lerini siler; verilmezse hepsi. Tez görselleri
   01-44 (42-44: R11 yerleşimi, Staj defterim masaüstü ve 390 px, Hesabım).
 - `start.py` (depo kökü, Python standart kütüphanesi): tek komutla başlatma, `--durdur`, `--kurulum [--deneme]`
-  (eksik user-secrets'ı rastgele üretir; depoda şifre yoktur) ve `--hesaplar`. Her başlatmada ve `--hesaplar` ile
+  (eksik user-secrets'ı rastgele üretir; depoda şifre yoktur) ve `--hesaplar`. Development'ta kurumsal giriş açıksa ön
+  kontrolde fakülte test API'si satırı (ulaşılamazsa yalnızca uyarı) ve `TEST_KULLANICILARI.md`'de kurumsal örnek hesap. Her başlatmada ve `--hesaplar` ile
   `TEST_KULLANICILARI.md`'yi üretir (yalnızca `GOSTERIM_HESAPLARI`; şifreler user-secrets'tan; `git check-ignore`
   doğrulanmadan yazılmaz; konsola şifre yazılmaz).
 - `scripts/run-all.ps1`: önce `dotnet build SelcukSSO.sln` (başarısızsa durur), sonra kimlik sunucusu, iki demo,
@@ -401,10 +417,17 @@ b) **Şifreler ve sırlar koda, loglara ve repoya girmez.** Geliştirmede `dotne
    Bilinçli tek istisna: "user-secrets değerleri hiçbir dosyaya yazılmaz" kuralına karşın `start.py`,
    `TEST_KULLANICILARI.md`'ye şifre yazar. Yalnızca bu dosya, yalnızca bu bilgisayarda, git dışı (`.gitignore`) ve
    yalnızca kurgusal altı gösterim hesabı için; başka dosyaya, loga veya konsola yazılmaz.
+   Aynı dosyaya (yalnızca ona) fakülte test API'sinin herkese açık belgesindeki örnek hesabın şifresi de yazılabilir;
+   `start.py` onu çalışma anında API belgesinden okur, depoda durmaz.
 
-c) **Kimlik sunucusu ve demo uygulamalar gerçek Selçuk sistemlerine bağlanmaz.** İstisna: `araclar/tek-kapi`,
-   kullanıcının kendi hesabıyla, kendi bilgisayarında çalışan kişisel ESSO aracıdır. Kuralları
-   `araclar/tek-kapi/AGENTS.md`'dedir. Hiçbir test gerçek Selçuk sistemlerine istek atmaz. Kimlik sunucusu ve demo
+c) **Kimlik sunucusu ve demo uygulamalar gerçek Selçuk sistemlerine bağlanmaz** (OBİS, UZEM ve diğerleri dahil).
+   İki dar istisna vardır. (1) `araclar/tek-kapi`: kullanıcının kendi hesabıyla, kendi bilgisayarında çalışan kişisel
+   ESSO aracı; kuralları `araclar/tek-kapi/AGENTS.md`'dedir. (2) Fakültenin kurgusal veri döndüren test API'si: yalnızca
+   `KurumsalHesap:ApiAdresi`'ne, yalnızca kimlik sunucusunun kurumsal hesapla giriş özelliği üzerinden ve yalnızca
+   Development'ta (`start.py`'nin ön kontrolü GET `/health` ve örnek hesap satırı için GET `/openapi.json` dahil; veri
+   göndermez). Belgelenmiş örnek hesap dışında e-posta/şifre denenmez, toplu veya yük amaçlı istek atılmaz.
+   Otomatik testler ağa çıkmaz (sahte `HttpMessageHandler`); ölçüm aracının yalnızca localhost kuralı değişmez.
+   Hiçbir test gerçek Selçuk sistemlerine istek atmaz. Kimlik sunucusu ve demo
    uygulamaların test verileri kurgusaldır, e-posta adresleri `@test.local` uzantılıdır; gerçek öğrenci numaraları
    veya hesaplar kullanılmaz.
 

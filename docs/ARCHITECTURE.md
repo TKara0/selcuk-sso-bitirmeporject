@@ -6,7 +6,7 @@ haritası var.
 ## Çözüm yapısı
 
 ```
-src/Selcuk.Identity            kimlik sunucusu (Program.cs, Data/, Oidc/, Hesap/, Denetim/, Eposta/, Pages/)
+src/Selcuk.Identity            kimlik sunucusu (Program.cs, Data/, Oidc/, Hesap/, Kurumsal/, Denetim/, Eposta/, Pages/)
 src/Selcuk.Roller              rol kataloğu (Roller.Katalog, RolDogrulayici) – tek kaynak
 src/Selcuk.Arayuz              RCL: tasarım sistemi (selcuk.css/js, fontlar, kapı SVG, _SelcukDuzen)
 src/Selcuk.Istemci.Ortak       AddSelcukSSO, Back-Channel alıcısı, OturumIptalDeposu, TokenYenileyici, OturumBiletDeposu
@@ -41,6 +41,7 @@ Otomasyon.X → Otomasyon.Ortak; Demolar → Istemci.Ortak, Arayuz, Roller. Tek 
 | Ad-hoc yetkilendirme/iptal | `Oidc/TokenIptali.cs` |
 | Tek çıkış gönderimi | `Oidc/BackChannelLogoutGonderici.cs` (+ `IstemciOturumlari` tablosu) |
 | Şifre/2FA/kilit/hız sınırı | `Hesap/` (`IkiAdimIslemleri`, `TekKullanimlikTotpSaglayici`, `HizSiniri`, `SahteSifreDogrulayici`) |
+| Kurumsal hesapla giriş | `Kurumsal/`: `KurumsalGiris` (akış, hesap oluşturma/yenileme, roller), `KurumsalApiIstemcisi` + `YalnizApiSunucusu` (dış API), `KurumsalKurallar` (e-posta, bölüm, unvan), `KurumsalOturumAcici` (2FA'lı oturum), `KurumsalHesapAyarlari` (açılış doğrulaması). `Pages/Account/Login` e-posta alan adına göre yönlendirir |
 | Rol değişikliği | `Hesap/RolDegisikligiIslemi`: rol kümesini değiştiren tek yol; küme değişirse güvenlik damgası, Back-Channel Logout, token iptali ve `RolDegisti` denetimi (`SifreDegisikligi`'ndeki mekanizmayla aynı); `BaslangicVerisi` çağırır, arayüz yok |
 | Denetim | `Denetim/` (kuyruk → arka plan yazma/temizleme; HMAC `AnahtarliOzet`) |
 | E-posta | `Eposta/` (kuyruk + arka plan gönderim; Dev'de `.eml` dosyası) |
@@ -111,7 +112,8 @@ user-secrets değerine eşitler ve `SifreDegisikligi` ile oturumlarını kapatı
 
 ## Test mimarisi
 
-`WebApplicationFactory` + SQLite in-memory (test başına izole), ortam `Testing`; sahte HTTP handler/e-posta;
+`WebApplicationFactory` + SQLite in-memory (test başına izole), ortam `Testing`; sahte HTTP handler/e-posta (fakülte
+API'si: `SahteKurumsalApi` ve `KurumsalOrnekler/*.json`);
 istemci testlerinde sahte discovery + yerel RSA JWKS. Yerleşim denetimleri (gezinti yolu yapısı, menü simgeleri, üst çubuk
 kontrastı) `tests/Selcuk.Otomasyon.TestOrtak/YerlesimDenetimi*.cs` içinde saf işlevlerdir (ad alanı `Selcuk.TestYardimcilari`);
 10 otomasyon, Staj (kendi fabrikasıyla) ve Identity test projeleri bağlantıyla derler. `StartPyTutarlilikTests`, `start.py`'deki

@@ -41,6 +41,9 @@ public static class DenetimOlaylari
             DenetimOlayi.BackChannelLogoutBasarisiz => "Uygulamaya çıkış bildirimi ulaştırılamadı",
             DenetimOlayi.HizSiniriAsildi => "Çok fazla istek (geçici engel)",
             DenetimOlayi.RolDegisti => "Rollerin değişti; açık oturumların kapatıldı",
+            DenetimOlayi.KurumsalGirisBasarili => "Kurumsal hesapla giriş yapıldı",
+            DenetimOlayi.KurumsalGirisBasarisiz => "Başarısız kurumsal giriş denemesi",
+            DenetimOlayi.KurumsalServisHatasi => "Kurumsal doğrulama servisine ulaşılamadı",
             _ => olay.ToString(),
         };
     }

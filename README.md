@@ -39,6 +39,14 @@ dosyasındadır (`start.py` her çalıştırmada üretir, git'e girmez; yalnızc
 Dosya şifreleri bu bilgisayarın user-secrets'ından okur ve konsola yazmaz; `git check-ignore` dosyanın yok sayıldığını
 doğrulamazsa yazılmaz.
 
+**Kurumsal hesapla deneme (yalnızca Development):** giriş sayfasındaki "Kullanıcı adı veya üniversite e-postası"
+alanına `ekaraca@selcuk.edu.tr` yazın; şifre fakülte test API'sinin sayfasındaki (https://tf.selcuk.edu.tr/testapi/)
+örnektedir (`start.py` onu git dışı `TEST_KULLANICILARI.md`'ye de yazar). Şifreyi API doğrular, kimlik sunucusu saklamaz.
+Hesap ilk girişte oluşturulur; ad, fakülte, bölüm ve unvandan gelen roller API'den, bölüm başkanlığı ise
+`appsettings.Development.json` > `KurumsalHesap:EkRoller` eşlemesinden gelir. Veriler kurgusaldır. API'ye ulaşılamazsa
+yalnızca kurumsal giriş çalışmaz; yerel test hesapları etkilenmez. Kapatmak için `KurumsalHesap:Mod` = `Kapali`.
+Kurallar: [docs/DECISIONS.md](docs/DECISIONS.md), sınırlamalar: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
+
 **Durdurma:** çalışan pencerede `Ctrl+C` (`scripts/durdur-hepsi.ps1` çağrılır, portların kapandığı doğrulanır) ya da
 başka bir oturumdan `python start.py --durdur`.
 
@@ -314,8 +322,9 @@ olarak saklar ve kullanır.
 - **Kimlik sunucusu üniversite şifrelerini hiçbir zaman görmez ve saklamaz.** Kimlik sunucusu Tek Kapı'ya yalnızca
   standart OIDC token'ları (id_token, access_token) verir. Gerçek sistemlere bağlantı ve şifre saklama tamamen Tek
   Kapı'nın, kullanıcının bilgisayarındadır. Kimlik sunucusu ve demo uygulamalar gerçek Selçuk sistemlerine
-  bağlanmaz; tek istisna, kullanıcının kendi hesabıyla kendi bilgisayarında çalıştırdığı `araclar/tek-kapi`'dir.
-  Hiçbir test gerçek Selçuk sistemlerine istek atmaz.
+  bağlanmaz; istisnalar, kullanıcının kendi hesabıyla kendi bilgisayarında çalıştırdığı `araclar/tek-kapi` ile kimlik
+  sunucusunun yalnızca Development'ta fakültenin kurgusal veri döndüren test API'sine bağlanan kurumsal hesapla
+  girişidir ([Hızlı başlangıç](#hızlı-başlangıç)). Hiçbir test gerçek Selçuk sistemlerine istek atmaz.
 - **Kalıcı çözüm bu değildir.** Ekran/form doldurmaya dayanan ESSO kırılgandır ve şifrelerin bir yerde tutulmasını
   gerektirir. Gerçek sistemlerin kalıcı çözümü, Demo OBİS ve Demo Yemekhane gibi **OIDC ile doğrudan** kimlik
   sunucusuna bağlanmalarıdır ([Yeni bir uygulamayı sisteme bağlamak](#yeni-bir-uygulamayı-sisteme-bağlamak)).
@@ -2034,6 +2043,7 @@ yakalanır.
 | `TestSifresiEsitlemeTests` (6, Identity: Fact 3 + Theory ×3) | Development açılışında gösterim hesabının değişen şifresi: yeni şifreyle giriş olur, eskisi reddedilir, kimlik sunucusu oturumu, refresh token ve istemci oturumu (Back-Channel Logout) kapanır, `neden=test-sifresi-esitleme` denetim kaydı yazılır, şifre denetim tablosunda ve logda yok; aynı değerle tekrar açılışta hiçbir şey olmaz; Testing, Staging ve Production'da eşitleme çalışmaz; listede olmayan kullanıcı, ölçüm kullanıcısı ve gösterim dışı test kullanıcıları etkilenmez; eksik veya politikaya uymayan değer hiçbir şeyi değiştirmez; 2FA açık kalır |
 | `Start_py_gosterim_hesaplari_koddakiyle_ayni`, `Hesap_listesi_dosyasi_gitignore_da_ve_izlenen_dosyalar_arasinda_yok` (StartPyTutarlilikTests) | start.py `GOSTERIM_HESAPLARI` ile `BaslangicVerisi.GosterimHesaplari` ve görünen adlar aynı, önerilen iki hesap en üstte; `TEST_KULLANICILARI.md` `.gitignore`'da, git yok sayıyor, hiçbir klasörde izlenen kopyası yok, start.py yazmadan önce `git check-ignore` çalıştırıyor |
 | `CsrfTests` (Identity: Fact 3 + Theory ×12) | Çalışan uygulamadan toplanan her POST işleyicisi (Login, IkiAdim, EkDogrulama, IkiAdimDogrulama Baslat/Etkinlestir/KodlariYenile/Kapat, SifreDegistir, SifremiUnuttum, SifreSifirla, Authorize, Logout) antiforgery'siz 400 alır, yan etki yok (oturum açılmaz, şifre/2FA/damga değişmez, e-posta gitmez, onay kaydı oluşmaz, çıkış yapılmaz), token'la aynı istek 400 almaz; işleyici listesi ve `[IgnoreAntiforgeryToken]` denetimi; protokol uçları (`/connect/token`, `/connect/revoke`, `/connect/userinfo`) antiforgery beklemez |
+| `KurumsalGirisTests` (69, Identity; sahte API, ağ yok) | Kapalı modda API'ye istek yok; yerel test hesapları aynen giriyor; öğrenci ve personel girişinde şifresiz kullanıcı, API'den profil, bölüm adı normalleştirmesi; unvandan rol, danışman, `EkRoller`; ikinci girişte yenileme ve oturum kapatma; yanlış şifre, bulunamayan, belirsiz kişi, 404/5xx/yönlendirme/zaman aşımı/bozuk JSON'da ret ve doğru mesaj; var/yok sızmıyor; kilitte API'ye sorulmuyor; istek sınırı API'den önce; 2FA isteniyor, kapatma ve kod yenileme API'ye soruyor; yerel şifre atanamıyor; yerel hesap devralınmıyor; şifre log/denetim/veritabanında yok; token'da `role` ve `preferred_username`; ayar doğrulaması |
 | **Selcuk.Istemci.Ortak.Tests** | |
 | `Cok_rollu_kullanicida_IsInRole_her_rolde_true_olmayan_rolde_false` | Tam OIDC girişi (sahte sunucu, imzalı id_token'da `role` dizisi): her rolde `IsInRole` true, katalogdaki diğer rollerde ve dizinin metin hâlinde false |
 | `Tek_rollu_kullanicida_metin_bicimi_ayni_sekilde_isleniyor` | `role` metin olduğunda da `IsInRole` doğru |

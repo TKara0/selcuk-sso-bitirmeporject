@@ -65,6 +65,9 @@ public enum DenetimOlayi
     BackChannelLogoutBasarisiz,
     HizSiniriAsildi,
     RolDegisti,
+    KurumsalGirisBasarili,
+    KurumsalGirisBasarisiz,
+    KurumsalServisHatasi,
 }
 
 public enum DenetimSonucu

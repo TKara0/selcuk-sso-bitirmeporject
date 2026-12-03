@@ -12,7 +12,9 @@ Kaynak: README > Yapılacaklar, tehdit modeli, mimari.md. Öncelikler koddan/bel
 | Test kapsamını yeniden ölç | P1 | Tamamlandı (2026-11-25, R12: satır %92,1, dal %78,0; `test-kapsami.md`) | – | – |
 | Performans ölçümü Release derlemesiyle | P1 | Tamamlandı (2026-11-24; `olcumler/derleme-karsilastirmasi-2026-11-24.md`) | – | Tek kullanıcılı süreler ortama duyarlı (KNOWN_ISSUES) |
 | Ekran görüntülerini ve tez görsellerini yenile | P1 | Tamamlandı (2026-11-25, R12; 96 ekran, 276 d2 PNG, tez 01-44) | `scripts/ekran-goruntuleri.mjs` | – |
-| `dotnet build`/`test`/`npm test` güncel yeşil durumunu doğrula | P1 | Yapıldı (R13: 978 test, 35 + 14) | – | Her adımda tekrarlanır |
+| `dotnet build`/`test`/`npm test` güncel yeşil durumunu doğrula | P1 | Yapıldı (R14: 1047 test, 35 + 14) | – | Her adımda tekrarlanır |
+| Otomasyonların, Demo OBİS'in ve Demo API'nin veri kaynağını fakülte test API'sine bağlama | P1 (öneri) | Planlı | Kurumsal giriş (R14); `VeriKaynagi:Mod=Api` sözleşmeleri | R25: kurumsal kullanıcıda ekranlar boş |
+| Öğrenci test hesabıyla kurumsal girişi gerçek API'de doğrulama | P2 | Bekliyor | Öğrenci test şifresi (hocadan) | R24 |
 | Yönetim paneli (kullanıcı, rol, istemci, erişim izni, denetim görüntüleme) | P1 | Planlı | Rol modeli (`Selcuk.Roller`) hazır | R5; kapsam büyük |
 | Otomasyon API'leri (11 otomasyonun hepsi: Staj, İntibak, Etik Kurul, Mezuniyet, Bölüm Kurul Karar, Öğrenci Danışmanlık, İŞKUR, MÜDEK, Lisans Projeleri, Sınav Başarısı Analizi, ÇAP-Yandal) | P2 | Planlı | `api-sozlesmeleri/`, `<ad>.oku/.yaz` kapsamları | Gerçek veri/KVKK |
 | Planlı otomasyonlar: Öğrenci Danışmanlık 5306, İŞKUR 5307, MÜDEK 5308, Sınav Başarısı Analizi 5310 | P2 | Tamamlandı (temsili ekran, Mock veri; 11 otomasyonun hepsi hazır) | `otomasyon-sablonu.md` kontrol listesi | – |

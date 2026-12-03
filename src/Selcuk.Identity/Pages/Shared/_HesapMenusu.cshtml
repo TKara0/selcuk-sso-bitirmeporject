@@ -7,7 +7,8 @@
 @if (User.Identity?.IsAuthenticated == true)
 {
     var kullaniciAdi = User.Identity.Name;
-    var adSoyad = (await KullaniciYoneticisi.GetUserAsync(User))?.AdSoyad;
+    var kullanici = await KullaniciYoneticisi.GetUserAsync(User);
+    var adSoyad = kullanici?.AdSoyad;
     var gorunenAd = string.IsNullOrWhiteSpace(adSoyad) ? kullaniciAdi : adSoyad.Trim();
     var adlar = !string.Equals(gorunenAd, kullaniciAdi, StringComparison.Ordinal);
     var gecerli = ViewContext.RouteData.Values["page"] as string;
@@ -36,7 +37,10 @@
             </li>
             <li><a asp-page="/Account/Hesabim" aria-current="@Gecerli("/Account/Hesabim")">Hesabım</a></li>
             <li><a asp-page="/Account/IkiAdimDogrulama" aria-current="@Gecerli("/Account/IkiAdimDogrulama")">İki aşamalı doğrulama</a></li>
-            <li><a asp-page="/Account/SifreDegistir" aria-current="@Gecerli("/Account/SifreDegistir")">Şifre değiştir</a></li>
+            @if (kullanici?.PasswordHash is not null)
+            {
+                <li><a asp-page="/Account/SifreDegistir" aria-current="@Gecerli("/Account/SifreDegistir")">Şifre değiştir</a></li>
+            }
             <li><a asp-page="/Account/GuvenlikGecmisi" aria-current="@Gecerli("/Account/GuvenlikGecmisi")">Güvenlik geçmişi</a></li>
             <li class="ayirici"><a href="/connect/logout">Çıkış yap</a></li>
         </ul>

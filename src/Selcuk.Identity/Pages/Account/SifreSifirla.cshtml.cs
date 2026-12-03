@@ -80,7 +80,8 @@ public class SifreSifirlaModel(
 
         var user = await userManager.FindByIdAsync(Input.Kullanici);
         var token = KodCoz(Input.Kod);
-        if (user is null || token is null)
+        // Kurumsal hesabın yerel şifresi yoktur ve buradan oluşturulamaz.
+        if (user is null || user.PasswordHash is null || token is null)
         {
             BaglantiGecersiz = true;
             return Page();

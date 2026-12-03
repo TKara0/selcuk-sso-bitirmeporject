@@ -1,0 +1,29 @@
+{
+  "danisman_sicil": "7121",
+  "danisman": "Doç. Dr. Ecrin Karaca",
+  "ogrenci_sayisi": 2,
+  "ogrenciler": [
+    {
+      "ogrenci_no": "202633001",
+      "ad_soyad": "Erkan Yavuz",
+      "fakulte": "Teknoloji Fakültesi",
+      "bolum": "Bilgisayar Mühendisliği Bölümü",
+      "sinif": 1,
+      "gano": 0.0,
+      "mezun_olabilir": false,
+      "ogrenim_durumu": "Aktif",
+      "uyruk": "T.C."
+    },
+    {
+      "ogrenci_no": "220234001",
+      "ad_soyad": "Furkan Taş",
+      "fakulte": "Teknoloji Fakültesi",
+      "bolum": "Bilgisayar Mühendisliği Bölümü",
+      "sinif": 4,
+      "gano": 3.05,
+      "mezun_olabilir": true,
+      "ogrenim_durumu": "Mezuniyet Aşamasında",
+      "uyruk": "T.C."
+    }
+  ]
+}

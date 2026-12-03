@@ -60,7 +60,9 @@ public class SifremiUnuttumModel(
         var adla = await userManager.FindByNameAsync(girdi);
         var epostayla = await userManager.FindByEmailAsync(girdi);
         var kullanici = adla ?? epostayla;
-        var gonderilecek = kullanici is { EmailConfirmed: true } && !string.IsNullOrEmpty(kullanici.Email);
+        // Yerel şifresi olmayan (kurumsal) hesaba bağlantı gönderilmez: sıfırlamayla yerel şifre oluşturulamaz.
+        var gonderilecek = kullanici is { EmailConfirmed: true, PasswordHash: not null }
+            && !string.IsNullOrEmpty(kullanici.Email);
 
         // Hesap yoksa da aynı iş yapılır: bellekteki sahte bir kullanıcı için token, bağlantı ve e-posta metni üretilir
         // (veritabanına yazılmaz), yalnızca kuyruğa bırakılmaz. Gönderim arka planda olduğundan gecikmesi yanıta yansımaz.
@@ -76,7 +78,9 @@ public class SifremiUnuttumModel(
         // Hesap bulunamadıysa yazılan metin saklanmaz; normalize hâlinin özeti saklanır (girişteki gibi).
         denetim.Ekle(DenetimOlayi.SifreSifirlamaIstendi, DenetimSonucu.Basarili, kullanici?.Id,
             ayrinti: kullanici is null ? "hesap=bulunamadi; " + denetim.KullaniciAdiOzeti(userManager.NormalizeName(girdi))
-                : gonderilecek ? "eposta=gonderildi" : "eposta=gonderilmedi; neden=eposta-dogrulanmamis");
+                : gonderilecek ? "eposta=gonderildi"
+                : kullanici.PasswordHash is null ? "eposta=gonderilmedi; neden=yerel-sifre-yok"
+                : "eposta=gonderilmedi; neden=eposta-dogrulanmamis");
 
         Gonderildi = true;
         return Page();

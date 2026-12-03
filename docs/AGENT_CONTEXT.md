@@ -8,6 +8,7 @@
 Tek kullanıcı adı + şifre, OpenID Connect (Authorization Code + PKCE S256, refresh token), JWT, Back-Channel
 Logout ile tek çıkış. .NET 10, ASP.NET Core Identity + OpenIddict 7.7.2, EF Core + SQL Server LocalDB. Arayüz
 Türkçe. Tüm veri kurgusaldır; gerçek Selçuk sistemlerine yalnızca `araclar/tek-kapi` (kullanıcının yerel aracı) bağlanır.
+Tek ek istisna: kimlik sunucusunun kurumsal girişi, yalnızca Development'ta fakültenin test API'sine (kural c).
 
 ## Kritik modüller
 
@@ -20,7 +21,7 @@ Türkçe. Tüm veri kurgusaldır; gerçek Selçuk sistemlerine yalnızca `aracla
 | `src/Selcuk.Demo.{Obis,Yemekhane,Api}` (:5101/5102/5201) | Demo istemciler ve kaynak sunucusu |
 | `src/Selcuk.Roller`, `src/Selcuk.Arayuz` | Rol kataloğu (tek kaynak), ortak tasarım sistemi |
 | `araclar/tek-kapi` (:4545) | Node.js yerel ESSO portalı; kendi `AGENTS.md`'si var |
-| `tools/Selcuk.Olcum`, `tests/` | Ölçüm aracı (Debug/Release), 18 .NET test projesi, 978 test (+ `TestOrtak`, bağlantıyla derlenen ortak kaynak) |
+| `tools/Selcuk.Olcum`, `tests/` | Ölçüm aracı (Debug/Release), 18 .NET test projesi, 1047 test (+ `TestOrtak`, bağlantıyla derlenen ortak kaynak) |
 
 Kritik dosyalar: `src/Selcuk.Identity/Program.cs` (OpenIddict/Identity/ara katman kurulumu), `Data/Istemciler.cs`
 (istemci kayıtları), `Oidc/` (token yaşam döngüsü, tek çıkış, erişim izni), `Data/BaslangicVerisi.cs` (seed).
@@ -33,7 +34,7 @@ ve SUS anketi, otomasyon API'leri (yalnızca sözleşme var).
 ## Kod değiştirmeden önce
 
 1. `AGENTS.md` kuralları: kapsam dışına çıkma, yeni NuGet/araç ekleme, sır yazma/loglama yok, kriptografiyi elle
-   yazma, PKCE zorunlu (implicit/ROPC yok), gerçek Selçuk sistemlerine test/istek yok.
+   yazma, PKCE zorunlu (implicit/ROPC yok), gerçek Selçuk sistemlerine test/istek yok (dar istisnalar kural c'de).
 2. Çalışan 5001/5101/5102 varsa **dur ve raporla**; kullanıcının süreçlerini kapatma.
 3. Her adım sonunda `dotnet build` + `dotnet test` geçmeli; sır kontrolü sonrası tek commit + `origin/main` push
    (force push yok).

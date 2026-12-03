@@ -65,9 +65,19 @@
     <li>
         <div>
             <p class="satir-baslik">Şifre</p>
-            <p class="ipucu">Değiştirince diğer cihazlardaki oturumların kapanır.</p>
+            @if (Model.Kullanici.PasswordHash is null)
+            {
+                <p class="ipucu">Kurumsal hesabının şifresi burada saklanmaz ve değiştirilemez.</p>
+            }
+            else
+            {
+                <p class="ipucu">Değiştirince diğer cihazlardaki oturumların kapanır.</p>
+            }
         </div>
-        <a class="dugme dugme-ikincil" asp-page="/Account/SifreDegistir">Şifreyi değiştir</a>
+        @if (Model.Kullanici.PasswordHash is not null)
+        {
+            <a class="dugme dugme-ikincil" asp-page="/Account/SifreDegistir">Şifreyi değiştir</a>
+        }
     </li>
     <li>
         <div>

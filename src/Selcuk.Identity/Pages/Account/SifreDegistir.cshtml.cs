@@ -31,6 +31,9 @@ public class SifreDegistirModel(
     [BindProperty]
     public DegistirmeGirdisi Input { get; set; } = new();
 
+    /// <summary>Kurumsal hesap: yerel şifre yok; şifre burada değiştirilemez ve oluşturulamaz.</summary>
+    public bool YerelSifreYok { get; private set; }
+
     public class DegistirmeGirdisi
     {
         [Required(ErrorMessage = "Mevcut şifreni yaz.")]
@@ -50,19 +53,24 @@ public class SifreDegistirModel(
         public string YeniSifreTekrar { get; set; } = string.Empty;
     }
 
-    public void OnGet()
-    {
-    }
+    public async Task OnGetAsync() =>
+        YerelSifreYok = (await userManager.GetUserAsync(User))?.PasswordHash is null;
 
     public async Task<IActionResult> OnPostAsync()
     {
+        var user = await userManager.GetUserAsync(User)
+            ?? throw new InvalidOperationException("Oturumdaki kullanıcı bulunamadı.");
+        if (user.PasswordHash is null)
+        {
+            ModelState.Clear();
+            YerelSifreYok = true;
+            return Page();
+        }
+
         if (!ModelState.IsValid)
         {
             return Page();
         }
-
-        var user = await userManager.GetUserAsync(User)
-            ?? throw new InvalidOperationException("Oturumdaki kullanıcı bulunamadı.");
 
         // Ele geçirilmiş bir oturumdan mevcut şifre tahmin edilemesin: kilitliyken deneme yapılmaz.
         if (await userManager.IsLockedOutAsync(user))

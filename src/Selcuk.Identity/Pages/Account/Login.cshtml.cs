@@ -6,12 +6,14 @@ using Microsoft.AspNetCore.RateLimiting;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Hesap;
+using Selcuk.Identity.Kurumsal;
 using SignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
 namespace Selcuk.Identity.Pages.Account;
 
 /// <summary>
-/// Şifreyle giriş (ilk adım). 2FA açıksa ikinci adım sayfasına (<see cref="IkiAdimModel"/>) yönlendirir.
+/// Şifreyle giriş (ilk adım). 2FA açıksa ikinci adım sayfasına (<see cref="IkiAdimModel"/>) yönlendirir. Kurumsal giriş
+/// açıkken kurumsal e-postayla gelen istek <see cref="KurumsalGiris"/>'e gider; diğer her şey yerel yoldur.
 /// </summary>
 [EnableRateLimiting(HizSiniri.HassasForm)]
 public class LoginModel(
@@ -19,7 +21,8 @@ public class LoginModel(
     UserManager<ApplicationUser> userManager,
     SahteSifreDogrulayici sahteSifre,
     IkiAdimIslemleri ikiAdim,
-    DenetimKaydedici denetim) : PageModel
+    DenetimKaydedici denetim,
+    KurumsalGiris kurumsalGiris) : PageModel
 {
     /// <summary>
     /// Yanlış şifre, var olmayan kullanıcı ve kilitli hesap için aynı mesaj gösterilir;
@@ -38,7 +41,7 @@ public class LoginModel(
     public class GirisGirdisi
     {
         [Required(ErrorMessage = "Kullanıcı adını veya öğrenci numaranı yaz.")]
-        [Display(Name = "Kullanıcı adı veya öğrenci numarası")]
+        [Display(Name = "Kullanıcı adı veya üniversite e-postası")]
         public string KullaniciAdi { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Şifreni yaz.")]
@@ -58,12 +61,20 @@ public class LoginModel(
             return Page();
         }
 
+        var girilen = Input.KullaniciAdi.Trim();
+        var donus = Url.IsLocalUrl(ReturnUrl) ? ReturnUrl : "/";
+        // İstek sınırı bu noktadan (ve API çağrısından) önce uygulanmıştır.
+        if (kurumsalGiris.KurumsalAdresMi(girilen))
+        {
+            return await KurumsalGirisAsync(girilen, donus);
+        }
+
         // Kullanıcı yoksa veya hesap kilitliyse Identity şifre özetini hesaplamaz; bu yollarda aynı maliyette sahte bir
         // doğrulama yapılır. Böylece yanıt süresi "kullanıcı yok", "kilitli" ve "şifre yanlış" arasında ayırt edilemez.
-        var girilen = Input.KullaniciAdi.Trim();
         var kullanici = await userManager.FindByNameAsync(girilen);
         var kilitliydi = kullanici is not null && await userManager.IsLockedOutAsync(kullanici);
-        if (kullanici is null || kilitliydi)
+        // Yerel şifresi olmayan (kurumsal) hesapta da Identity özet hesaplamaz.
+        if (kullanici is null || kilitliydi || kullanici.PasswordHash is null)
         {
             sahteSifre.Dogrula(Input.Sifre);
         }
@@ -71,7 +82,6 @@ public class LoginModel(
         var sonuc = kullanici is null
             ? SignInResult.Failed
             : await signInManager.PasswordSignInAsync(kullanici, Input.Sifre, isPersistent: false, lockoutOnFailure: true);
-        var donus = Url.IsLocalUrl(ReturnUrl) ? ReturnUrl : "/";
 
         if (sonuc.Succeeded)
         {
@@ -93,6 +103,26 @@ public class LoginModel(
         BasarisizGirisiKaydet(kullanici, girilen, kilitliydi, sonuc);
         ModelState.AddModelError(string.Empty, GenelHataMesaji);
         return Page();
+    }
+
+    private async Task<IActionResult> KurumsalGirisAsync(string eposta, string donus)
+    {
+        switch (await kurumsalGiris.GirisAsync(eposta, Input.Sifre, HttpContext.RequestAborted))
+        {
+            case KurumsalGirisSonucu.Basarili:
+                var kullanici = (await userManager.FindByEmailAsync(eposta))!;
+                return await ikiAdim.KurulumGerekliAsync(kullanici)
+                    ? RedirectToPage("/Account/IkiAdimDogrulama", new { returnUrl = donus })
+                    : LocalRedirect(donus);
+            case KurumsalGirisSonucu.IkiAdimGerekli:
+                return RedirectToPage("/Account/IkiAdim", new { returnUrl = donus });
+            case KurumsalGirisSonucu.ServisHatasi:
+                ModelState.AddModelError(string.Empty, KurumsalGiris.ServisHataMesaji);
+                return Page();
+            default:
+                ModelState.AddModelError(string.Empty, GenelHataMesaji);
+                return Page();
+        }
     }
 
     private void BasarisizGirisiKaydet(ApplicationUser? kullanici, string girilen, bool kilitliydi, SignInResult sonuc)

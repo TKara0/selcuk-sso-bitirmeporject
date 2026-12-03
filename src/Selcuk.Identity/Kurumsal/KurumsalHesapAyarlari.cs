@@ -1,0 +1,103 @@
+using System.Globalization;
+
+namespace Selcuk.Identity.Kurumsal;
+
+/// <summary>
+/// "KurumsalHesap" ayarları. Mod "Kapali" (varsayılan) iken kurumsal doğrulama servisine hiç istek gitmez; "TestApi"
+/// iken fakültenin kurgusal veri döndüren test API'si kullanılır. Açılışta doğrulanır (<see cref="Oku"/>).
+/// </summary>
+public sealed class KurumsalHesapAyarlari
+{
+    public const string Bolum = "KurumsalHesap";
+    public const string KapaliModu = "Kapali";
+    public const string TestApiModu = "TestApi";
+
+    /// <summary>Kurumsal giriş açık mı (Mod "TestApi").</summary>
+    public bool Etkin { get; private init; }
+
+    /// <summary>Servisin kök adresi (sonunda "/"); yalnızca <see cref="Etkin"/> iken dolu.</summary>
+    public Uri? ApiAdresi { get; private init; }
+
+    public TimeSpan ZamanAsimi { get; private init; } = TimeSpan.FromSeconds(5);
+
+    public string OgrenciAlanAdi { get; private init; } = "ogr.selcuk.edu.tr";
+
+    public string PersonelAlanAdi { get; private init; } = "selcuk.edu.tr";
+
+    /// <summary>API'de olmayan idari görev ve komisyon rolleri: sicil → rol listesi (yerel eşleme).</summary>
+    public IReadOnlyDictionary<string, string[]> EkRoller { get; private init; } = new Dictionary<string, string[]>();
+
+    /// <summary>Ayarları okur ve doğrular; geçersizse Türkçe hatayla durur.</summary>
+    public static KurumsalHesapAyarlari Oku(IConfiguration configuration, IHostEnvironment environment)
+    {
+        var bolum = configuration.GetSection(Bolum);
+        var mod = bolum["Mod"] ?? KapaliModu;
+        if (mod == KapaliModu)
+        {
+            return new KurumsalHesapAyarlari();
+        }
+
+        if (mod != TestApiModu)
+        {
+            throw Hata($"Mod '{KapaliModu}' veya '{TestApiModu}' olmalıdır (verilen: '{mod}').");
+        }
+
+        // Test API'si yalnızca geliştirmede kullanılır ("Testing" otomatik testlerdir; onlarda istek sahte handler'a gider).
+        if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
+        {
+            throw Hata($"'{TestApiModu}' modu yalnızca Development ortamında kullanılabilir.");
+        }
+
+        if (!Uri.TryCreate(bolum["ApiAdresi"]?.TrimEnd('/') + "/", UriKind.Absolute, out var adres)
+            || adres.Scheme != Uri.UriSchemeHttps
+            || adres.UserInfo.Length != 0 || adres.Query.Length != 0 || adres.Fragment.Length != 0)
+        {
+            throw Hata("ApiAdresi https ile başlayan mutlak bir adres olmalıdır.");
+        }
+
+        var zamanAsimi = TimeSpan.FromSeconds(5);
+        if (bolum["ZamanAsimi"] is { } metin
+            && (!TimeSpan.TryParse(metin, CultureInfo.InvariantCulture, out zamanAsimi) || zamanAsimi <= TimeSpan.Zero))
+        {
+            throw Hata("ZamanAsimi sıfırdan büyük bir süre olmalıdır (ör. 00:00:05).");
+        }
+
+        var ogrenci = AlanAdi(bolum, "OgrenciAlanAdi", "ogr.selcuk.edu.tr");
+        var personel = AlanAdi(bolum, "PersonelAlanAdi", "selcuk.edu.tr");
+        if (ogrenci == personel)
+        {
+            throw Hata("OgrenciAlanAdi ve PersonelAlanAdi farklı olmalıdır.");
+        }
+
+        var ekRoller = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        foreach (var kayit in bolum.GetSection("EkRoller").GetChildren())
+        {
+            var roller = kayit.Get<string[]>() ?? [];
+            // Kullanıcı türü API'deki unvandan gelir; eşlemeyle yalnızca görev ve komisyon rolü verilir.
+            if (roller.FirstOrDefault(r => Roller.Bul(r) is null or { Katman: RolKatmani.KullaniciTuru }) is { } gecersiz)
+            {
+                throw Hata($"EkRoller:{kayit.Key} içindeki '{gecersiz}' bir görev veya komisyon rolü değil.");
+            }
+
+            ekRoller[kayit.Key] = roller;
+        }
+
+        return new KurumsalHesapAyarlari
+        {
+            Etkin = true,
+            ApiAdresi = adres,
+            ZamanAsimi = zamanAsimi,
+            OgrenciAlanAdi = ogrenci,
+            PersonelAlanAdi = personel,
+            EkRoller = ekRoller,
+        };
+    }
+
+    private static string AlanAdi(IConfigurationSection bolum, string anahtar, string varsayilan)
+    {
+        var deger = (bolum[anahtar] ?? varsayilan).Trim().ToLowerInvariant();
+        return deger.Length > 0 && !deger.Contains('@') ? deger : throw Hata($"{anahtar} boş olamaz ve '@' içeremez.");
+    }
+
+    private static InvalidOperationException Hata(string mesaj) => new($"'{Bolum}' ayarı geçersiz: {mesaj}");
+}
