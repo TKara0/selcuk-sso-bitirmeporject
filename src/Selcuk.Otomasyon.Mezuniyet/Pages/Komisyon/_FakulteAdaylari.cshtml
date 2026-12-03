@@ -2,9 +2,15 @@
 @model (IReadOnlyList<FakulteAdayi> Adaylar, MezuniyetSartlari Sartlar)
 @{
     var (adaylar, sartlar) = Model;
-    Func<FakulteAdayi, object> ogrenci = @<text>@item.OgrenciAdi <span class="mono ipucu">@item.OgrenciNo</span></text>;
+    Func<FakulteAdayi, object> ogrenci = @<text>@item.OgrenciAdi<br /><span class="mono ipucu">@item.OgrenciNo</span></text>;
     string EksikDers(FakulteAdayi a) => a.Ornek is not { } o ? "bilgi yok"
         : o.ZorunluDersler.Any(d => !d.Tamamlandi) ? string.Join(", ", o.ZorunluDersler.Where(d => !d.Tamamlandi).Select(d => d.Kod)) : "Yok";
+    string Akts(FakulteAdayi a) => a.Ornek is { } o ? $"{o.ToplamAkts} / {sartlar.GerekenAkts}" : "bilgi yok";
+    Func<FakulteAdayi, object> notlar = @<ul class="kontrol-listesi">
+        <li>AKTS: @Akts(item)</li>
+        <li>GNO: @MezuniyetOtomasyonu.Gno(item.Gno)</li>
+        <li><partial name="_DurumRozeti" model='MezuniyetOtomasyonu.SartRozeti(item.MezunOlabilir, "Mezun olabilir", "Henüz mezun olamaz")' /></li>
+    </ul>;
     Func<FakulteAdayi, object> kontrol = @<ul class="kontrol-listesi">
         <li>Eksik ders: @EksikDers(item)</li>
         <li>Staj: @if (item.Ornek is { } ornek) { <partial name="_DurumRozeti" model="MezuniyetOtomasyonu.StajRozeti(ornek.Staj)" /> } else { <text>bilgi yok</text> }</li>
@@ -17,14 +23,12 @@
         </form>
         <form method="post" asp-page-handler="EksikBildir">
             <input type="hidden" name="id" value="@item.OgrenciNo" />
-            <button type="submit" class="dugme dugme-ikincil">Eksik bildir<span class="gorunmez">: @item.OgrenciAdi</span></button>
+            <button type="submit" class="dugme dugme-ikincil" title="Eksik bildir">Eksik<span class="gorunmez"> bildir: @item.OgrenciAdi</span></button>
         </form>
     </div>;
     var tablo = KayitTablosu.Olustur("Mezuniyet aşamasındaki adaylar", adaylar, a => a.OgrenciNo, "mezuniyet",
         new KayitSutunu<FakulteAdayi>("Öğrenci", ogrenci),
-        new KayitSutunu<FakulteAdayi>("AKTS", a => a.Ornek is { } o ? $"{o.ToplamAkts} / {sartlar.GerekenAkts}" : "bilgi yok", Sayi: true),
-        new KayitSutunu<FakulteAdayi>("GNO", a => MezuniyetOtomasyonu.Gno(a.Gno), Sayi: true),
-        new KayitSutunu<FakulteAdayi>("Mezuniyet uygunluğu", a => MezuniyetOtomasyonu.SartRozeti(a.MezunOlabilir, "Mezun olabilir", "Henüz mezun olamaz")),
+        new KayitSutunu<FakulteAdayi>("AKTS, GNO ve uygunluk", notlar),
         new KayitSutunu<FakulteAdayi>("Kontrol sonucu", kontrol),
         new KayitSutunu<FakulteAdayi>("İşlem", islemler));
     IReadOnlyList<SayiKarti> kartlar =
@@ -46,4 +50,6 @@
 </p>
 
 <partial name="_SayiKartlari" model="kartlar" />
-<partial name="_KayitTablosu" model="tablo" />
+<div class="aday-tablosu">
+    <partial name="_KayitTablosu" model="tablo" />
+</div>

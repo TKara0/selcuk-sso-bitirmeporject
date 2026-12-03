@@ -378,6 +378,11 @@ devam/planlanan saat tek hücrede, uyarı ile durum rozeti tek "Uyarı ve durum"
 talebi, Devam girişi formları ve Raporlar / Bölüm geneli'ndeki Yazdır düğmesi altındaki başlığa yapışıktı; bölüm
 (`section`) içine alındı. Çıktı bazlı analizde sütun başlıkları kısaltıldı ("Ders ve dönem", "Geçme oranı").
 
+## R18: Mezuniyet aday tablosu (2026-12-03)
+
+Yalnızca `mezuniyet-adaylar-*` ve `mezuniyet-temsili-islem-*` yenilendi (birleştirilmiş sütunlar, yan yana "Onayla" ve
+"Eksik"; 1280 px'te tablo karta sığar, 390 px'te yatay kaydırılır). Diğer PNG'ler R17'deki hâlindedir.
+
 ## R17: toplu yenileme (2026-12-03)
 
 Bütün d2 görüntüleri yeniden çekildi; ad ve sayı değişmedi. Danışmanlık, Mezuniyet, ÇAP-Yandal, Lisans Projeleri ve Bölüm

@@ -4,8 +4,12 @@
     ViewData["Title"] = "Mezuniyet adayları";
     var sartlar = Model.Sartlar;
     MezuniyetKontrolu Kontrol(MezuniyetAdayi a) => MezuniyetKontrolu.Yap(a, sartlar);
-    Func<MezuniyetAdayi, object> ogrenci = @<text>@item.OgrenciAdi <span class="mono ipucu">@item.OgrenciNo</span>
+    Func<MezuniyetAdayi, object> ogrenci = @<text>@item.OgrenciAdi<br /><span class="mono ipucu">@item.OgrenciNo</span>
         <br /><partial name="_DurumRozeti" model="MezuniyetOtomasyonu.Rozet(item.Durum)" /></text>;
+    Func<MezuniyetAdayi, object> notlar = @<ul class="kontrol-listesi">
+        <li>AKTS: @($"{item.ToplamAkts} / {sartlar.GerekenAkts}")</li>
+        <li>GNO: @MezuniyetOtomasyonu.Gno(item.Gno)</li>
+    </ul>;
     Func<MezuniyetAdayi, object> kontrol = @<ul class="kontrol-listesi">
         <li>Eksik ders: <partial name="_DurumRozeti" model="@(Kontrol(item).EksikDersler.Count == 0
             ? new DurumRozeti("Yok", DurumTuru.Olumlu)
@@ -20,13 +24,12 @@
         </form>
         <form method="post" asp-page-handler="EksikBildir">
             <input type="hidden" name="id" value="@item.Id" />
-            <button type="submit" class="dugme dugme-ikincil">Eksik bildir<span class="gorunmez">: @item.OgrenciAdi</span></button>
+            <button type="submit" class="dugme dugme-ikincil" title="Eksik bildir">Eksik<span class="gorunmez"> bildir: @item.OgrenciAdi</span></button>
         </form>
     </div>;
     var tablo = KayitTablosu.Olustur("Kontrol bekleyen adaylar", Model.Adaylar, a => a.Id, "mezuniyet",
         new KayitSutunu<MezuniyetAdayi>("Öğrenci ve durum", ogrenci),
-        new KayitSutunu<MezuniyetAdayi>("AKTS", a => $"{a.ToplamAkts} / {sartlar.GerekenAkts}", Sayi: true),
-        new KayitSutunu<MezuniyetAdayi>("GNO", a => MezuniyetOtomasyonu.Gno(a.Gno), Sayi: true),
+        new KayitSutunu<MezuniyetAdayi>("AKTS ve GNO", notlar),
         new KayitSutunu<MezuniyetAdayi>("Kontrol sonucu", kontrol),
         new KayitSutunu<MezuniyetAdayi>("İşlem", islemler));
     IReadOnlyList<SayiKarti> kartlar =
@@ -52,4 +55,6 @@
 </p>
 
 <partial name="_SayiKartlari" model="kartlar" />
-<partial name="_KayitTablosu" model="tablo" />
+<div class="aday-tablosu">
+    <partial name="_KayitTablosu" model="tablo" />
+</div>

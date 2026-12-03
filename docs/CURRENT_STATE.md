@@ -1,8 +1,8 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-03 (R17, kapanış: gösterim rolü, melez alt bilgi, ekran görüntüleri).
-Son commit: bu belgeyi içeren "Kapanış: mezuniyet komisyonu gösterim rolü, melez alt bilgi ve ekran görüntülerinin
-yenilenmesi" (öncesi `326d250`); hash için `git log -1`. Dal `main`.
+Son güncelleme: 2026-12-03 (R18, Mezuniyet aday tablosunun sığdırılması).
+Son commit: bu belgeyi içeren "Mezuniyet adayları tablosunun sığdırılması" (öncesi `b515ca2`); hash için `git log -1`.
+Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
 
@@ -37,21 +37,28 @@ yenilenmesi" (öncesi `326d250`); hash için `git log -1`. Dal `main`.
 ## Doğrulama durumu
 
 - Bu adımda çalıştırıldı ve geçti: `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 .NET test
-  projesi, **1129** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
-- Ekran görüntüleri (R17): 96 ekran / 276 d2 PNG ve **48** tez görseli; 45-48 gerçek test API'siyle, tek kurumsal girişle.
-  Aynı girişte Uygulamalarım'da 12 kart görüldü.
+  projesi, **1131** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
+- Ekran görüntüleri: 96 ekran / 276 d2 PNG ve 48 tez görseli (son toplu yenileme R17). R18'de yalnızca aday tablosunu
+  gösterenler yenilendi: 5 d2 PNG ile tez 18 ve 48 (48 gerçek test API'siyle, tek kurumsal girişle).
 - Son uçtan uca (R16, yerel, gerçek test API'si): `ekaraca` ile Lisans Projeleri, Bölüm Kurul ve ÇAP-Yandal; yerel
   `baskan.test` ile eski örnek veri.
-- Kod kapsamı R17'de yeniden ölçülmedi; geçerli ölçüm 2026-12-03 (R16): satır %93,4 (11888 / 12722), dal %79,7
+- Kod kapsamı R17 ve R18'de yeniden ölçülmedi; geçerli ölçüm 2026-12-03 (R16): satır %93,4 (11888 / 12722), dal %79,7
   (3763 / 4722).
 
-## Bu adımın değişiklikleri (R17, kapanış)
+## Bu adımın değişiklikleri (R18)
+
+- Mezuniyet "Mezuniyet adayları" (Melez ve Mock): sütunlar birleştirildi, düğmeler yan yana ("Onayla", "Eksik"),
+  stiller yalnızca `.aday-tablosu` (Mezuniyet `site.css`). 1280 ve 1440 px'te yatay kaydırma yok (KNOWN_ISSUES R33).
+- "Dekanlığa gidecek liste" ve "Gelen mezuniyet listeleri" ölçüldü: 1280 ve 1440 px'te taşma yok, değişmedi.
+- Testler: 1129 → 1131; hiçbiri silinmedi veya değiştirilmedi.
+
+## Önceki adım (R17, kapanış)
 
 - Gösterim hesabı (sicil 7121) `EkRoller`'ine `mezuniyet_komisyonu` eklendi (kullanıcı onayıyla); `start.py` açıklaması.
 - "Melez" modda otomasyon alt bilgisi banda uyarlandı.
 - Bütün ekran görüntüleri yenilendi, tez 48 (Mezuniyet adayları) eklendi.
 - Testler: 1126 → 1129; `KurumsalGirisTests`'te tek beklenti (tam rol listesi) güncellendi, silinen yok.
-- Bilinen kusur: Melez "Mezuniyet adayları" tablosu 1440 px'te karta sığmıyor, "İşlem" sütunu yatay kaydırılıyor.
+- Bilinen kusur: Melez "Mezuniyet adayları" tablosu 1440 px'te karta sığmıyor, "İşlem" sütunu yatay kaydırılıyor (R18'de giderildi).
 
 ## Önceki adım (R16)
 

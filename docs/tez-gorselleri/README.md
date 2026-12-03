@@ -5,8 +5,8 @@
 kişi, hesap ve değerler kurgusal test verisidir (203011…, ORN-…, `@test.local`); QR kod, anahtar ve kurtarma kodları örnek
 değerlerle değiştirilmiştir. Son yenileme: 2026-12-03 (R17: 01-47 aynı adlarla toplu yenilendi, 48 eklendi;
 **48 görsel**). 01-44 yerel test hesaplarıyla; 45-48 kurumsal hesapla (`--sadece kurumsal`), fakülte test API'sinin
-verisiyle çekilir ve bu dördündeki kişi adları ve numaralar API'nin **kurgusal** verisidir. Bilinen kusur: 48'de tablo kart
-genişliğine sığmadığı için "İşlem" sütunu kesik görünür (sayfada yatay kaydırılır). Aynı ekranların açık/koyu/mobil hâlleri:
+verisiyle çekilir ve bu dördündeki kişi adları ve numaralar API'nin **kurgusal** verisidir. 18 ve 48, aday tablosu karta sığdırıldıktan
+sonra yenilendi (R18). Aynı ekranların açık/koyu/mobil hâlleri:
 [docs/tasarim/d2/](../tasarim/d2/README.md).
 
 | No | Dosya |
