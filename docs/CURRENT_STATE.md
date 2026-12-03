@@ -1,8 +1,8 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-03 (R14, fakülte test API'si ile kurumsal hesapla giriş).
-Son commit: bu belgeyi içeren "Fakülte test API'si ile kurumsal hesapla giriş" (öncesi `df69a3f`);
-hash için `git log -1`. Dal `main`.
+Son güncelleme: 2026-12-03 (R15, fakülte test API verisi: Danışmanlık, Mezuniyet durumu, OBİS anasayfa).
+Son commit: bu belgeyi içeren "Fakülte test API verisi: Danışmanlık, Mezuniyet durumu ve OBİS anasayfa (melez mod)"
+(öncesi `04fec24`); hash için `git log -1`. Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
 
@@ -16,6 +16,8 @@ hash için `git log -1`. Dal `main`.
   README > Hızlı başlangıç.
 - Kurumsal hesapla giriş (yalnızca Development, `KurumsalHesap:Mod=TestApi`): üniversite e-postasıyla giriş, şifre
   fakülte test API'sinde doğrulanır ve saklanmaz; profil ve unvandan gelen roller API'den, görev rolleri yerel eşlemeden.
+- "Melez" veri kaynağı (Development): Danışmanlık, Mezuniyet durumum ve Demo OBİS anasayfası kurumsal kullanıcıda kişi
+  bilgisini fakülte test API'sinden gösterir; pasif öğrenci kurumsal hesapla giremez.
 - Ortak tasarım sistemi; Demo OBİS (gerçek bir öğrenci bilgi sisteminin sayfa düzenine benzeyen temsili arayüz: mavi şerit,
   sekme çubuğu, 10 öğrenci ve 2 akademisyen sekmesi), Demo Yemekhane, Demo API; on bir bölüm otomasyonunun hepsi hazır (temsili ekran,
   Mock veri): İntibak 5301, Staj 5302, Etik Kurul 5303, Mezuniyet 5304, Bölüm Kurul Karar 5305, Öğrenci Danışmanlık
@@ -34,15 +36,23 @@ hash için `git log -1`. Dal `main`.
 ## Doğrulama durumu
 
 - Bu adımda çalıştırıldı ve geçti: `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 .NET test
-  projesi, **1047** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
-- Uçtan uca (R14, yerel, gerçek test API'si): `python start.py`; `ekaraca@selcuk.edu.tr` ile giriş, Uygulamalarım'da
-  akademisyen, danışman, bölüm başkanı ve kurul üyesi kartları, Hesabım'da API'den gelen ad/fakülte/bölüm, Danışmanlık
-  otomasyonuna şifresiz geçiş, çıkış; bilerek yanlış şifrede genel hata mesajı; sistem kapatıldı. Öğrenci girişi gerçek
-  API'de denenmedi (test şifresi yok).
-- Kod kapsamı R13 ve R14'te yeniden ölçülmedi; son ölçüm 2026-11-25 (R12): satır %92,1 (10301 / 11180), dal %78,0
+  projesi, **1104** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
+- Uçtan uca (R15, yerel, gerçek test API'si): `ekaraca` ile giriş (1 doğrulama isteği); Danışmanlık > Öğrenci listesi'nde
+  sicil 7121'in 8 öğrencisi, Danışman atama'da Bilgisayar Mühendisliği'nin 16 akademisyeni ve 22 öğrencisi; çıkış;
+  sistem kapatıldı. Öğrenci ekranları gerçek API'de denenmedi (şifre yok; yalnızca testler).
+- Kod kapsamı R13-R15'te yeniden ölçülmedi; son ölçüm 2026-11-25 (R12): satır %92,1 (10301 / 11180), dal %78,0
   (2962 / 3797) (`docs/test-kapsami.md`).
 
-## Bu adımın değişiklikleri (R14, kurumsal hesapla giriş)
+## Bu adımın değişiklikleri (R15, fakülte verisi, melez mod)
+
+- Kimlik sunucusu: `sicil`/`ogrenci_no` claim'leri (id_token + userinfo; access token'da yok), öğrenim durumuna göre
+  giriş engeli. Şema ve paket değişmedi.
+- `Selcuk.Otomasyon.Ortak`: `FakulteApiIstemcisi`, "Melez" modu, `KullaniciKapsami.Sicil/OgrenciNo`, kesinti notu ve
+  rozet. `Selcuk.Roller/FakulteKurallari` (bölüm ve unvan kuralı tek yerde).
+- Danışmanlık ve Mezuniyet melez veri kaynakları, Demo OBİS anasayfa tablosu; diğer sekiz otomasyon `Mock`.
+- Testler: 1047 → 1104; hiçbiri silinmedi veya değiştirilmedi.
+
+## Önceki adım (R14, kurumsal hesapla giriş)
 
 - `src/Selcuk.Identity/Kurumsal/` (yeni), giriş sayfası (alan etiketi "Kullanıcı adı veya üniversite e-postası"), üç
   denetim olayı, `KurumsalHesap` ayarları. Veritabanı şeması değişmedi (hesap `AspNetUserLogins` ile işaretlenir); yeni

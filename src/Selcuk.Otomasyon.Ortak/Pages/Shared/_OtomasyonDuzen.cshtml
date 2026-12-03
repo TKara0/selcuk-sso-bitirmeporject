@@ -14,6 +14,7 @@
 @inject OtomasyonBilgisi Bilgi
 @inject OtomasyonMenusu Menu
 @inject Microsoft.Extensions.Options.IOptions<VeriKaynagiAyarlari> VeriKaynagi
+@inject FakulteVeriBildirimi Fakulte
 @{
     Layout = "_SelcukDuzen";
     ViewData[Duzen.Ayar.UygulamaAdi] = Bilgi.Ad;
@@ -47,7 +48,7 @@
     </div>
 }
 @section AltBilgiEk {
-    <p><span class="etiket etiket-notr veri-rozeti">Veri: @(VeriKaynagi.Value.ApiMi ? "API" : "örnek veri")</span></p>
+    <p><span class="etiket etiket-notr veri-rozeti">Veri: @(VeriKaynagi.Value.ApiMi ? "API" : VeriKaynagi.Value.MelezMi ? "fakülte API + örnek veri" : "örnek veri")</span></p>
 }
 <div class="bant temsili-bant" role="note">
     @Html.Raw(Simge.Bilgi)
@@ -78,6 +79,13 @@
             <div class="bant bant-uygulama" role="status">
                 @Html.Raw(Simge.Bilgi)
                 <p>@mesaj</p>
+            </div>
+        }
+        @if (Fakulte.Ulasilamadi)
+        {
+            <div class="bant bant-bilgi" role="status" data-fakulte-ulasilamiyor>
+                @Html.Raw(Simge.Bilgi)
+                <p>@FakulteVeriBildirimi.UlasilamiyorMetni</p>
             </div>
         }
         @govde

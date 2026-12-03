@@ -68,6 +68,7 @@ public enum DenetimOlayi
     KurumsalGirisBasarili,
     KurumsalGirisBasarisiz,
     KurumsalServisHatasi,
+    KurumsalGirisEngellendi,
 }
 
 public enum DenetimSonucu

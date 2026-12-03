@@ -167,6 +167,14 @@ public static class OidcUcNoktalari
             {
                 claims[OidcKimlik.BolumClaim] = user.Bolum;
             }
+
+            foreach (var claim in await userManager.GetClaimsAsync(user))
+            {
+                if (claim.Type is OidcKimlik.SicilClaim or OidcKimlik.OgrenciNoClaim)
+                {
+                    claims[claim.Type] = claim.Value;
+                }
+            }
         }
 
         if (principal.HasScope(Scopes.Email))

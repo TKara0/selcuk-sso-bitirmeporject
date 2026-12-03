@@ -102,6 +102,14 @@ app.UseSelcukOtomasyon();
   yalnızca kendi kaydını, bölüm başkanı/sekreteri ve bölüm komisyonları kendi bölümünü, fakülte sekreteri kendi
   fakültesini görür. **Api modunda süzmeyi API yapar** (access token'daki `sub` ve `role`'e göre); istemci kullanıcı
   bilgisi göndermez.
+- **Melez mod (fakülte test API'si):** `"VeriKaynagi": { "Mod": "Melez" }` + `"FakulteApi": { "Adres": "https://…",
+  "ZamanAsimi": "00:00:05" }` (adres yalnızca appsettings.Development.json'da). Açmak için: (1) `Veri/Melez<Ad>VeriKaynagi`
+  yaz: `Mock<Ad>VeriKaynagi`'ni içine alır, `FakulteApiIstemcisi`'nden okur; kullanıcıda `KullaniciKapsami.Sicil` /
+  `OgrenciNo` yoksa veya `FakulteApiAyarlari.Etkin` değilse Mock'a devreder; kimliği yalnızca claim'den alır;
+  `FakulteDurumu.Ulasilamiyor`'da `FakulteVeriBildirimi.Ulasilamiyor()` çağırıp Mock'a döner (düzen bilgi notunu
+  gösterir), veri gelince `Fakulteden()`. (2) `secenekler.VeriKaynagi<I…, Mock…, Api…, Melez…>()`. Melez uygulaması
+  olmayan otomasyonda `Mod=Melez` açılışı durdurur. Alt bilgi rozeti "Veri: fakülte API + örnek veri" olur. Bugün
+  yalnızca Danışmanlık ve Mezuniyet; sözleşme [api-sozlesmeleri/fakulte-test-api.md](api-sozlesmeleri/fakulte-test-api.md).
 - **Veri kaynağı:** `"VeriKaynagi": { "Mod": "Mock" | "Api", "ApiAdresi": "https://…", "ZamanAsimi": "00:00:05" }`.
   Varsayılan `Mock`. Geçersiz mod, Api modunda https olmayan adres veya sıfır zaman aşımı açılışı durdurur. Api
   uygulaması `OtomasyonApiIstemcisi.GetAsync<T>(yol)` kullanır: oturumdaki access token'ı (TokenYenileyici süresi

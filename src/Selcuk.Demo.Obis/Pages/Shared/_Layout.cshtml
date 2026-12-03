@@ -25,6 +25,9 @@
         hesapBaglantilari.Add(new("Token İnceleme", Url.Page("/TokenInceleme")!, gecerli == "/TokenInceleme"));
     }
 }
+@section AltBilgiEk {
+    @await RenderSectionAsync("VeriRozeti", required: false)
+}
 @section Stiller {
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 }

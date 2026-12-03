@@ -33,6 +33,10 @@ bilinçli, belgelenmiş sınırlamalardır; hiçbirinin "denenmiş ve başarıs�
 | R24 | Öğrenci e-posta biçimi doğrulanamadı | `KurumsalGiris` | `<ogrenci_no>@ogr.selcuk.edu.tr` kabulü; öğrenci test şifresi bilinmediği için gerçek API ile öğrenci girişi denenmedi (yalnızca sahte API testi) | – | Öğrenci test hesabı bilgisi |
 | R25 | API'deki kişiler için otomasyon örnek verisi yok | Otomasyonlar, Demo OBİS, Demo API | Kurumsal kullanıcının ekranları "Kayıt yok" gösterebilir | Yerel gösterim hesapları | Veri kaynaklarını API'ye bağlamak ([NEXT_TASKS](NEXT_TASKS.md)) |
 | R26 | Kurumsal girişte ek sınırlamalar | `KurumsalGiris` | Kilitli hesapta API'ye sorulmadığı için yanıt süresi (ve servis kesintisinde mesaj) farklıdır; öğrencinin `ogrenim_durumu` denetlenmez (hesabın aktifliğine API karar verir); hesap e-postayla eşlenir, API aynı e-postayı başka kişiye verirse aynı yerel kayıt güncellenir | – | Öğrenim durumu kuralı; sicil/numarayla eşleme (şema gerekir) |
+| R27 | Fakülte API'sinde AKTS ve ders ayrıntısı yok | Mezuniyet durumum, Danışmanlık | Kurumsal öğrencide AKTS ve zorunlu dersler "Kayıt yok."; GNO şartı/eksik listesi yalnızca örnek kaydı olanda hesaplanır; Danışmanlık'ta AKTS sütunu gösterilmez | – | API'nin bu alanları vermesi veya öğrenci işleri API'si |
+| R28 | Öğrenci ekranları gerçek API ile uçtan uca denenmedi | Danışmanım, Mezuniyet durumum, OBİS anasayfa | Öğrenci e-posta biçimi doğrulanamadı ve öğrenci test şifresi yok (R24); yalnızca sahte API testleri | – | Öğrenci test hesabı |
+| R29 | Melez ekranlarda sınırlamalar | Danışmanlık, `FakulteApiIstemcisi` | Danışmanı olmayan öğrenci API'de listelenemez ("Kayıt yok."); veri 5 dk bellekte eski kalabilir; Danışman atama bölümdeki her akademisyen için bir istek atar; "Temsili ekran" bandı API verisinde de görünür | – | Birim bazlı öğrenci ucu |
+| R30 | Öğrenim durumu yalnızca girişte denetlenir | Identity | Sonradan "Pasif" olan öğrencinin açık oturumu ve token'ları süresi dolana kadar sürer | – | Durum değişiminde oturum kapatma |
 
 Ek notlar:
 - Kilit yalnızca yeni girişleri engeller (kilitli hesapta önceden açık oturum token almaya devam eder); DoS'a karşı

@@ -120,6 +120,9 @@ public static class SelcukSsoUzantilari
                 options.ClaimActions.MapUniqueJsonKey("preferred_username", "preferred_username");
                 options.ClaimActions.MapUniqueJsonKey("fakulte", "fakulte");
                 options.ClaimActions.MapUniqueJsonKey("bolum", "bolum");
+                // Yalnızca kurumsal hesaplarda bulunur.
+                options.ClaimActions.MapUniqueJsonKey(KurumsalKimlik.SicilClaim, KurumsalKimlik.SicilClaim);
+                options.ClaimActions.MapUniqueJsonKey(KurumsalKimlik.OgrenciNoClaim, KurumsalKimlik.OgrenciNoClaim);
                 // sid, Back-Channel Logout'ta oturumu eşlemek için çerezde kalmalı.
                 options.ClaimActions.Remove("sid");
 

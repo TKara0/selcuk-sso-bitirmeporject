@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -27,7 +28,9 @@ public sealed class ObisFactory(
     bool sahteKimlik = false,
     HttpMessageHandler? demoApi = null,
     string ortam = "Testing",
-    IReadOnlyList<AuthenticationToken>? tokenlar = null) : WebApplicationFactory<Program>
+    IReadOnlyList<AuthenticationToken>? tokenlar = null,
+    HttpMessageHandler? fakulteApi = null,
+    IReadOnlyDictionary<string, string?>? ayarlar = null) : WebApplicationFactory<Program>
 {
     public const string RolBasligi = "X-Test-Rol";
     public const string BolumBasligi = "X-Test-Bolum";
@@ -35,6 +38,7 @@ public sealed class ObisFactory(
     public const string KullaniciBasligi = "X-Test-Kullanici";
     public const string AdBasligi = "X-Test-Ad";
     public const string EpostaBasligi = "X-Test-Eposta";
+    public const string OgrenciNoBasligi = "X-Test-OgrenciNo";
     public const string SahteAccessToken = "test-erisim-tokeni";
     private const string TestSemasi = "Test";
     private const string Authority = "https://localhost:5001/";
@@ -43,8 +47,17 @@ public sealed class ObisFactory(
     {
         builder.UseEnvironment(ortam);
         builder.UseStaticWebAssets();
+        if (ayarlar is not null)
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(ayarlar));
+        }
+
         builder.ConfigureTestServices(services =>
         {
+            // Fakülte API'sine gerçek istek gitmez.
+            services.AddHttpClient(Selcuk.Otomasyon.Ortak.FakulteApiIstemcisi.HttpIstemciAdi)
+                .ConfigurePrimaryHttpMessageHandler(() => fakulteApi ?? new KapaliApi());
+
             services.AddSingleton(new SahteTokenlar(tokenlar
                 ?? [new AuthenticationToken { Name = "access_token", Value = SahteAccessToken }]));
 
@@ -116,7 +129,7 @@ public sealed class ObisFactory(
             foreach (var (baslik, claim) in new[]
             {
                 (BolumBasligi, "bolum"), (FakulteBasligi, "fakulte"),
-                (KullaniciBasligi, "preferred_username"), (EpostaBasligi, "email"),
+                (KullaniciBasligi, "preferred_username"), (EpostaBasligi, "email"), (OgrenciNoBasligi, "ogrenci_no"),
             })
             {
                 if (Request.Headers.TryGetValue(baslik, out var deger))

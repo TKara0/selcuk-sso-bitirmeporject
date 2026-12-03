@@ -12,15 +12,17 @@ using Microsoft.Extensions.Options;
 namespace Selcuk.Otomasyon.Ortak;
 
 /// <summary>
-/// "VeriKaynagi" ayarları: Mod "Mock" (varsayılan; uygulamanın içindeki örnek veri) veya "Api" (ApiAdresi'ndeki
-/// kaynak sunucusu, yalnızca https). Geçersiz mod veya Api modunda geçersiz adres açılışta hatayla durdurur
-/// (ValidateOnStart).
+/// "VeriKaynagi" ayarları: Mod "Mock" (varsayılan; uygulamanın içindeki örnek veri), "Api" (ApiAdresi'ndeki
+/// kaynak sunucusu, yalnızca https) veya "Melez" (kişi bilgisi fakülte test API'sinden, iş kayıtları örnek veriden;
+/// yalnızca melez veri kaynağı olan otomasyonlarda). Geçersiz mod veya Api modunda geçersiz adres açılışta hatayla
+/// durdurur (ValidateOnStart).
 /// </summary>
 public sealed class VeriKaynagiAyarlari
 {
     public const string Bolum = "VeriKaynagi";
     public const string MockModu = "Mock";
     public const string ApiModu = "Api";
+    public const string MelezModu = "Melez";
 
     public string Mod { get; set; } = MockModu;
 
@@ -31,12 +33,14 @@ public sealed class VeriKaynagiAyarlari
 
     public bool ApiMi => string.Equals(Mod, ApiModu, StringComparison.Ordinal);
 
+    public bool MelezMi => string.Equals(Mod, MelezModu, StringComparison.Ordinal);
+
     /// <summary>Ayar geçerliyse null, değilse Türkçe açıklama.</summary>
     public string? Hata()
     {
-        if (Mod is not (MockModu or ApiModu))
+        if (Mod is not (MockModu or ApiModu or MelezModu))
         {
-            return $"'{Bolum}:Mod' ayarı geçersiz ('{Mod}'): \"{MockModu}\" veya \"{ApiModu}\" olmalı.";
+            return $"'{Bolum}:Mod' ayarı geçersiz ('{Mod}'): \"{MockModu}\", \"{ApiModu}\" veya \"{MelezModu}\" olmalı.";
         }
 
         // Access token yalnızca TLS üzerinden gönderilir.

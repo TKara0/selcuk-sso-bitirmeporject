@@ -79,7 +79,8 @@ public static class MezuniyetOtomasyonu
         secenekler.Simge = "ME";
         secenekler.Aciklama = "Mezuniyet şartlarının kontrolü, mezuniyet başvurusu, ilişik kesme ve diploma hazırlığı.";
         secenekler.Menu.AddRange(Menu);
-        secenekler.VeriKaynagi<IMezuniyetVeriKaynagi, MockMezuniyetVeriKaynagi, ApiMezuniyetVeriKaynagi>();
+        secenekler.VeriKaynagi<IMezuniyetVeriKaynagi, MockMezuniyetVeriKaynagi, ApiMezuniyetVeriKaynagi,
+            MelezMezuniyetVeriKaynagi>();
         secenekler.Ayarlar<MezuniyetSartlari>(MezuniyetSartlari.Bolum);
     }
 

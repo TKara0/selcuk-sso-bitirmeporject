@@ -44,6 +44,7 @@ public static class DenetimOlaylari
             DenetimOlayi.KurumsalGirisBasarili => "Kurumsal hesapla giriş yapıldı",
             DenetimOlayi.KurumsalGirisBasarisiz => "Başarısız kurumsal giriş denemesi",
             DenetimOlayi.KurumsalServisHatasi => "Kurumsal doğrulama servisine ulaşılamadı",
+            DenetimOlayi.KurumsalGirisEngellendi => "Kurumsal giriş öğrenim durumu nedeniyle reddedildi",
             _ => olay.ToString(),
         };
     }

@@ -46,6 +46,22 @@ Hesap ilk girişte oluşturulur; ad, fakülte, bölüm ve unvandan gelen roller 
 `appsettings.Development.json` > `KurumsalHesap:EkRoller` eşlemesinden gelir. Veriler kurgusaldır. API'ye ulaşılamazsa
 yalnızca kurumsal giriş çalışmaz; yerel test hesapları etkilenmez. Kapatmak için `KurumsalHesap:Mod` = `Kapali`.
 Kurallar: [docs/DECISIONS.md](docs/DECISIONS.md), sınırlamalar: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
+Öğrenim durumu "Pasif" (ayar: `KurumsalHesap:EngelliOgrenimDurumlari`) olan öğrenci giremez.
+
+**Kurumsal hesapla hangi ekranlar API verisi gösterir** (Development'ta `VeriKaynagi:Mod=Melez`; alt bilgide
+"Veri: fakülte API + örnek veri"):
+
+| Ekran | Kim | API'den | Örnek veriden |
+|---|---|---|---|
+| Danışmanlık > Öğrenci listesi | danışman | öğrenciler, sınıf, GNO, öğrenim durumu | son görüşme |
+| Danışmanlık > Görüşme notları | danışman | not formundaki öğrenci listesi | notlar |
+| Danışmanlık > Danışmanım | öğrenci | danışman, sınıf, GNO | görüşme |
+| Danışmanlık > Danışman atama | bölüm başkanı | akademik personel, öğrenciler, danışmanları | kontenjan şartı |
+| Mezuniyet > Mezuniyet durumum | öğrenci | GNO, mezuniyet uygunluğu | AKTS, zorunlu dersler, staj |
+| Demo OBİS > Anasayfa tablosu | öğrenci | öğrenci no, sınıf, danışman, GANO | diğer sekmeler |
+
+Diğer ekranlar ve sekiz otomasyon örnek veri gösterir; yerel test hesaplarında hiçbir şey değişmez. Ayrıntı:
+[docs/api-sozlesmeleri/fakulte-test-api.md](docs/api-sozlesmeleri/fakulte-test-api.md).
 
 **Durdurma:** çalışan pencerede `Ctrl+C` (`scripts/durdur-hepsi.ps1` çağrılır, portların kapandığı doğrulanır) ya da
 başka bir oturumdan `python start.py --durdur`.
@@ -323,8 +339,8 @@ olarak saklar ve kullanır.
   standart OIDC token'ları (id_token, access_token) verir. Gerçek sistemlere bağlantı ve şifre saklama tamamen Tek
   Kapı'nın, kullanıcının bilgisayarındadır. Kimlik sunucusu ve demo uygulamalar gerçek Selçuk sistemlerine
   bağlanmaz; istisnalar, kullanıcının kendi hesabıyla kendi bilgisayarında çalıştırdığı `araclar/tek-kapi` ile kimlik
-  sunucusunun yalnızca Development'ta fakültenin kurgusal veri döndüren test API'sine bağlanan kurumsal hesapla
-  girişidir ([Hızlı başlangıç](#hızlı-başlangıç)). Hiçbir test gerçek Selçuk sistemlerine istek atmaz.
+  sunucusunun, Danışmanlık ve Mezuniyet otomasyonlarının ve Demo OBİS anasayfasının yalnızca Development'ta
+  fakültenin kurgusal veri döndüren test API'sine bağlanmasıdır ([Hızlı başlangıç](#hızlı-başlangıç)). Hiçbir test gerçek Selçuk sistemlerine istek atmaz.
 - **Kalıcı çözüm bu değildir.** Ekran/form doldurmaya dayanan ESSO kırılgandır ve şifrelerin bir yerde tutulmasını
   gerektirir. Gerçek sistemlerin kalıcı çözümü, Demo OBİS ve Demo Yemekhane gibi **OIDC ile doğrudan** kimlik
   sunucusuna bağlanmalarıdır ([Yeni bir uygulamayı sisteme bağlamak](#yeni-bir-uygulamayı-sisteme-bağlamak)).
@@ -2044,6 +2060,9 @@ yakalanır.
 | `Start_py_gosterim_hesaplari_koddakiyle_ayni`, `Hesap_listesi_dosyasi_gitignore_da_ve_izlenen_dosyalar_arasinda_yok` (StartPyTutarlilikTests) | start.py `GOSTERIM_HESAPLARI` ile `BaslangicVerisi.GosterimHesaplari` ve görünen adlar aynı, önerilen iki hesap en üstte; `TEST_KULLANICILARI.md` `.gitignore`'da, git yok sayıyor, hiçbir klasörde izlenen kopyası yok, start.py yazmadan önce `git check-ignore` çalıştırıyor |
 | `CsrfTests` (Identity: Fact 3 + Theory ×12) | Çalışan uygulamadan toplanan her POST işleyicisi (Login, IkiAdim, EkDogrulama, IkiAdimDogrulama Baslat/Etkinlestir/KodlariYenile/Kapat, SifreDegistir, SifremiUnuttum, SifreSifirla, Authorize, Logout) antiforgery'siz 400 alır, yan etki yok (oturum açılmaz, şifre/2FA/damga değişmez, e-posta gitmez, onay kaydı oluşmaz, çıkış yapılmaz), token'la aynı istek 400 almaz; işleyici listesi ve `[IgnoreAntiforgeryToken]` denetimi; protokol uçları (`/connect/token`, `/connect/revoke`, `/connect/userinfo`) antiforgery beklemez |
 | `KurumsalGirisTests` (69, Identity; sahte API, ağ yok) | Kapalı modda API'ye istek yok; yerel test hesapları aynen giriyor; öğrenci ve personel girişinde şifresiz kullanıcı, API'den profil, bölüm adı normalleştirmesi; unvandan rol, danışman, `EkRoller`; ikinci girişte yenileme ve oturum kapatma; yanlış şifre, bulunamayan, belirsiz kişi, 404/5xx/yönlendirme/zaman aşımı/bozuk JSON'da ret ve doğru mesaj; var/yok sızmıyor; kilitte API'ye sorulmuyor; istek sınırı API'den önce; 2FA isteniyor, kapatma ve kod yenileme API'ye soruyor; yerel şifre atanamıyor; yerel hesap devralınmıyor; şifre log/denetim/veritabanında yok; token'da `role` ve `preferred_username`; ayar doğrulaması |
+| `KurumsalKimlikTests` (18, Identity; sahte API) | `sicil`/`ogrenci_no` id_token ve userinfo'da, access token'da ve profile kapsamı olmadan yok; yerel hesapta claim yok; her girişte yenileniyor; engelli öğrenim durumunda genel mesaj ve ayrı denetim olayı; Kayıt Dondurmuş giriyor; liste ayardan ve doğrulanıyor |
+| `FakulteApiTests` (18, Otomasyon.Ortak) | İstemci yalnızca GET, önbellek, 404, 500/yönlendirme/bozuk/zaman aşımı/bağlantı hatasında fırlatmıyor; başka sunucuya gitmiyor; ayar doğrulaması; "Melez" mod; claim okuma ve eşleme |
+| `DanismanlikMelezTests` (11), `MezuniyetMelezTests` (4), `ObisFakulteTests` (6) | Sahte fakülte API'siyle: danışman, öğrenci ve başkan ekranları, kapsam, kesintide not ve 200, yerel hesaplarda eski davranış ve istek yok, Mezuniyet'te GNO kaynağı, OBİS anasayfa, Melez rozeti |
 | **Selcuk.Istemci.Ortak.Tests** | |
 | `Cok_rollu_kullanicida_IsInRole_her_rolde_true_olmayan_rolde_false` | Tam OIDC girişi (sahte sunucu, imzalı id_token'da `role` dizisi): her rolde `IsInRole` true, katalogdaki diğer rollerde ve dizinin metin hâlinde false |
 | `Tek_rollu_kullanicida_metin_bicimi_ayni_sekilde_isleniyor` | `role` metin olduğunda da `IsInRole` doğru |

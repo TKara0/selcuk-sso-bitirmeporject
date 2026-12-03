@@ -42,6 +42,7 @@ Otomasyon.X → Otomasyon.Ortak; Demolar → Istemci.Ortak, Arayuz, Roller. Tek 
 | Tek çıkış gönderimi | `Oidc/BackChannelLogoutGonderici.cs` (+ `IstemciOturumlari` tablosu) |
 | Şifre/2FA/kilit/hız sınırı | `Hesap/` (`IkiAdimIslemleri`, `TekKullanimlikTotpSaglayici`, `HizSiniri`, `SahteSifreDogrulayici`) |
 | Kurumsal hesapla giriş | `Kurumsal/`: `KurumsalGiris` (akış, hesap oluşturma/yenileme, roller), `KurumsalApiIstemcisi` + `YalnizApiSunucusu` (dış API), `KurumsalKurallar` (e-posta, bölüm, unvan), `KurumsalOturumAcici` (2FA'lı oturum), `KurumsalHesapAyarlari` (açılış doğrulaması). `Pages/Account/Login` e-posta alan adına göre yönlendirir |
+| Kurumsal kimlik claim'leri | `Kurumsal/KurumsalGiris` yazar (`AspNetUserClaims`), `Oidc/OidcKimlik` yalnızca id_token'a (profile), `Oidc/OidcUcNoktalari` userinfo'ya koyar; istemcide `Selcuk.Istemci.Ortak/KurumsalKimlik` |
 | Rol değişikliği | `Hesap/RolDegisikligiIslemi`: rol kümesini değiştiren tek yol; küme değişirse güvenlik damgası, Back-Channel Logout, token iptali ve `RolDegisti` denetimi (`SifreDegisikligi`'ndeki mekanizmayla aynı); `BaslangicVerisi` çağırır, arayüz yok |
 | Denetim | `Denetim/` (kuyruk → arka plan yazma/temizleme; HMAC `AnahtarliOzet`) |
 | E-posta | `Eposta/` (kuyruk + arka plan gönderim; Dev'de `.eml` dosyası) |
@@ -87,6 +88,11 @@ görünen ad (`_HesapMenusu`: `UserManager` ile `AdSoyad`, boşsa kullanıcı ad
 Uygulamalarım'da yukarıdaki not ile Demo OBİS/Yemekhane simgeleri.
 
 ## Veri kaynakları
+
+- **Melez** (Development: Danışmanlık, Mezuniyet, Demo OBİS): `Selcuk.Otomasyon.Ortak/FakulteApi.cs`
+  (`FakulteApiIstemcisi` + koruma handler'ı + ayarlar; Demo OBİS dosyayı bağlantıyla derler), `MelezVeri.cs`
+  (`FakulteVeriBildirimi`: sayfa ve düzen için istek başına durum), `Melez*VeriKaynagi` sınıfları; ortak bölüm/unvan
+  kuralı `Selcuk.Roller/FakulteKurallari`. Akış: claim (`sicil`/`ogrenci_no`) → fakülte API → ekran; hata → Mock + not.
 
 - Kimlik: SQL Server. Demo/otomasyon verileri: bellek içi/örnek (`SahteVeri`, `OrnekStajVerisi` vb.).
 - Otomasyon `VeriKaynagi:Mod` = `Mock` (varsayılan örnek veri) | `Api` (`ApiAdresi` https, Bearer access token;

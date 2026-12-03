@@ -1,5 +1,6 @@
 using Selcuk.Demo.Obis.Data;
 using Selcuk.Istemci.Ortak;
+using Selcuk.Otomasyon.Ortak;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,8 +16,15 @@ builder.Services.AddHttpClient(NotlarApiIstemcisi.Ad, client =>
     client.Timeout = TimeSpan.FromSeconds(5);
 });
 builder.Services.AddScoped<NotlarApiIstemcisi>();
+// Anasayfadaki öğrenci tablosu "Melez" modda kurumsal öğrenci için fakülte test API'sinden (FakulteApi:Adres) okur.
+builder.Services.AddFakulteApi();
+builder.Services.AddSingleton(sp => ObisVeriAyarlari.Oku(sp.GetRequiredService<IConfiguration>()));
 
 var app = builder.Build();
+
+// Geçersiz ayar açılışta durdurur.
+app.Services.GetRequiredService<ObisVeriAyarlari>();
+app.Services.GetRequiredService<FakulteApiAyarlari>();
 
 app.UseSelcukGuvenlikBasliklari();
 

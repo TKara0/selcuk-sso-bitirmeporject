@@ -27,6 +27,16 @@ public sealed class KurumsalHesapAyarlari
     /// <summary>API'de olmayan idari görev ve komisyon rolleri: sicil → rol listesi (yerel eşleme).</summary>
     public IReadOnlyDictionary<string, string[]> EkRoller { get; private init; } = new Dictionary<string, string[]>();
 
+    /// <summary>
+    /// Bu öğrenim durumundaki öğrenci kurumsal hesapla giremez ("KurumsalHesap:EngelliOgrenimDurumlari"). Ayar yoksa
+    /// <see cref="VarsayilanEngelliDurumlar"/>. API'de bugün görülen engelli durum yalnızca "Pasif"tir.
+    /// </summary>
+    public IReadOnlySet<string> EngelliOgrenimDurumlari { get; private init; } = new HashSet<string>();
+
+    public static readonly IReadOnlyList<string> VarsayilanEngelliDurumlar = ["Pasif", "Mezun", "İlişiği Kesilmiş"];
+
+    private static readonly StringComparer Tr = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
+
     /// <summary>Ayarları okur ve doğrular; geçersizse Türkçe hatayla durur.</summary>
     public static KurumsalHesapAyarlari Oku(IConfiguration configuration, IHostEnvironment environment)
     {
@@ -82,9 +92,28 @@ public sealed class KurumsalHesapAyarlari
             ekRoller[kayit.Key] = roller;
         }
 
+        var durumBolumu = bolum.GetSection("EngelliOgrenimDurumlari");
+        if (durumBolumu.Value is { Length: > 0 })
+        {
+            throw Hata("EngelliOgrenimDurumlari bir dizi olmalıdır.");
+        }
+
+        var durumlar = durumBolumu.GetChildren().Select(d => d.Value?.Trim() ?? string.Empty).ToList();
+        if (durumlar.Count == 0)
+        {
+            durumlar = [.. VarsayilanEngelliDurumlar];
+        }
+
+        // Devam eden durumlar yanlışlıkla engellenirse bütün öğrenciler dışarıda kalır.
+        if (durumlar.Any(d => d.Length == 0 || Tr.Equals(d, "Aktif")))
+        {
+            throw Hata("EngelliOgrenimDurumlari boş değer veya 'Aktif' içeremez.");
+        }
+
         return new KurumsalHesapAyarlari
         {
             Etkin = true,
+            EngelliOgrenimDurumlari = durumlar.ToHashSet(Tr),
             ApiAdresi = adres,
             ZamanAsimi = zamanAsimi,
             OgrenciAlanAdi = ogrenci,

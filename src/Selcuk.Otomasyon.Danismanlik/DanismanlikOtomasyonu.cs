@@ -18,6 +18,11 @@ public sealed class DanismanlikSartlari : IDogrulanabilirAyar
 
     public int GorusmeAraligiHedefiGun { get; set; } = 120;
 
+    /// <summary>
+    /// Fakülte verisi gösterilirken (görüşme kaydı yok) öğrenci listesindeki uyarı bu GNO sınırının altına bakar.
+    /// </summary>
+    public decimal GnoUyariSiniri { get; set; } = 2.00m;
+
     /// <summary>Son görüşmeden bu yana hedef aşıldı mı (hiç görüşme yoksa aşılmış sayılır).</summary>
     public bool GorusmeGecikti(DanismanlikOgrencisi o, DateOnly bugun) =>
         o.SonGorusme is not { } son || bugun.DayNumber - son.DayNumber > GorusmeAraligiHedefiGun;
@@ -25,6 +30,7 @@ public sealed class DanismanlikSartlari : IDogrulanabilirAyar
     public string? Hata() =>
         DanismanBasinaEnFazlaOgrenci <= 0 ? "DanismanBasinaEnFazlaOgrenci sıfırdan büyük olmalı."
         : GorusmeAraligiHedefiGun <= 0 ? "GorusmeAraligiHedefiGun sıfırdan büyük olmalı."
+        : GnoUyariSiniri is < 0 or > 4 ? "GnoUyariSiniri 0 ile 4 arasında olmalı."
         : null;
 }
 
@@ -50,7 +56,8 @@ public static class DanismanlikOtomasyonu
         secenekler.Simge = "DA";
         secenekler.Aciklama = "Danışman-öğrenci eşleşmeleri, görüşme talepleri ve görüşme notları.";
         secenekler.Menu.AddRange(Menu);
-        secenekler.VeriKaynagi<IDanismanlikVeriKaynagi, MockDanismanlikVeriKaynagi, ApiDanismanlikVeriKaynagi>();
+        secenekler.VeriKaynagi<IDanismanlikVeriKaynagi, MockDanismanlikVeriKaynagi, ApiDanismanlikVeriKaynagi,
+            MelezDanismanlikVeriKaynagi>();
         secenekler.Ayarlar<DanismanlikSartlari>(DanismanlikSartlari.Bolum);
     }
 
@@ -74,6 +81,12 @@ public static class DanismanlikOtomasyonu
 
     public static DurumRozeti GorusmeRozeti(bool gecikti) =>
         gecikti ? new("Görüşme gecikti", DurumTuru.Olumsuz) : new("Güncel", DurumTuru.Olumlu);
+
+    /// <summary>Henüz dönemi tamamlanmamış 1. sınıfta API GNO'yu 0.00 verir; uyarı sayılmaz.</summary>
+    public static DurumRozeti GnoRozeti(DanismanlikOgrencisi o, DanismanlikSartlari sartlar) =>
+        o is { Sinif: 1, Gno: 0m } ? new("GNO henüz yok", DurumTuru.Bilgi)
+        : o.Gno < sartlar.GnoUyariSiniri ? new("GNO sınırın altında", DurumTuru.Olumsuz)
+        : new("GNO uygun", DurumTuru.Olumlu);
 
     public static BasvuruAdimlari Adimlar(TalepDurumu durum) => BasvuruAdimlari.Olustur(Asamalar, durum switch
     {

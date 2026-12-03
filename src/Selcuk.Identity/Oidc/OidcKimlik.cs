@@ -18,6 +18,13 @@ public static class OidcKimlik
     public const string FakulteClaim = "fakulte";
     public const string BolumClaim = "bolum";
 
+    /// <summary>
+    /// Kurumsal hesabın sicili veya öğrenci numarası (kullanıcı claim'i; yerel hesaplarda yoktur). Profil bilgisidir:
+    /// yalnızca profile kapsamıyla id_token ve userinfo'ya girer, access token'a girmez.
+    /// </summary>
+    public const string SicilClaim = "sicil";
+    public const string OgrenciNoClaim = "ogrenci_no";
+
     /// <summary>Kimlik sunucusu oturum kimliği (OIDC Back-Channel Logout 1.0, "sid").</summary>
     public const string SidClaim = "sid";
 
@@ -59,6 +66,13 @@ public static class OidcKimlik
     public static async Task KullaniciClaimleriniEkleAsync(
         ClaimsIdentity identity, ApplicationUser user, UserManager<ApplicationUser> userManager)
     {
+        var kullaniciClaimleri = await userManager.GetClaimsAsync(user);
+        foreach (var tur in new[] { SicilClaim, OgrenciNoClaim })
+        {
+            // Değer yoksa SetClaim önceki token'dan kalan claim'i de siler.
+            identity.SetClaim(tur, kullaniciClaimleri.FirstOrDefault(c => c.Type == tur)?.Value);
+        }
+
         identity.SetClaim(Claims.Subject, await userManager.GetUserIdAsync(user))
                 .SetClaim(Claims.Name, user.AdSoyad)
                 .SetClaim(Claims.PreferredUsername, await userManager.GetUserNameAsync(user))
@@ -83,7 +97,7 @@ public static class OidcKimlik
                 yield return Destinations.IdentityToken;
                 yield break;
 
-            case Claims.Name or Claims.PreferredUsername or FakulteClaim or BolumClaim:
+            case Claims.Name or Claims.PreferredUsername or FakulteClaim or BolumClaim or SicilClaim or OgrenciNoClaim:
                 if (claim.Subject!.HasScope(Scopes.Profile))
                 {
                     yield return Destinations.IdentityToken;

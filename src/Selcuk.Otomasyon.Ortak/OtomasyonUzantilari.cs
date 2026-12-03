@@ -27,6 +27,8 @@ public sealed class OtomasyonSecenekleri
 
     internal Action<IServiceCollection>? VeriKaynagiKaydi { get; private set; }
 
+    internal bool MelezVar { get; private set; }
+
     internal List<Action<IServiceCollection, IConfiguration>> AyarKayitlari { get; } = [];
 
     /// <summary>
@@ -57,6 +59,7 @@ public sealed class OtomasyonSecenekleri
         where TMock : class, TArayuz
         where TApi : class, TArayuz
     {
+        MelezVar = false;
         VeriKaynagiKaydi = services =>
         {
             services.AddScoped<TMock>();
@@ -64,6 +67,31 @@ public sealed class OtomasyonSecenekleri
             services.AddScoped<TArayuz>(sp => sp.GetRequiredService<IOptions<VeriKaynagiAyarlari>>().Value.ApiMi
                 ? sp.GetRequiredService<TApi>()
                 : sp.GetRequiredService<TMock>());
+        };
+    }
+
+    /// <summary>
+    /// Üç uygulamalı veri kaynağı: yukarıdakine ek olarak Mod "Melez" ise TMelez (kişi bilgisi fakülte API'sinden).
+    /// TMelez, sicil veya ogrenci_no claim'i olmayan kullanıcıda TMock gibi davranmalıdır.
+    /// </summary>
+    public void VeriKaynagi<TArayuz, TMock, TApi, TMelez>()
+        where TArayuz : class
+        where TMock : class, TArayuz
+        where TApi : class, TArayuz
+        where TMelez : class, TArayuz
+    {
+        MelezVar = true;
+        VeriKaynagiKaydi = services =>
+        {
+            services.AddScoped<TMock>();
+            services.AddScoped<TApi>();
+            services.AddScoped<TMelez>();
+            services.AddScoped<TArayuz>(sp => sp.GetRequiredService<IOptions<VeriKaynagiAyarlari>>().Value switch
+            {
+                { ApiMi: true } => sp.GetRequiredService<TApi>(),
+                { MelezMi: true } => sp.GetRequiredService<TMelez>(),
+                _ => sp.GetRequiredService<TMock>(),
+            });
         };
     }
 }
@@ -159,7 +187,10 @@ public static class OtomasyonUzantilari
         });
 
         services.AddOptions<VeriKaynagiAyarlari>().Bind(configuration.GetSection(VeriKaynagiAyarlari.Bolum)).ValidateOnStart();
-        services.AddSingleton<IValidateOptions<VeriKaynagiAyarlari>, VeriKaynagiDogrulayici>();
+        services.AddSingleton<IValidateOptions<VeriKaynagiAyarlari>>(new VeriKaynagiDogrulayici(secenekler.MelezVar));
+        // Melez veri kaynakları için; FakulteApi:Adres boşsa kapalıdır.
+        services.AddFakulteApi();
+        services.AddScoped<FakulteVeriBildirimi>();
         services.AddSingleton<IAcilisAyarDogrulamasi>(new AcilisAyarDogrulamasi<VeriKaynagiAyarlari>());
         services.AddScoped<OtomasyonApiIstemcisi>();
         services.AddHttpClient(OtomasyonApiIstemcisi.HttpIstemciAdi).ConfigureHttpClient(OtomasyonApiIstemcisi.Yapilandir);
@@ -186,6 +217,8 @@ public static class OtomasyonUzantilari
         {
             dogrulama.Dogrula(app.Services);
         }
+
+        app.Services.GetRequiredService<FakulteApiAyarlari>();
 
         app.UseSelcukGuvenlikBasliklari();
         app.UseExceptionHandler("/Hata");
@@ -239,10 +272,13 @@ public static class OtomasyonUzantilari
         }
     }
 
-    private sealed class VeriKaynagiDogrulayici : IValidateOptions<VeriKaynagiAyarlari>
+    private sealed class VeriKaynagiDogrulayici(bool melezVar) : IValidateOptions<VeriKaynagiAyarlari>
     {
         public ValidateOptionsResult Validate(string? name, VeriKaynagiAyarlari options) =>
-            options.Hata() is { } hata ? ValidateOptionsResult.Fail(hata) : ValidateOptionsResult.Success;
+            options.Hata() is { } hata ? ValidateOptionsResult.Fail(hata)
+            : options.MelezMi && !melezVar ? ValidateOptionsResult.Fail(
+                $"'{VeriKaynagiAyarlari.Bolum}:Mod' ayarı geçersiz: bu otomasyonda \"{VeriKaynagiAyarlari.MelezModu}\" veri kaynağı yok.")
+            : ValidateOptionsResult.Success;
     }
 }
 

@@ -51,6 +51,9 @@ public sealed record MezuniyetAdayi(
     DateOnly? BasvuruTarihi = null,
     string? KomisyonNotu = null);
 
+/// <summary>Fakülte API'sindeki GNO ve mezuniyet uygunluğu (yalnızca Melez modda, "Mezuniyet durumum").</summary>
+public sealed record FakulteMezuniyetBilgisi(decimal Gno, bool MezunOlabilir);
+
 /// <summary>İlişik kesmede bir birimin (kütüphane, bölüm, laboratuvar…) durumu.</summary>
 public sealed record IlisikKesmeBirimi(string Birim, BirimDurumu Durum, string? Aciklama = null);
 
@@ -74,4 +77,8 @@ public interface IMezuniyetVeriKaynagi
 
     /// <summary>GET /api/mezuniyet/fakulte-listeleri (fakülte; dekanlığa gelen ve diploması hazırlanan adaylar)</summary>
     Task<IReadOnlyList<MezuniyetAdayi>> FakulteListeleriAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Öğrencinin fakülte verisi; Melez mod dışında veya veri yoksa null.</summary>
+    Task<FakulteMezuniyetBilgisi?> FakulteBilgisiAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<FakulteMezuniyetBilgisi?>(null);
 }

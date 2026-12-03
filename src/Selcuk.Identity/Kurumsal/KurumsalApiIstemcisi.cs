@@ -19,7 +19,8 @@ public sealed record KurumsalOgrenci(
     [property: JsonPropertyName("ogrenci_no")] string? OgrenciNo,
     [property: JsonPropertyName("ad_soyad")] string? AdSoyad,
     [property: JsonPropertyName("fakulte")] string? Fakulte,
-    [property: JsonPropertyName("bolum")] string? Bolum);
+    [property: JsonPropertyName("bolum")] string? Bolum,
+    [property: JsonPropertyName("ogrenim_durumu")] string? OgrenimDurumu);
 
 public sealed record KurumsalBirim(
     [property: JsonPropertyName("birimkod")] string? BirimKod,
@@ -74,7 +75,7 @@ public sealed class KurumsalApiIstemcisi(IHttpClientFactory fabrika, KurumsalHes
             return null;
         }
 
-        return ogrenci.OgrenciNo == ogrenciNo && Dolu(ogrenci.AdSoyad, ogrenci.Fakulte, ogrenci.Bolum)
+        return ogrenci.OgrenciNo == ogrenciNo && Dolu(ogrenci.AdSoyad, ogrenci.Fakulte, ogrenci.Bolum, ogrenci.OgrenimDurumu)
             ? ogrenci
             : throw new KurumsalServisException("beklenmeyen-yanit");
     }

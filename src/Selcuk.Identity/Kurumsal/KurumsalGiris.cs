@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Hesap;
+using Selcuk.Identity.Oidc;
 
 namespace Selcuk.Identity.Kurumsal;
 
@@ -41,8 +42,13 @@ public sealed class KurumsalGiris(
     public const string ServisHataMesaji =
         "Kurumsal hesap doğrulama servisine şu an ulaşılamıyor. Yerel hesabınla giriş yapabilirsin.";
 
+    /// <summary>Kişi bulundu ama öğrenim durumu girişe kapalı.</summary>
+    private const string EngelliDurumNedeni = "ogrenim-durumu-engelli";
+
+    /// <summary>Sicil (personel) veya OgrenciNo (öğrenci) kullanıcı claim'i olarak saklanır; yalnızca biri dolu.</summary>
     private sealed record Kisi(
-        string KullaniciAdi, string AdSoyad, string Fakulte, string? Bolum, IReadOnlyList<string> Roller);
+        string KullaniciAdi, string AdSoyad, string Fakulte, string? Bolum, IReadOnlyList<string> Roller,
+        string? Sicil = null, string? OgrenciNo = null);
 
     /// <summary>Kurumsal giriş açık ve girilen değer iki alan adından biriyle bitiyor.</summary>
     public bool KurumsalAdresMi(string girilen) =>
@@ -106,7 +112,10 @@ public sealed class KurumsalGiris(
 
         if (kisi is null)
         {
-            return Reddet(mevcut, eposta, bulunamadiNedeni!);
+            // Kullanıcıya aynı genel mesaj; denetim kaydında engel ayrı olay türüdür.
+            return Reddet(mevcut, eposta, bulunamadiNedeni!, bulunamadiNedeni == EngelliDurumNedeni
+                ? DenetimOlayi.KurumsalGirisEngellendi
+                : DenetimOlayi.KurumsalGirisBasarisiz);
         }
 
         var (user, rollerDegisti) = await KullaniciyiHazirlaAsync(eposta, kisi, cancellationToken);
@@ -153,10 +162,11 @@ public sealed class KurumsalGiris(
     private static bool YerelKisimGecerli(string yerel) =>
         yerel.Length is > 0 and <= 64 && yerel.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '.' or '_' or '-');
 
-    private KurumsalGirisSonucu Reddet(ApplicationUser? user, string eposta, string neden)
+    private KurumsalGirisSonucu Reddet(ApplicationUser? user, string eposta, string neden,
+        DenetimOlayi olay = DenetimOlayi.KurumsalGirisBasarisiz)
     {
         // Eşleşen hesap yoksa yazılan e-posta saklanmaz, anahtarlı özeti saklanır (yerel girişteki gibi).
-        denetim.Ekle(DenetimOlayi.KurumsalGirisBasarisiz, DenetimSonucu.Basarisiz, user?.Id,
+        denetim.Ekle(olay, DenetimSonucu.Basarisiz, user?.Id,
             ayrinti: $"neden={neden}" + (user is null ? "; " + Ozet(eposta) : string.Empty));
         return KurumsalGirisSonucu.Reddedildi;
     }
@@ -171,8 +181,13 @@ public sealed class KurumsalGiris(
             return (null, "kisi-bulunamadi");
         }
 
+        if (ayarlar.EngelliOgrenimDurumlari.Contains(ogrenci.OgrenimDurumu!.Trim()))
+        {
+            return (null, EngelliDurumNedeni);
+        }
+
         return (new Kisi(ogrenciNo, ogrenci.AdSoyad!.Trim(), ogrenci.Fakulte!.Trim(),
-            KurumsalKurallar.BolumAdi(ogrenci.Bolum!), [Roller.Ogrenci]), null);
+            FakulteKurallari.BolumAdi(ogrenci.Bolum!), [Roller.Ogrenci], OgrenciNo: ogrenciNo), null);
     }
 
     private async Task<(Kisi?, string?)> PersonelBulAsync(string yerel, CancellationToken cancellationToken)
@@ -191,8 +206,8 @@ public sealed class KurumsalGiris(
 
         var (birim, kisi) = eslesenler[0];
         var fakulte = birim.Fakulte!.Trim();
-        var bolum = KurumsalKurallar.BirimdenBolum(birim.BirimAdi);
-        var danisman = KurumsalKurallar.AkademikUnvanlar.Contains(kisi.Unvan!.Trim())
+        var bolum = FakulteKurallari.BirimdenBolum(birim.BirimAdi);
+        var danisman = FakulteKurallari.AkademikMi(kisi.Unvan)
             && await api.DanismanMiAsync(kisi.Sicil!, cancellationToken);
         var roller = KurumsalKurallar.PersonelRolleri(kisi.Unvan!, danisman);
 
@@ -212,7 +227,7 @@ public sealed class KurumsalGiris(
             }
         }
 
-        return (new Kisi(yerel, kisi.AdSoyad!.Trim(), fakulte, bolum, roller), null);
+        return (new Kisi(yerel, kisi.AdSoyad!.Trim(), fakulte, bolum, roller, Sicil: kisi.Sicil!.Trim()), null);
     }
 
     /// <summary>Kullanıcıyı oluşturur veya yeniler. Yapılamıyorsa (ör. aynı adlı yerel hesap) null.</summary>
@@ -228,7 +243,8 @@ public sealed class KurumsalGiris(
         var user = await userManager.FindByLoginAsync(Saglayici, eposta);
         if (user is null)
         {
-            return (await OlusturAsync(eposta, kisi), false);
+            var yeni = await OlusturAsync(eposta, kisi);
+            return (yeni is not null && await KimlikClaimleriniYenileAsync(yeni, kisi) ? yeni : null, false);
         }
 
         // Yalnızca şifresiz kurumsal hesap güncellenir.
@@ -247,6 +263,11 @@ public sealed class KurumsalGiris(
             {
                 return (null, false);
             }
+        }
+
+        if (!await KimlikClaimleriniYenileAsync(user, kisi))
+        {
+            return (null, false);
         }
 
         var mevcutRoller = await userManager.GetRolesAsync(user);
@@ -294,6 +315,25 @@ public sealed class KurumsalGiris(
 
         await userManager.DeleteAsync(user);
         return null;
+    }
+
+    /// <summary>
+    /// "sicil" / "ogrenci_no" kullanıcı claim'leri (AspNetUserClaims; şema değişmez) her kurumsal girişte API'deki
+    /// değere eşitlenir. id_token ve userinfo'ya yalnızca profile kapsamıyla girer (<see cref="OidcKimlik"/>).
+    /// </summary>
+    private async Task<bool> KimlikClaimleriniYenileAsync(ApplicationUser user, Kisi kisi)
+    {
+        var hedef = kisi.Sicil is { } sicil ? new Claim(OidcKimlik.SicilClaim, sicil)
+            : new Claim(OidcKimlik.OgrenciNoClaim, kisi.OgrenciNo!);
+        var mevcut = (await userManager.GetClaimsAsync(user))
+            .Where(c => c.Type is OidcKimlik.SicilClaim or OidcKimlik.OgrenciNoClaim).ToList();
+        if (mevcut is [var tek] && tek.Type == hedef.Type && tek.Value == hedef.Value)
+        {
+            return true;
+        }
+
+        return (mevcut.Count == 0 || Basarili(await userManager.RemoveClaimsAsync(user, mevcut), "claim silme"))
+            && Basarili(await userManager.AddClaimAsync(user, hedef), "claim ekleme");
     }
 
     private bool Basarili(IdentityResult sonuc, string islem)

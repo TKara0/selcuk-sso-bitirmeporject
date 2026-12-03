@@ -219,7 +219,8 @@ builder.Services.AddOpenIddict()
             Istemciler.DanismanlikOkuKapsami, Istemciler.DanismanlikYazKapsami, Istemciler.IskurOkuKapsami, Istemciler.IskurYazKapsami,
             Istemciler.MudekOkuKapsami, Istemciler.MudekYazKapsami, Istemciler.SinavAnaliziOkuKapsami, Istemciler.SinavAnaliziYazKapsami);
         options.RegisterClaims(Claims.Subject, Claims.Name, Claims.Email, Claims.Role,
-            OidcKimlik.FakulteClaim, OidcKimlik.BolumClaim, OidcKimlik.SidClaim, Claims.AuthenticationMethodReference);
+            OidcKimlik.FakulteClaim, OidcKimlik.BolumClaim, OidcKimlik.SicilClaim, OidcKimlik.OgrenciNoClaim,
+            OidcKimlik.SidClaim, Claims.AuthenticationMethodReference);
 
         // OIDC Back-Channel Logout 1.0 desteği discovery'de ilan edilir (gönderim: BackChannelLogoutGonderici).
         options.AddEventHandler<OpenIddictServerEvents.HandleConfigurationRequestContext>(handler =>

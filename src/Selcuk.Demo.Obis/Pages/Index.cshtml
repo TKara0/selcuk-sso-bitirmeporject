@@ -6,6 +6,13 @@
     var girisli = User.Identity?.IsAuthenticated == true;
     var bas = ObisMenusu.BasHarfler(User.Identity?.Name);
     var tabloBasligi = Model.Ogrenci ? "Öğrenci bilgileri" : "Akademisyen bilgileri";
+    var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+}
+@if (Model.Melez)
+{
+    @section VeriRozeti {
+        <p><span class="etiket etiket-notr veri-rozeti">Veri: fakülte API + örnek veri</span></p>
+    }
 }
 @if (!girisli)
 {
@@ -19,6 +26,13 @@ else if (Model.Ogrenci || Model.Akademisyen)
 {
     <partial name="_TemsiliForm" />
     <partial name="_SayfaBasligi" model="@("Anasayfa")" />
+    @if (Model.FakulteNotu is not null)
+    {
+        <div class="bant bant-bilgi" role="status" data-fakulte="not">
+            @Html.Raw(Simge.Bilgi)
+            <p>@Model.FakulteNotu</p>
+        </div>
+    }
 
     <div class="obis-ikili">
         <div class="obis-sol">
@@ -32,7 +46,7 @@ else if (Model.Ogrenci || Model.Akademisyen)
                     <tbody>
                         @if (Model.Ogrenci)
                         {
-                            <tr><th scope="row">Öğrenci No</th><td class="mono">@Model.KullaniciAdi</td></tr>
+                            <tr><th scope="row">Öğrenci No</th><td class="mono">@(Model.FakulteKaydi?.OgrenciNo ?? Model.KullaniciAdi)</td></tr>
                         }
                         else
                         {
@@ -43,8 +57,17 @@ else if (Model.Ogrenci || Model.Akademisyen)
                         <tr><th scope="row">Bölüm</th><td>@Html.Raw(ObisSimgeleri.Konum)@Model.Bolum</td></tr>
                         @if (Model.Ogrenci)
                         {
-                            <tr><th scope="row">Danışman</th><td>@Model.Kayit.Danisman</td></tr>
-                            <tr><th scope="row">Sınıf</th><td>@Model.Kayit.Sinif</td></tr>
+                            if (Model.FakulteKaydi is { } fakulte)
+                            {
+                                <tr><th scope="row">Danışman</th><td>@(fakulte.Danisman ?? "—")</td></tr>
+                                <tr><th scope="row">Sınıf</th><td>@fakulte.Sinif</td></tr>
+                                <tr><th scope="row">GANO</th><td>@fakulte.Gano.ToString("0.00", tr)</td></tr>
+                            }
+                            else
+                            {
+                                <tr><th scope="row">Danışman</th><td>@Model.Kayit.Danisman</td></tr>
+                                <tr><th scope="row">Sınıf</th><td>@Model.Kayit.Sinif</td></tr>
+                            }
                         }
                         else
                         {

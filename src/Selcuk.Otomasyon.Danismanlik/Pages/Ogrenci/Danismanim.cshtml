@@ -9,7 +9,7 @@
 
 @if (kayit is null)
 {
-    <p>Danışmanlık kaydın bulunamadı.</p>
+    <p>@(Model.FakulteVerisi ? FakulteVeriBildirimi.KayitYokMetni : "Danışmanlık kaydın bulunamadı.")</p>
 }
 else
 {
@@ -23,11 +23,25 @@ else
                 <dt>Son görüşme</dt>
                 <dd>@DanismanlikOtomasyonu.Tarih(kayit.SonGorusme)</dd>
             </div>
-            <div>
-                <dt>Sınıf, AKTS ve GNO</dt>
-                <dd>@kayit.Sinif. sınıf, @kayit.ToplamAkts AKTS, GNO @DanismanlikOtomasyonu.Gno(kayit.Gno)</dd>
-            </div>
+            @if (Model.FakulteVerisi)
+            {
+                <div>
+                    <dt>Sınıf ve GNO</dt>
+                    <dd>@kayit.Sinif. sınıf, GNO @DanismanlikOtomasyonu.Gno(kayit.Gno)</dd>
+                </div>
+            }
+            else
+            {
+                <div>
+                    <dt>Sınıf, AKTS ve GNO</dt>
+                    <dd>@kayit.Sinif. sınıf, @kayit.ToplamAkts AKTS, GNO @DanismanlikOtomasyonu.Gno(kayit.Gno)</dd>
+                </div>
+            }
         </dl>
+        @if (Model.FakulteVerisi)
+        {
+            <p class="ipucu" data-kaynak="fakulte">Danışman, sınıf ve GNO: fakülte API'si. Görüşme kayıtları: örnek veri.</p>
+        }
         @if (kayit.DanismanAdi is not null)
         {
             <p><a class="dugme dugme-uygulama" href="/Ogrenci/GorusmeTalebi">Görüşme talep et</a></p>

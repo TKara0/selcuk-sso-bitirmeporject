@@ -28,4 +28,9 @@
     <ProjectReference Include="..\..\src\Selcuk.Otomasyon.Mezuniyet\Selcuk.Otomasyon.Mezuniyet.csproj" />
   </ItemGroup>
 
+  <!-- Sahte fakülte API'si (kurgusal veri, ağ yok). -->
+  <ItemGroup>
+    <Compile Include="..\Selcuk.Otomasyon.TestOrtak\Fakulte\SahteFakulteApi.cs" Link="Fakulte\SahteFakulteApi.cs" />
+  </ItemGroup>
+
 </Project>

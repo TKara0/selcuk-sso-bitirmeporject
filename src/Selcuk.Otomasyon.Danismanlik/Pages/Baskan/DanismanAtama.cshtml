@@ -5,8 +5,11 @@
     var enFazla = Model.Sartlar.DanismanBasinaEnFazlaOgrenci;
     var atanan = Model.Ogrenciler.Where(o => o.DanismanKullaniciAdi is not null).ToList();
     var bekleyen = Model.Ogrenciler.Where(o => o.DanismanKullaniciAdi is null).ToList();
-    var danismanlar = atanan.GroupBy(o => (o.DanismanKullaniciAdi!, o.DanismanAdi!))
-        .Select(g => (Kimlik: g.Key.Item1, Ad: g.Key.Item2, Sayi: g.Count()))
+    // Fakülte verisinde adaylar birimin akademik personelidir (öğrencisi olmayan da görünür).
+    var danismanlar = (Model.Adaylar is { } adaylar
+            ? adaylar.Select(a => (a.Kimlik, a.Ad, Sayi: atanan.Count(o => o.DanismanKullaniciAdi == a.Kimlik)))
+            : atanan.GroupBy(o => (o.DanismanKullaniciAdi!, o.DanismanAdi!))
+                .Select(g => (Kimlik: g.Key.Item1, Ad: g.Key.Item2, Sayi: g.Count())))
         .OrderBy(d => d.Ad, StringComparer.Create(DanismanlikOtomasyonu.Tr, false)).ToList();
     Func<DanismanlikOgrencisi, object> ogrenci = @<text>@item.OgrenciAdi <span class="mono ipucu">@item.OgrenciNo</span></text>;
     var kontenjan = KayitTablosu.Olustur("Danışman başına öğrenci", danismanlar, d => d.Kimlik, null,
@@ -36,6 +39,13 @@
 }
 <h1>Danışman atama</h1>
 <p class="giris-metni">Bölümündeki öğrencilerin danışmanları. Ata temsilidir; kaydedilmez.</p>
+@if (Model.FakulteVerisi)
+{
+    <p class="ipucu" data-kaynak="fakulte">
+        Danışman adayları (akademik personel), öğrenciler ve mevcut danışmanlar: fakülte API'si. Danışmanı olmayan
+        öğrenci bilgisi API'de yoktur.
+    </p>
+}
 <p class="sart-notu" data-sart="danisman-kontenjani">
     Danışman başına en fazla öğrenci: <strong>@enFazla</strong>. Şart değerleri örnektir.
 </p>

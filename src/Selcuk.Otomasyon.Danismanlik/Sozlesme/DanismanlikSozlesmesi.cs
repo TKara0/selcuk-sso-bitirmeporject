@@ -33,7 +33,11 @@ public sealed record DanismanlikOgrencisi(
     decimal Gno,
     string? DanismanKullaniciAdi = null,
     string? DanismanAdi = null,
-    DateOnly? SonGorusme = null);
+    DateOnly? SonGorusme = null,
+    string? OgrenimDurumu = null);
+
+/// <summary>Danışman olabilecek bir akademisyen (yalnızca Melez modda: birimin akademik personeli, kimlik sicildir).</summary>
+public sealed record DanismanAdayi(string Kimlik, string Ad);
 
 /// <summary>Danışmanın bir görüşme kaydı. Notlar genel ve akademiktir; kişisel konu içermez.</summary>
 public sealed record GorusmeNotu(
@@ -82,4 +86,10 @@ public interface IDanismanlikVeriKaynagi
 
     /// <summary>GET /api/danismanlik/bolum-ogrencileri (bölüm başkanı)</summary>
     Task<IReadOnlyList<DanismanlikOgrencisi>> BolumOgrencileriAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Bölümün danışman adayları; null ise adaylar mevcut eşleşmelerden çıkarılır (Mock ve Api modu).
+    /// </summary>
+    Task<IReadOnlyList<DanismanAdayi>?> DanismanAdaylariAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DanismanAdayi>?>(null);
 }

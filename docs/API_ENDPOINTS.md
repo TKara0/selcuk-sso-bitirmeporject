@@ -11,7 +11,7 @@ otomasyon API sözleşmeleri (henüz uygulanmamış): [api-sozlesmeleri/](api-so
 | `/.well-known/jwks` | GET | İmza anahtarları; herkese açık | |
 | `/connect/authorize` | GET | Giriş + onay; kullanıcı oturumu | `code_challenge` (S256) zorunlu; `prompt=login` "hesabı değiştir"; `error=access_denied` izinsiz kullanıcı |
 | `/connect/token` | POST | `authorization_code`, `refresh_token`; gizli istemci secret, `tek-kapi` public | Refresh yalnızca `offline_access` (demo-obis, demo-yemekhane); hata `invalid_grant` (izin, `amr`, mutlak süre, kullanılmış refresh) |
-| `/connect/userinfo` | GET/POST | Bearer access token | `profile`: name/fakulte/bolum; `roles`: role |
+| `/connect/userinfo` | GET/POST | Bearer access token | `profile`: name/fakulte/bolum, kurumsal hesapta `sicil` veya `ogrenci_no` (access token'da yok); `roles`: role |
 | `/connect/logout` | GET/POST | End-session; `post_logout_redirect_uri` | Back-Channel Logout gönderir, o `sid` token'larını iptal eder |
 | `/connect/revoke` | POST | RFC 7009; gizli istemci | Çıkışta refresh iptali |
 
@@ -48,8 +48,9 @@ Parametreyle başka kullanıcı istenemez; `no-store` ve güvenlik başlıkları
 ## Dış servis: fakülte test API'si (kurumsal hesapla giriş)
 
 `https://tf.selcuk.edu.tr/testapi` (`KurumsalHesap:ApiAdresi`; belge `/openapi.json`). Kurgusal veri döndüren test
-servisi, API anahtarı yok. **Yalnızca kimlik sunucusu**, yalnızca Development'ta çağırır; otomatik testler sahte
-handler kullanır.
+servisi, API anahtarı yok. Yalnızca Development'ta çağrılır; otomatik testler sahte handler kullanır. Aşağıdaki tablo
+kimlik sunucusunundur. Danışmanlık, Mezuniyet ve Demo OBİS anasayfası ("Melez" mod) aynı GET uçlarını okur; hangi ekranın
+hangi alanı kullandığı: [api-sozlesmeleri/fakulte-test-api.md](api-sozlesmeleri/fakulte-test-api.md).
 
 | Uç nokta | Method | Ne zaman | Kullanılan alanlar |
 |---|---|---|---|

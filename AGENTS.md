@@ -29,6 +29,9 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
     `KurumsalGirisBasarisiz`, `KurumsalServisHatasi`. Yerel şifresi olmayan hesaba şifremi unuttum, sıfırlama ve
     değiştirme kapalıdır; 2FA kapatma ve kurtarma kodu yenileme şifreyi API'ye sorar. HttpClient yönlendirme izlemez,
     yalnızca `ApiAdresi` sunucusuna gider (`YalnizApiSunucusu`), istek loglamaz. Yerel hesap hiçbir zaman devralınmaz.
+    `EngelliOgrenimDurumlari` (varsayılan Pasif, Mezun, İlişiği Kesilmiş) içindeki öğrenci giremez (genel mesaj, denetim
+    `KurumsalGirisEngellendi`). Her girişte `sicil` veya `ogrenci_no` kullanıcı claim'i (AspNetUserClaims) yenilenir;
+    yalnızca `profile` kapsamıyla id_token ve userinfo'da, access token'da yok.
   - **OpenIddict Server**: authorize, token, userinfo, end-session, revocation (`/connect/revoke`, RFC 7009) ve
     discovery uç noktaları. Authorization Code + PKCE (zorunlu, yalnızca S256) ve Refresh Token akışları.
     `profile` kapsamıyla `name`, `fakulte`, `bolum`; `roles` kapsamıyla `role` claim'leri verilir (bütün roller, id_token
@@ -273,6 +276,11 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   değer metni, `otomasyon.css`'te `.olcum` (İŞKUR Takip de kullanır; kütüphane ve satır içi stil yok). Program çıktısı
   adları örnektir. Örnek veri 16-17 kayıt, ikisi Elektrik-Elektronik'ten. Sözleşmeler
   `docs/api-sozlesmeleri/danismanlik.md`, `iskur.md`, `mudek.md`, `sinav-analizi.md`.
+- **Melez veri kaynağı** (`VeriKaynagi:Mod=Melez`, `FakulteApi:Adres`/`ZamanAsimi`; Development'ta yalnızca
+  Danışmanlık, Mezuniyet ve Demo OBİS): kişi bilgisi fakülte test API'sinden, iş kayıtları örnek veriden; sicil/
+  ogrenci_no claim'i olmayan (yerel) kullanıcıda Mock gibi. İstemci `Selcuk.Otomasyon.Ortak/FakulteApi.cs`
+  (`FakulteApiIstemcisi`; yalnızca GET, hata fırlatmaz, 5 dk önbellek; Demo OBİS aynı dosyayı bağlantıyla derler).
+  Ayrıntı `docs/api-sozlesmeleri/fakulte-test-api.md`.
 - `src/Selcuk.Demo.Obis` (https://localhost:5101): gerçek bir öğrenci bilgi sisteminin sayfa düzenine benzeyen, ama
   temsili olduğu açıkça belli bir arayüz (R10; kendi `Pages/Shared/_Layout.cshtml`'i, `Selcuk.Arayuz`'un token'larını ve
   selcuk.css'ini kullanır; simge "DO", vurgu lacivert #2F4F8F / koyu #9DB5E8, mavi tonlar `--obis-*`, kontrast
@@ -423,8 +431,9 @@ b) **Şifreler ve sırlar koda, loglara ve repoya girmez.** Geliştirmede `dotne
 c) **Kimlik sunucusu ve demo uygulamalar gerçek Selçuk sistemlerine bağlanmaz** (OBİS, UZEM ve diğerleri dahil).
    İki dar istisna vardır. (1) `araclar/tek-kapi`: kullanıcının kendi hesabıyla, kendi bilgisayarında çalışan kişisel
    ESSO aracı; kuralları `araclar/tek-kapi/AGENTS.md`'dedir. (2) Fakültenin kurgusal veri döndüren test API'si: yalnızca
-   `KurumsalHesap:ApiAdresi`'ne, yalnızca kimlik sunucusunun kurumsal hesapla giriş özelliği üzerinden ve yalnızca
-   Development'ta (`start.py`'nin ön kontrolü GET `/health` ve örnek hesap satırı için GET `/openapi.json` dahil; veri
+   `KurumsalHesap:ApiAdresi` / `FakulteApi:Adres`'e, yalnızca kimlik sunucusunun kurumsal hesapla girişi ile "Melez"
+   moddaki Danışmanlık, Mezuniyet ("Mezuniyet durumum") ve Demo OBİS anasayfası üzerinden (bu üçü yalnızca GET) ve
+   yalnızca Development'ta (`start.py`'nin ön kontrolü GET `/health` ve örnek hesap satırı için GET `/openapi.json` dahil; veri
    göndermez). Belgelenmiş örnek hesap dışında e-posta/şifre denenmez, toplu veya yük amaçlı istek atılmaz.
    Otomatik testler ağa çıkmaz (sahte `HttpMessageHandler`); ölçüm aracının yalnızca localhost kuralı değişmez.
    Hiçbir test gerçek Selçuk sistemlerine istek atmaz. Kimlik sunucusu ve demo

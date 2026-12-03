@@ -5,6 +5,11 @@
     <ProjectReference Include="..\Selcuk.Istemci.Ortak\Selcuk.Istemci.Ortak.csproj" />
   </ItemGroup>
 
+  <!-- Fakülte test API'sinin istemcisi otomasyon kütüphanesindedir; yalnızca o dosya derlenir (sayfaları alınmaz). -->
+  <ItemGroup>
+    <Compile Include="..\Selcuk.Otomasyon.Ortak\FakulteApi.cs" Link="FakulteApi\FakulteApi.cs" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

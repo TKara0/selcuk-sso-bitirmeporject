@@ -23,4 +23,9 @@
     <ProjectReference Include="..\..\src\Selcuk.Demo.Obis\Selcuk.Demo.Obis.csproj" />
   </ItemGroup>
 
+  <!-- Sahte fakülte API'si (kurgusal veri, ağ yok). -->
+  <ItemGroup>
+    <Compile Include="..\Selcuk.Otomasyon.TestOrtak\Fakulte\SahteFakulteApi.cs" Link="Fakulte\SahteFakulteApi.cs" />
+  </ItemGroup>
+
 </Project>
