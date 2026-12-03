@@ -400,8 +400,8 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   tekkapi, intibak, mezuniyet, cap, etik-kurul, bolum-kurul, lisans-projeleri, danismanlik, iskur, mudek,
   sinav-analizi) yalnızca o grupları çeker ve yalnızca onların eski PNG'lerini siler; verilmezse hepsi. `kurumsal` grubu
   varsayılana dahil değildir (`--sadece kurumsal`; ekaraca ile tek oturum, şifre git dışı `TEST_KULLANICILARI.md`'den,
-  yalnızca tez 45-47). Tez görselleri
-  01-44 (42-44: R11 yerleşimi, Staj defterim masaüstü ve 390 px, Hesabım).
+  yalnızca tez 45-48). Tez görselleri
+  01-48 (42-44: R11 yerleşimi, Staj defterim masaüstü ve 390 px, Hesabım).
 - `start.py` (depo kökü, Python standart kütüphanesi): tek komutla başlatma, `--durdur`, `--kurulum [--deneme]`
   (eksik user-secrets'ı rastgele üretir; depoda şifre yoktur) ve `--hesaplar`. Development'ta kurumsal giriş açıksa ön
   kontrolde fakülte test API'si satırı (ulaşılamazsa yalnızca uyarı) ve `TEST_KULLANICILARI.md`'de kurumsal örnek hesap. Her başlatmada ve `--hesaplar` ile

@@ -42,14 +42,15 @@ doğrulamazsa yazılmaz.
 **Kurumsal hesapla deneme (yalnızca Development):** giriş sayfasındaki "Kullanıcı adı veya üniversite e-postası"
 alanına `ekaraca@selcuk.edu.tr` yazın; şifre fakülte test API'sinin sayfasındaki (https://tf.selcuk.edu.tr/testapi/)
 örnektedir (`start.py` onu git dışı `TEST_KULLANICILARI.md`'ye de yazar). Şifreyi API doğrular, kimlik sunucusu saklamaz.
-Hesap ilk girişte oluşturulur; ad, fakülte, bölüm ve unvandan gelen roller API'den, bölüm başkanlığı ise
-`appsettings.Development.json` > `KurumsalHesap:EkRoller` eşlemesinden gelir. Veriler kurgusaldır. API'ye ulaşılamazsa
+Hesap ilk girişte oluşturulur; ad, fakülte, bölüm ve unvandan gelen roller (akademisyen, danışman) API'den; bölüm
+başkanı, bölüm kurulu üyesi ve mezuniyet komisyonu üyesi ise `appsettings.Development.json` >
+`KurumsalHesap:EkRoller` eşlemesinden gelir. Uygulamalarım'da 12 kart görünür (İŞKUR yoktur). Veriler kurgusaldır. API'ye ulaşılamazsa
 yalnızca kurumsal giriş çalışmaz; yerel test hesapları etkilenmez. Kapatmak için `KurumsalHesap:Mod` = `Kapali`.
 Kurallar: [docs/DECISIONS.md](docs/DECISIONS.md), sınırlamalar: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 Öğrenim durumu "Pasif" (ayar: `KurumsalHesap:EngelliOgrenimDurumlari`) olan öğrenci giremez.
 
-**Kurumsal hesapla hangi ekranlar API verisi gösterir** (Development'ta `VeriKaynagi:Mod=Melez`; alt bilgide
-"Veri: fakülte API + örnek veri"):
+**Kurumsal hesapla hangi ekranlar API verisi gösterir** (Development'ta `VeriKaynagi:Mod=Melez`; otomasyonlarda
+alt bilgi "Kişi bilgileri fakülte test API'sinden, diğer veriler örnektir." ve rozet "Veri: fakülte API + örnek veri"):
 
 | Ekran | Kim | API'den | Örnek veriden |
 |---|---|---|---|

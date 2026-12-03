@@ -19,7 +19,9 @@
     Layout = "_SelcukDuzen";
     ViewData[Duzen.Ayar.UygulamaAdi] = Bilgi.Ad;
     ViewData[Duzen.Ayar.UygulamaSimgesi] = Bilgi.Simge;
-    ViewData[Duzen.Ayar.AltBilgi] = $"{Bilgi.Ad} temsilî ekranlardan oluşur, veriler örnektir. Giriş Tek Şifre Giriş Sistemi ile yapılır.";
+    ViewData[Duzen.Ayar.AltBilgi] = VeriKaynagi.Value.MelezMi
+        ? "Kişi bilgileri fakülte test API'sinden, diğer veriler örnektir. Giriş Tek Şifre Giriş Sistemi ile yapılır."
+        : $"{Bilgi.Ad} temsilî ekranlardan oluşur, veriler örnektir. Giriş Tek Şifre Giriş Sistemi ile yapılır.";
     var dar = ViewData[Duzen.Ayar.Genislik] as string == "dar";
     ViewData[Duzen.Ayar.Genislik] = "genis";
 

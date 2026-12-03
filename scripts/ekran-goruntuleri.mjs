@@ -8,7 +8,7 @@
 //     (39-41: Demo OBİS yeni arayüzü: Anasayfa (öğrenci), Transkript ve 390px dar ekran; sonuncusu 390 px genişlikte)
 //     (42-44: R11 yerleşimi: gezinti yolu ve ikonlu menünün göründüğü Staj defterim ekranı, aynı ekranın 390 px dar hâli
 //      ve Hesabım sayfası)
-//     (45-47: kurumsal hesapla, fakülte test API'sinin kurgusal verisini gösteren ekranlar; yalnızca --sadece kurumsal)
+//     (45-48: kurumsal hesapla, fakülte test API'sinin kurgusal verisini gösteren ekranlar; yalnızca --sadece kurumsal)
 //
 // kurumsal grubu (varsayılan çalıştırmaya DAHİL DEĞİL, açıkça istenir): belgelenmiş örnek hesap ekaraca ile TEK oturum
 // açar (fakülte test API'sine bir doğrulama isteği), yalnızca tez görsellerini yazar. Şifre bu betikte yoktur; git dışı
@@ -235,7 +235,8 @@ const TEZ_SIRASI = ['giris', 'onay', 'uygulamalarim', 'obis-notlarim', 'obis-tok
   'mudek-program-ciktilari', 'mudek-veri-girisi', 'sinav-analizi-derslerim', 'sinav-analizi-bolum-geneli',
   'uygulamalarim-gruplu-baskan', 'uygulamalarim-ogrenci', 'staj-uygulamalarim-baglantisi', 'obis-uygulamalarim-baglantisi',
   'obis-ana', 'obis-transkript', 'obis-dar-ekran', 'staj-defterim', 'staj-defterim-dar-ekran', 'hesabim',
-  'kurumsal-danismanlik-ogrenci-listesi', 'kurumsal-danisman-atama', 'kurumsal-bolum-kurul-uyeleri'];
+  'kurumsal-danismanlik-ogrenci-listesi', 'kurumsal-danisman-atama', 'kurumsal-bolum-kurul-uyeleri',
+  'kurumsal-mezuniyet-adaylar'];
 
 // Dar ekran görünümü (390 × 844): d2'ye <ad>-mobil.png, tez görsellerine (varsa) 390 px genişlikte tam sayfa.
 async function darEkranCek(sayfa, ad) {
@@ -672,6 +673,8 @@ async function kurumsalCekimleri(tarayici) {
   await git(k.sayfa, KIMLIK + '/Account/Login');
   await girisYap(k.sayfa, 'ekaraca@selcuk.edu.tr', sifre);
   if (new URL(k.sayfa.url()).pathname === '/Account/Login') throw new Error('Kurumsal giriş yapılamadı; yeniden denenmez.');
+  await git(k.sayfa, KIMLIK + '/');
+  console.log(`  Uygulamalarım kart sayısı: ${await k.sayfa.locator('.uygulama-simge').count()}`);
 
   // API verisi görünmüyorsa (kesinti) örnek veri "kurumsal" adıyla görüntülenmez.
   const apiliCek = async (ad) => {
@@ -689,6 +692,9 @@ async function kurumsalCekimleri(tarayici) {
   await uygulamayaGir(k.sayfa, BOLUM_KURUL, 'ekaraca@selcuk.edu.tr', sifre);
   await git(k.sayfa, BOLUM_KURUL + '/Baskan/Toplantilar');
   await apiliCek('kurumsal-bolum-kurul-uyeleri');
+  await uygulamayaGir(k.sayfa, MEZUNIYET, 'ekaraca@selcuk.edu.tr', sifre);
+  await git(k.sayfa, MEZUNIYET + '/Komisyon/Adaylar');
+  await apiliCek('kurumsal-mezuniyet-adaylar');
   await k.baglam.close();
 }
 

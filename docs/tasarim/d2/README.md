@@ -131,7 +131,9 @@ değerlerle (`Örnek QR`, `ABCD EFGH …`, `ORNEK-00001` …). Görüntülerdeki
 Dosya adı `<ekran>-acik.png`, `<ekran>-koyu.png`, `<ekran>-mobil.png` (menü açık ve kurtarma modu ekranlarında
 mobil yok).
 
-96 ekran, 276 dosya (2026-11-25'te R12'de toplu yenilendi: hepsi aynı dosya adlarıyla; R11 yerleşimi (koyu lacivert üst çubuk,
+96 ekran, 276 dosya. Son toplu yenileme 2026-12-03 (R17): hepsi aynı dosya adlarıyla, yerel test hesaplarıyla (giriş
+alanının yeni etiketi, beş "Melez" otomasyonda yeni "Temsili ekran" bandı, alt bilgi ve veri rozeti görünür). Önceki toplu
+yenileme (2026-11-25, R12: R11 yerleşimi (koyu lacivert üst çubuk,
 başlık çizgisi, gezinti yolu, ikonlu menü), R12 düzeltmeleri (otomasyonlarda 390 px'te tek satırlık üst çubuk ve "Uygulamalarım"
 simgesi, ana sayfa kısayollarında menü simgeleri, hesap düğmesinde görünen ad, Uygulamalarım'da tek not satırı ve Demo OBİS "OB" /
 Demo Yemekhane "YM" simgeleri) görüntülerde görünür. Yeni: Hesabım, Staj defterim ve Staj defterim dar ekran). Aşağıdaki tablo
@@ -375,6 +377,12 @@ Gözden geçirmede düzeltilenler: İŞKUR Takip tablosu altı sütunla 1440px't
 devam/planlanan saat tek hücrede, uyarı ile durum rozeti tek "Uyarı ve durum" hücresinde birleştirildi. Görüşme
 talebi, Devam girişi formları ve Raporlar / Bölüm geneli'ndeki Yazdır düğmesi altındaki başlığa yapışıktı; bölüm
 (`section`) içine alındı. Çıktı bazlı analizde sütun başlıkları kısaltıldı ("Ders ve dönem", "Geçme oranı").
+
+## R17: toplu yenileme (2026-12-03)
+
+Bütün d2 görüntüleri yeniden çekildi; ad ve sayı değişmedi. Danışmanlık, Mezuniyet, ÇAP-Yandal, Lisans Projeleri ve Bölüm
+Kurul "Melez" modda olduğu için bu beşinde band, alt bilgi ve rozet kaynağı söyler; yerel hesapla içerik örnek veridir.
+Kurumsal görseller yalnızca [tez görsellerindedir](../../tez-gorselleri/README.md) (45-48).
 
 ## R16: giriş etiketi ve "Melez" bandı (2026-12-03)
 

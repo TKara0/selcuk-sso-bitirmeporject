@@ -1,8 +1,8 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-03 (R16, fakülte test API verisi kalan ekranlarda; kapanış düzeltmeleri).
-Son commit: bu belgeyi içeren "Fakülte test API verisi: Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul; kapanış
-düzeltmeleri" (öncesi `2e6466b`); hash için `git log -1`. Dal `main`.
+Son güncelleme: 2026-12-03 (R17, kapanış: gösterim rolü, melez alt bilgi, ekran görüntüleri).
+Son commit: bu belgeyi içeren "Kapanış: mezuniyet komisyonu gösterim rolü, melez alt bilgi ve ekran görüntülerinin
+yenilenmesi" (öncesi `326d250`); hash için `git log -1`. Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
 
@@ -37,14 +37,23 @@ düzeltmeleri" (öncesi `2e6466b`); hash için `git log -1`. Dal `main`.
 ## Doğrulama durumu
 
 - Bu adımda çalıştırıldı ve geçti: `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 .NET test
-  projesi, **1126** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
-- Uçtan uca (R16, yerel, gerçek test API'si): `ekaraca` ile Lisans Projeleri eşleştirmede 16 hoca ve 12 dördüncü sınıf
-  öğrencisi, Bölüm Kurul'da 16 kurul üyesi ve yeter sayı 9, ÇAP-Yandal başvuru onayında kaynak notu (3 örnek başvuru
-  "örnek veri"); yerel `baskan.test` ile aynı ekranlarda eski örnek veri. Mezuniyet listeleri gerçek API'de denenmedi
-  (ekaraca'da komisyon rolü yok; yalnızca testler). Ölçülen istek: 29 GET, uçtan uca 1 + ekran görüntüsü 1 POST.
-- Kod kapsamı 2026-12-03'te (R16) yeniden ölçüldü: satır %93,4 (11888 / 12722), dal %79,7 (3763 / 4722).
+  projesi, **1129** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
+- Ekran görüntüleri (R17): 96 ekran / 276 d2 PNG ve **48** tez görseli; 45-48 gerçek test API'siyle, tek kurumsal girişle.
+  Aynı girişte Uygulamalarım'da 12 kart görüldü.
+- Son uçtan uca (R16, yerel, gerçek test API'si): `ekaraca` ile Lisans Projeleri, Bölüm Kurul ve ÇAP-Yandal; yerel
+  `baskan.test` ile eski örnek veri.
+- Kod kapsamı R17'de yeniden ölçülmedi; geçerli ölçüm 2026-12-03 (R16): satır %93,4 (11888 / 12722), dal %79,7
+  (3763 / 4722).
 
-## Bu adımın değişiklikleri (R16)
+## Bu adımın değişiklikleri (R17, kapanış)
+
+- Gösterim hesabı (sicil 7121) `EkRoller`'ine `mezuniyet_komisyonu` eklendi (kullanıcı onayıyla); `start.py` açıklaması.
+- "Melez" modda otomasyon alt bilgisi banda uyarlandı.
+- Bütün ekran görüntüleri yenilendi, tez 48 (Mezuniyet adayları) eklendi.
+- Testler: 1126 → 1129; `KurumsalGirisTests`'te tek beklenti (tam rol listesi) güncellendi, silinen yok.
+- Bilinen kusur: Melez "Mezuniyet adayları" tablosu 1440 px'te karta sığmıyor, "İşlem" sütunu yatay kaydırılıyor.
+
+## Önceki adım (R16)
 
 - "Melez" mod: Mezuniyet (komisyon, bölüm ve fakülte sekreteri listeleri), ÇAP-Yandal (öğrenci GNO'su; başvuranın GNO ve
   sınıfı), Lisans Projeleri (eşleştirme), Bölüm Kurul Karar (kurul üyeleri, yeter sayı). `FakulteApiIstemcisi`'ne

@@ -723,7 +723,7 @@ public sealed class KurumsalGirisTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(5), ayarlar.ZamanAsimi);
         var (sicil, roller) = Assert.Single(ayarlar.EkRoller);
         Assert.Equal("7121", sicil);
-        Assert.Equal([Roller.BolumBaskani, Roller.BolumKuruluUyesi], roller);
+        Assert.Equal([Roller.BolumBaskani, Roller.BolumKuruluUyesi, Roller.MezuniyetKomisyonu], roller);
         // Testing ortamında ayar verilmezse kapalı.
         using var testOrtami = new SelcukIdentityFactory();
         Assert.False(testOrtami.Services.GetRequiredService<KurumsalHesapAyarlari>().Etkin);

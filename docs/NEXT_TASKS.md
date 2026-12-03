@@ -12,7 +12,7 @@ Kaynak: README > Yapılacaklar, tehdit modeli, mimari.md. Öncelikler koddan/bel
 | Test kapsamını yeniden ölç | P1 | Tamamlandı (2026-12-03, R16: satır %93,4, dal %79,7; `test-kapsami.md`) | – | – |
 | Performans ölçümü Release derlemesiyle | P1 | Tamamlandı (2026-11-24; `olcumler/derleme-karsilastirmasi-2026-11-24.md`) | – | Tek kullanıcılı süreler ortama duyarlı (KNOWN_ISSUES) |
 | Ekran görüntülerini ve tez görsellerini yenile | P1 | Tamamlandı (2026-11-25, R12; 96 ekran, 276 d2 PNG, tez 01-44) | `scripts/ekran-goruntuleri.mjs` | – |
-| `dotnet build`/`test`/`npm test` güncel yeşil durumunu doğrula | P1 | Yapıldı (R16: 1126 test, 35 + 14) | – | Her adımda tekrarlanır |
+| `dotnet build`/`test`/`npm test` güncel yeşil durumunu doğrula | P1 | Yapıldı (R17: 1129 test, 35 + 14) | – | Her adımda tekrarlanır |
 | Fakülte test API'sine kalan ekranları (diğer otomasyonlar, OBİS sekmeleri, Demo API) bağlama | P2 (öneri) | R15-R16'da beş otomasyon ve OBİS anasayfa bağlandı; kalanı planlı | Kurumsal giriş (R14); `VeriKaynagi:Mod=Api` sözleşmeleri | R25: kurumsal kullanıcıda ekranlar boş |
 | Öğrenci test hesabıyla kurumsal girişi gerçek API'de doğrulama | P2 | Bekliyor | Öğrenci test şifresi (hocadan) | R24 |
 | Yönetim paneli (kullanıcı, rol, istemci, erişim izni, denetim görüntüleme) | P1 | Planlı | Rol modeli (`Selcuk.Roller`) hazır | R5; kapsam büyük |

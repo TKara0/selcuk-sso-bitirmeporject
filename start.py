@@ -348,7 +348,7 @@ def kurumsal_ornek_satiri() -> str | None:
     except (KeyError, TypeError, AttributeError, StopIteration):
         pass
     son = f"şifre: `{sifre}` (API'nin herkese açık örneği)" if sifre else f"şifre API belgesindeki örnekte: {adres}/docs"
-    return f"Kurumsal örnek hesap: {KURUMSAL_ORNEK_EPOSTA} (bölüm başkanı rolü yerel eşlemeden) · {son}"
+    return f"Kurumsal örnek hesap: {KURUMSAL_ORNEK_EPOSTA} (bölüm başkanı, bölüm kurulu üyesi ve mezuniyet komisyonu üyesi rolleri yerel eşlemeden) · {son}"
 
 
 def on_kontrol(uygulamalar: list[dict]) -> bool:

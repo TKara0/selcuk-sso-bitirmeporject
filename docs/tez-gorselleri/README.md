@@ -3,10 +3,10 @@
 `node --use-system-ca scripts/ekran-goruntuleri.mjs` ile üretilir (README > Ekran görüntüleri); açık tema, 1440 px genişlik, tam sayfa
 (35-38'in ikisi yalnızca üst çubuk; 41 ve 43 ise 390 px genişlikte dar ekran). Numaralar `TEZ_SIRASI` sırasındadır ve değişmez; yeni görsel sona eklenir. Görüntülerdeki
 kişi, hesap ve değerler kurgusal test verisidir (203011…, ORN-…, `@test.local`); QR kod, anahtar ve kurtarma kodları örnek
-değerlerle değiştirilmiştir. Son yenileme: 2026-11-25 (R12: 01-41 aynı adlarla toplu yenilendi, 42-44 eklendi). 2026-12-03'te
-(R16) 45-47 eklendi (47 görsel): kurumsal hesapla (`--sadece kurumsal`), fakülte test API'sinin verisiyle. Bu üç görseldeki
-kişi adları ve numaralar API'nin **kurgusal** verisidir. 01-44 R16'da yenilenmedi (01'deki giriş alanı etiketi eskidir;
-güncel hâli `docs/tasarim/d2/giris-*.png`). Aynı ekranların açık/koyu/mobil hâlleri:
+değerlerle değiştirilmiştir. Son yenileme: 2026-12-03 (R17: 01-47 aynı adlarla toplu yenilendi, 48 eklendi;
+**48 görsel**). 01-44 yerel test hesaplarıyla; 45-48 kurumsal hesapla (`--sadece kurumsal`), fakülte test API'sinin
+verisiyle çekilir ve bu dördündeki kişi adları ve numaralar API'nin **kurgusal** verisidir. Bilinen kusur: 48'de tablo kart
+genişliğine sığmadığı için "İşlem" sütunu kesik görünür (sayfada yatay kaydırılır). Aynı ekranların açık/koyu/mobil hâlleri:
 [docs/tasarim/d2/](../tasarim/d2/README.md).
 
 | No | Dosya |
@@ -58,3 +58,4 @@ güncel hâli `docs/tasarim/d2/giris-*.png`). Aynı ekranların açık/koyu/mobi
 | 45 | `45-kurumsal-danismanlik-ogrenci-listesi.png` (Melez: danışmanın API'deki öğrencileri, öğrenim durumu, GNO uyarısı) |
 | 46 | `46-kurumsal-danisman-atama.png` (Melez: bölümün akademik personeli, öğrenci-danışman eşleşmeleri) |
 | 47 | `47-kurumsal-bolum-kurul-uyeleri.png` (Melez: toplantı ve gündem, API'den kurul üyeleri) |
+| 48 | `48-kurumsal-mezuniyet-adaylar.png` (Melez: komisyonun API'den seçilen mezuniyet adayları) |
