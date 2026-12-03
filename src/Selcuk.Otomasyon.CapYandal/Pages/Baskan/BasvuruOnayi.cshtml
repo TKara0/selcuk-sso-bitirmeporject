@@ -7,13 +7,19 @@
         <input type="hidden" name="id" value="@item.Id" />
         <button type="submit" class="dugme dugme-uygulama">Onayla<span class="gorunmez">: @item.OgrenciAdi</span></button>
     </form>;
-    var tablo = KayitTablosu.Olustur("Koordinatörün sıraladığı başvurular", Model.Basvurular, b => b.Id, "cap",
+    var ekSutunlar = Model.Fakulte is not { } fakulte ? [] : new KayitSutunu<CapBasvurusu>[]
+    {
+        new("Sınıf", b => fakulte.TryGetValue(b.OgrenciNo, out var o) ? o.Sinif.ToString() : "—", Sayi: true),
+        new("Kaynak", b => fakulte.ContainsKey(b.OgrenciNo) ? "fakülte API'si" : "örnek veri"),
+    };
+    var tablo = KayitTablosu.Olustur("Koordinatörün sıraladığı başvurular", Model.Basvurular, b => b.Id, "cap", [
         new KayitSutunu<CapBasvurusu>("Öğrenci", ogrenci),
         new KayitSutunu<CapBasvurusu>("Program", b => b.ProgramAdi),
         new KayitSutunu<CapBasvurusu>("Anadal", b => b.OgrenciBolumu),
         new KayitSutunu<CapBasvurusu>("GNO", b => CapYandalOtomasyonu.Gno(b.Gno), Sayi: true),
         new KayitSutunu<CapBasvurusu>("Başarı sırası", b => $"{b.BasariSirasi} / {b.SinifMevcudu}", Sayi: true),
-        new KayitSutunu<CapBasvurusu>("İşlem", islem));
+        .. ekSutunlar,
+        new KayitSutunu<CapBasvurusu>("İşlem", islem)]);
 }
 <h1>Başvuru onayı</h1>
 <p class="giris-metni">
@@ -21,4 +27,10 @@
     kayda çağrılır. Onayla temsilidir; karar kaydedilmez.
 </p>
 
+@if (Model.Fakulte is not null)
+{
+    <p class="ipucu" data-kaynak="fakulte">
+        GNO ve sınıf: fakülte API'si (öğrenci API'de yoksa "örnek veri"). Başvuru kaydı: örnek veri.
+    </p>
+}
 <partial name="_KayitTablosu" model="tablo" />

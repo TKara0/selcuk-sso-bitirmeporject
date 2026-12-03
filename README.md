@@ -58,9 +58,15 @@ Kurallar: [docs/DECISIONS.md](docs/DECISIONS.md), sınırlamalar: [docs/KNOWN_IS
 | Danışmanlık > Danışmanım | öğrenci | danışman, sınıf, GNO | görüşme |
 | Danışmanlık > Danışman atama | bölüm başkanı | akademik personel, öğrenciler, danışmanları | kontenjan şartı |
 | Mezuniyet > Mezuniyet durumum | öğrenci | GNO, mezuniyet uygunluğu | AKTS, zorunlu dersler, staj |
+| Mezuniyet > Mezuniyet adayları, Dekanlığa gidecek liste | komisyon, bölüm sekreteri | adaylar, GNO, uygunluk | AKTS, ders, staj, dönem |
+| Mezuniyet > Gelen mezuniyet listeleri | fakülte sekreteri | bütün bölümlerin adayları | dönem, diploma hazırlığı |
+| ÇAP-Yandal > Başvuru | öğrenci | GNO | başarı sırası, programlar |
+| ÇAP-Yandal > Gelen başvurular, Öğrenci takibi, Başvuru onayı | koordinatör, bölüm başkanı | başvuranın GNO ve sınıfı (API'de varsa) | başvuru ve ilerleme |
+| Lisans Projeleri > Eşleştirme | bölüm başkanı | hocalar, 4. sınıf öğrencileri | eşleşmeler, kontenjan |
+| Bölüm Kurul > Toplantı ve gündem, Gündem, Oylama | bölüm başkanı, kurul üyesi | kurul üyeleri, üye ve yeter sayı | toplantı, karar, katılım |
 | Demo OBİS > Anasayfa tablosu | öğrenci | öğrenci no, sınıf, danışman, GANO | diğer sekmeler |
 
-Diğer ekranlar ve sekiz otomasyon örnek veri gösterir; yerel test hesaplarında hiçbir şey değişmez. Ayrıntı:
+Diğer ekranlar ve altı otomasyon (İntibak, Staj, Etik Kurul, İŞKUR, MÜDEK, Sınav Analizi) örnek veri gösterir; yerel test hesaplarında hiçbir şey değişmez. Ayrıntı:
 [docs/api-sozlesmeleri/fakulte-test-api.md](docs/api-sozlesmeleri/fakulte-test-api.md).
 
 **Durdurma:** çalışan pencerede `Ctrl+C` (`scripts/durdur-hepsi.ps1` çağrılır, portların kapandığı doğrulanır) ya da
@@ -339,7 +345,7 @@ olarak saklar ve kullanır.
   standart OIDC token'ları (id_token, access_token) verir. Gerçek sistemlere bağlantı ve şifre saklama tamamen Tek
   Kapı'nın, kullanıcının bilgisayarındadır. Kimlik sunucusu ve demo uygulamalar gerçek Selçuk sistemlerine
   bağlanmaz; istisnalar, kullanıcının kendi hesabıyla kendi bilgisayarında çalıştırdığı `araclar/tek-kapi` ile kimlik
-  sunucusunun, Danışmanlık ve Mezuniyet otomasyonlarının ve Demo OBİS anasayfasının yalnızca Development'ta
+  sunucusunun, "Melez" moddaki beş otomasyonun ve Demo OBİS anasayfasının yalnızca Development'ta
   fakültenin kurgusal veri döndüren test API'sine bağlanmasıdır ([Hızlı başlangıç](#hızlı-başlangıç)). Hiçbir test gerçek Selçuk sistemlerine istek atmaz.
 - **Kalıcı çözüm bu değildir.** Ekran/form doldurmaya dayanan ESSO kırılgandır ve şifrelerin bir yerde tutulmasını
   gerektirir. Gerçek sistemlerin kalıcı çözümü, Demo OBİS ve Demo Yemekhane gibi **OIDC ile doğrudan** kimlik
@@ -1695,6 +1701,9 @@ node --use-system-ca scripts/ekran-goruntuleri.mjs --sadece intibak,mezuniyet,ca
   `obis`, `yemekhane`, `staj`, `tekkapi`, `intibak`, `mezuniyet`, `cap`, `etik-kurul`, `bolum-kurul`,
   `lisans-projeleri`, `danismanlik`, `iskur`, `mudek`, `sinav-analizi`). Verilmezse davranış eskisi gibidir: hepsi
   çekilir, bütün eski PNG'ler silinir.
+- `--sadece kurumsal` (varsayılan çalıştırmaya dahil değildir): belgelenmiş örnek hesap `ekaraca` ile tek oturum açıp
+  fakülte test API'sinin kurgusal verisini gösteren ekranları yalnızca tez görsellerine (45-47) yazar. Şifre betikte
+  yoktur; git dışı `TEST_KULLANICILARI.md`'den okunur (`python start.py --hesaplar`).
 - `--ekranlar <ad,ad,...>` yalnızca adı verilen ekranları çeker (ör. `giris,hesabim,staj-ana`); `--cikti <klasör>`
   görüntüleri `docs/` yerine verilen klasöre yazar (ör. `TestResults\onizleme`, `.gitignore`'da) ve `docs/tasarim/d2` ile
   `docs/tez-gorselleri`'ne dokunmaz; `docs/` altındaki klasör reddedilir. Tasarım değişikliklerini commit'e girmeden
@@ -2063,6 +2072,7 @@ yakalanır.
 | `KurumsalKimlikTests` (18, Identity; sahte API) | `sicil`/`ogrenci_no` id_token ve userinfo'da, access token'da ve profile kapsamı olmadan yok; yerel hesapta claim yok; her girişte yenileniyor; engelli öğrenim durumunda genel mesaj ve ayrı denetim olayı; Kayıt Dondurmuş giriyor; liste ayardan ve doğrulanıyor |
 | `FakulteApiTests` (18, Otomasyon.Ortak) | İstemci yalnızca GET, önbellek, 404, 500/yönlendirme/bozuk/zaman aşımı/bağlantı hatasında fırlatmıyor; başka sunucuya gitmiyor; ayar doğrulaması; "Melez" mod; claim okuma ve eşleme |
 | `DanismanlikMelezTests` (11), `MezuniyetMelezTests` (4), `ObisFakulteTests` (6) | Sahte fakülte API'siyle: danışman, öğrenci ve başkan ekranları, kapsam, kesintide not ve 200, yerel hesaplarda eski davranış ve istek yok, Mezuniyet'te GNO kaynağı, OBİS anasayfa, Melez rozeti |
+| `FakulteYardimciTests` (4), `MezuniyetListeMelezTests` (4), `CapYandalMelezTests` (5), `LisansProjeleriMelezTests` (2), `BolumKurulMelezTests` (5), `TokenKurumsalClaimTests` (2) | Sahte fakülte API'siyle: bölüm/fakülte öğrencilerinin birleştirilmesi, tekilleştirme, önbellek, hata; aday listeleri ve kapsam; GNO kaynağı; eşleştirme; kurul üyesi ve yeter sayı; Melez bandı; kesintide not ve 200; yerel hesaplarda eski davranış; Token İnceleme açıklamaları |
 | **Selcuk.Istemci.Ortak.Tests** | |
 | `Cok_rollu_kullanicida_IsInRole_her_rolde_true_olmayan_rolde_false` | Tam OIDC girişi (sahte sunucu, imzalı id_token'da `role` dizisi): her rolde `IsInRole` true, katalogdaki diğer rollerde ve dizinin metin hâlinde false |
 | `Tek_rollu_kullanicida_metin_bicimi_ayni_sekilde_isleniyor` | `role` metin olduğunda da `IsInRole` doğru |

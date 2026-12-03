@@ -10,7 +10,40 @@
     kaydedilmez.
 </p>
 
-@if (bilgi is null)
+@if (Model.FakulteGno is { } fakulteGno)
+{
+    <p class="ipucu" data-kaynak="fakulte">Genel not ortalaman: fakülte API'si. Başarı sırası: örnek veri (yoksa "bilgi yok").</p>
+    IReadOnlyList<SayiKarti> kartlar =
+    [
+        new("Genel not ortalaman", CapYandalOtomasyonu.Gno(fakulteGno), "gno"),
+        new("Başarı sıran", bilgi is null ? "bilgi yok" : $"{bilgi.BasariSirasi} / {bilgi.SinifMevcudu}", "sira"),
+    ];
+    <partial name="_SayiKartlari" model="kartlar" />
+
+    <h2>Şartları karşılıyor musun?</h2>
+    <dl class="tanimlar">
+        @foreach (var tur in Enum.GetValues<ProgramTuru>())
+        {
+            var sart = Model.Sartlar.Sart(tur);
+            var gnoTamam = fakulteGno >= sart.BasvuruGnoAltSiniri;
+            bool? siraTamam = bilgi is null ? null
+                : SartDurumu.Hesapla(fakulteGno, bilgi.BasariSirasi, bilgi.SinifMevcudu, sart).SiraTamam;
+            var siraBilinmiyor = sart.BasariYuzdesiUstSiniri is not null && bilgi is null;
+            var sonuc = !gnoTamam || siraTamam == false ? new DurumRozeti("Şartları karşılamıyorsun", DurumTuru.Olumsuz)
+                : siraBilinmiyor ? new DurumRozeti("Başarı sırası bilinmiyor", DurumTuru.Bekliyor)
+                : new DurumRozeti("Başvurabilirsin", DurumTuru.Olumlu);
+            <div data-cap-sart="@tur.ToString().ToLowerInvariant()">
+                <dt>@CapYandalOtomasyonu.TurAdi(tur): GNO en az @CapYandalOtomasyonu.Gno(sart.BasvuruGnoAltSiniri)</dt>
+                <dd>
+                    <partial name="_DurumRozeti" model="CapYandalOtomasyonu.SartRozeti(gnoTamam)" />
+                    <partial name="_DurumRozeti" model="sonuc" />
+                </dd>
+            </div>
+        }
+    </dl>
+    <p class="sart-notu">Şart değerleri örnektir.</p>
+}
+else if (bilgi is null)
 {
     <p>Anadal not bilgilerin bulunamadı; şart göstergesi hesaplanamıyor.</p>
 }

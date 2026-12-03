@@ -36,12 +36,14 @@ bilinçli, belgelenmiş sınırlamalardır; hiçbirinin "denenmiş ve başarıs�
 | R27 | Fakülte API'sinde AKTS ve ders ayrıntısı yok | Mezuniyet durumum, Danışmanlık | Kurumsal öğrencide AKTS ve zorunlu dersler "Kayıt yok."; GNO şartı/eksik listesi yalnızca örnek kaydı olanda hesaplanır; Danışmanlık'ta AKTS sütunu gösterilmez | – | API'nin bu alanları vermesi veya öğrenci işleri API'si |
 | R28 | Öğrenci ekranları gerçek API ile uçtan uca denenmedi | Danışmanım, Mezuniyet durumum, OBİS anasayfa | Öğrenci e-posta biçimi doğrulanamadı ve öğrenci test şifresi yok (R24); yalnızca sahte API testleri | – | Öğrenci test hesabı |
 | R29 | Melez ekranlarda sınırlamalar | Danışmanlık, `FakulteApiIstemcisi` | Danışmanı olmayan öğrenci API'de listelenemez ("Kayıt yok."); veri 5 dk bellekte eski kalabilir; Danışman atama bölümdeki her akademisyen için bir istek atar; "Temsili ekran" bandı API verisinde de görünür | – | Birim bazlı öğrenci ucu |
-| R30 | Öğrenim durumu yalnızca girişte denetlenir | Identity | Sonradan "Pasif" olan öğrencinin açık oturumu ve token'ları süresi dolana kadar sürer | – | Durum değişiminde oturum kapatma |
+| R30 | Öğrenim durumu yalnızca girişte kontrol ediliyor | Identity | Sonradan "Pasif" olan öğrencinin açık oturumu en fazla oturum süresi kadar (kimlik sunucusu ve uygulama çerezi 8 saat, kayan; refresh zinciri en çok 12 saat) sürer | – | Gerçek kurulumda periyodik durum kontrolü veya kurumdan bildirim (olay/webhook) ile oturum kapatma |
+| R31 | Melez listeler danışmanlık verisine dayanır | `FakulteApiIstemcisi` yardımcıları | Danışmanı olmayan öğrenci Mezuniyet ve Lisans listelerinde görünmez; fakülte listesi ilk açılışta fakültedeki her akademisyen için bir istek atar | 5 dk önbellek | Bölüm/fakülte bazlı öğrenci ucu |
+| R32 | Mezuniyet listeleri ve ÇAP GNO'su gerçek API'de uçtan uca doğrulanmadı | Mezuniyet, ÇAP-Yandal | ekaraca'da `mezuniyet_komisyonu` rolü yok; ÇAP örnek başvurularının numaraları API'de bulunmaz | Sahte API testleri | Rol eşlemesi için test güncellemesi (onay gerekir); API'de gerçek numaralı örnek başvuru |
 
 Ek notlar:
 - Kilit yalnızca yeni girişleri engeller (kilitli hesapta önceden açık oturum token almaya devam eder); DoS'a karşı
   bilinçli denge ([DECISIONS.md](DECISIONS.md)).
 - Tek Kapı: toplantı kararıyla yeni işlere dahil edilmez ve sonra iptal edilecek ([DECISIONS](DECISIONS.md)); iptal
   tarihi belirlenmedi. O zamana kadar R11 geçerli.
-- Test kapsamı 2026-11-25'te (R12) 18 test projesiyle yeniden ölçüldü: satır %92,1, dal %78,0 (`docs/test-kapsami.md`); "yalnızca kendi test projesi" sütunu hesaplanmadı. `Selcuk.Olcum` dal kapsamı %57,7 (tek %60 altı değer).
+- Test kapsamı 2026-12-03'te (R16) 18 test projesiyle yeniden ölçüldü: satır %93,4, dal %79,7 (`docs/test-kapsami.md`); "yalnızca kendi test projesi" sütunu hesaplanmadı. `Selcuk.Olcum` dal kapsamı %57,7 (tek %60 altı değer).
 - Performans ölçümünde tek kullanıcılı süreler ölçüm anındaki ortama duyarlı: 26 Ekim'deki ilk giriş p50 123 ms, aynı kod bugün aynı makinede 207 ms verdi; Release ile Debug arasında fark yok (`docs/olcumler/derleme-karsilastirmasi-2026-11-24.md`). Nedeni ölçülmedi; tezde aynı gün alınmış ölçümler karşılaştırılmalı.

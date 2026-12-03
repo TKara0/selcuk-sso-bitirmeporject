@@ -15,6 +15,11 @@
     oranını aşmalı). Şart değerleri örnektir.
 </p>
 
+@if (Model.Uyeler is not null)
+{
+    <partial name="_KurulUyeNotu" model="Model.Uyeler" />
+}
+
 @if (Model.Toplantilar.Count == 0)
 {
     <p class="bos-durum">@KayitTablosu.VarsayilanBosMetin</p>

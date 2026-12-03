@@ -17,8 +17,23 @@
     Mezuniyet komisyonunun onayladığı, bölüm onayıyla dekanlığa gönderilecek adaylar ve gönderilmiş liste.
 </p>
 
-<partial name="_KayitTablosu" model="gonderilecekler" />
-@if (Model.Gonderilecekler.Count > 0)
+@if (Model.FakulteAdaylari is { } fakulteAdaylari)
+{
+    <p class="ipucu" data-kaynak="fakulte">
+        Gönderilecek adaylar, GNO ve mezuniyet uygunluğu: fakülte API'si (mezun olabilir olanlar). AKTS, dönem ve
+        gönderilenler: örnek veri.
+    </p>
+    <partial name="_KayitTablosu" model="@(KayitTablosu.Olustur("Gönderilecek adaylar", fakulteAdaylari, a => a.OgrenciNo, "mezuniyet",
+        new KayitSutunu<FakulteAdayi>("Öğrenci", a => $"{a.OgrenciAdi} ({a.OgrenciNo})"),
+        new KayitSutunu<FakulteAdayi>("Dönem", a => a.Ornek?.Donem ?? "bilgi yok"),
+        new KayitSutunu<FakulteAdayi>("AKTS", a => a.Ornek?.ToplamAkts.ToString() ?? "bilgi yok", Sayi: true),
+        new KayitSutunu<FakulteAdayi>("GNO", a => MezuniyetOtomasyonu.Gno(a.Gno), Sayi: true)))" />
+}
+else
+{
+    <partial name="_KayitTablosu" model="gonderilecekler" />
+}
+@if (Model.FakulteAdaylari?.Count > 0 || (Model.FakulteAdaylari is null && Model.Gonderilecekler.Count > 0))
 {
     <form method="post" class="dugmeler">
         <button type="submit" class="dugme dugme-uygulama">Listeyi dekanlığa gönder</button>

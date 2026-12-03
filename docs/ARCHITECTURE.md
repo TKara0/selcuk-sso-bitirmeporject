@@ -89,10 +89,11 @@ Uygulamalarım'da yukarıdaki not ile Demo OBİS/Yemekhane simgeleri.
 
 ## Veri kaynakları
 
-- **Melez** (Development: Danışmanlık, Mezuniyet, Demo OBİS): `Selcuk.Otomasyon.Ortak/FakulteApi.cs`
+- **Melez** (Development: Danışmanlık, Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul Karar, Demo OBİS): `Selcuk.Otomasyon.Ortak/FakulteApi.cs`
   (`FakulteApiIstemcisi` + koruma handler'ı + ayarlar; Demo OBİS dosyayı bağlantıyla derler), `MelezVeri.cs`
   (`FakulteVeriBildirimi`: sayfa ve düzen için istek başına durum), `Melez*VeriKaynagi` sınıfları; ortak bölüm/unvan
-  kuralı `Selcuk.Roller/FakulteKurallari`. Akış: claim (`sicil`/`ogrenci_no`) → fakülte API → ekran; hata → Mock + not.
+  kuralı `Selcuk.Roller/FakulteKurallari`. Bölüm/fakülte öğrencileri istemcideki yardımcılarla danışmanlık
+  listelerinden birleştirilir. Akış: claim (`sicil`/`ogrenci_no`) → fakülte API → ekran; hata → Mock + not.
 
 - Kimlik: SQL Server. Demo/otomasyon verileri: bellek içi/örnek (`SahteVeri`, `OrnekStajVerisi` vb.).
 - Otomasyon `VeriKaynagi:Mod` = `Mock` (varsayılan örnek veri) | `Api` (`ApiAdresi` https, Bearer access token;

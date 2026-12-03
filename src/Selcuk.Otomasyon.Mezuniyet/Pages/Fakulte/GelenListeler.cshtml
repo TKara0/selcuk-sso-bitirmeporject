@@ -13,6 +13,30 @@
 }
 <h1>Gelen mezuniyet listeleri</h1>
 <p class="giris-metni">Fakültendeki bölümlerden gelen mezuniyet listeleri ve diploma hazırlık durumu, bölümlere göre.</p>
+@if (Model.FakulteAdaylari is { } fakulteAdaylari)
+{
+    var bolumler = fakulteAdaylari.GroupBy(a => a.Bolum)
+        .OrderBy(g => g.Key, StringComparer.Create(MezuniyetOtomasyonu.Tr, false)).ToList();
+    IReadOnlyList<SayiKarti> sayilar = [new("Aday", fakulteAdaylari.Count, "aday"), new("Bölüm", bolumler.Count, "bolum")];
+    <p class="ipucu" data-kaynak="fakulte">
+        Adaylar, bölüm, GNO ve mezuniyet uygunluğu: fakülte API'si (mezun olabilir olanlar). Dönem ve diploma hazırlığı:
+        örnek veri.
+    </p>
+    <partial name="_SayiKartlari" model="sayilar" />
+    @if (bolumler.Count == 0)
+    {
+        <p class="bos-durum">@KayitTablosu.VarsayilanBosMetin</p>
+    }
+    @foreach (var bolum in bolumler)
+    {
+        <partial name="_KayitTablosu" model="@(KayitTablosu.Olustur(bolum.Key, bolum, a => a.OgrenciNo, "mezuniyet",
+            new KayitSutunu<FakulteAdayi>("Öğrenci", a => $"{a.OgrenciAdi} ({a.OgrenciNo})"),
+            new KayitSutunu<FakulteAdayi>("Dönem", a => a.Ornek?.Donem ?? "bilgi yok"),
+            new KayitSutunu<FakulteAdayi>("GNO", a => MezuniyetOtomasyonu.Gno(a.Gno), Sayi: true),
+            new KayitSutunu<FakulteAdayi>("Diploma hazırlığı", a => a.Ornek is { } o ? MezuniyetOtomasyonu.Rozet(o.Durum) : "bilgi yok")))" />
+    }
+    return;
+}
 
 <partial name="_SayiKartlari" model="kartlar" />
 

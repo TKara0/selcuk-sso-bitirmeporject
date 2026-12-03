@@ -38,8 +38,11 @@ public sealed record KurumsalPersonel(
 /// yanıtlar önbelleğe alınmaz. Yönlendirme izlenmez ve istek yalnızca yapılandırılmış sunucuya gidebilir
 /// (<see cref="YalnizApiSunucusu"/>).
 /// </summary>
-public sealed class KurumsalApiIstemcisi(IHttpClientFactory fabrika, KurumsalHesapAyarlari ayarlar)
+public sealed class KurumsalApiIstemcisi(
+    IHttpClientFactory fabrika, KurumsalHesapAyarlari ayarlar, ILogger<KurumsalApiIstemcisi> logger)
 {
+    private static int _istekSayisi;
+
     public const string HttpIstemciAdi = "KurumsalHesap";
 
     /// <summary>API'nin kabul ettiği en uzun şifre ve e-posta; daha uzunu gönderilmez.</summary>
@@ -131,6 +134,8 @@ public sealed class KurumsalApiIstemcisi(IHttpClientFactory fabrika, KurumsalHes
             throw new KurumsalServisException("kurumsal-giris-kapali");
         }
 
+        // Yalnızca sayaç (Debug): adres, gövde ve sonuç loglanmaz.
+        logger.LogDebug("Kurumsal API isteği sayısı: {Sayi}.", Interlocked.Increment(ref _istekSayisi));
         try
         {
             using var istemci = fabrika.CreateClient(HttpIstemciAdi);

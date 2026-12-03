@@ -17,6 +17,20 @@
 
 <partial name="_KayitTablosu" model="tablo" />
 
+@if (Model.Uyeler is { } uyeler)
+{
+    <section aria-labelledby="kurul-uyeleri">
+        <h2 id="kurul-uyeleri">Kurul üyeleri (@uyeler.Count)</h2>
+        <partial name="_KurulUyeNotu" model="uyeler" />
+        <ul class="satirlar" data-kurul-uyeleri>
+            @foreach (var uye in uyeler)
+            {
+                <li>@uye.Ad</li>
+            }
+        </ul>
+    </section>
+}
+
 <section aria-labelledby="yeni-toplanti">
     <h2 id="yeni-toplanti">Yeni toplantı</h2>
     <form method="post" asp-page-handler="YeniToplanti" class="form">

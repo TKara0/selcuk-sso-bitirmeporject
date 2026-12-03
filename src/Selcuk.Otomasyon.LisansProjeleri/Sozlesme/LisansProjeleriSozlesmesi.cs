@@ -46,6 +46,15 @@ public sealed record LisansProjesi(
     IReadOnlyList<string>? Tercihler = null,
     int? Not = null);
 
+/// <summary>Fakülte API'sindeki 4. sınıf öğrencisi; Ornek aynı numaralı örnek proje kaydıdır (yoksa "eşleşmedi").</summary>
+public sealed record ProjeOgrencisi(string OgrenciNo, string OgrenciAdi, LisansProjesi? Ornek = null)
+{
+    public bool Eslesti => Ornek?.HocaKullaniciAdi is not null;
+}
+
+/// <summary>Melez modda eşleştirme ekranının kişi bilgisi: bölümün akademik personeli ve 4. sınıf öğrencileri.</summary>
+public sealed record FakulteEslestirme(IReadOnlyList<string> Hocalar, IReadOnlyList<ProjeOgrencisi> Ogrenciler);
+
 /// <summary>POST /api/lisans-projeleri/tercihlerim gövdesi (öğrenci token'dan belirlenir).</summary>
 public sealed record TercihFormu(IReadOnlyList<string> KonuIdleri);
 
@@ -73,4 +82,8 @@ public interface ILisansProjeleriVeriKaynagi
 
     /// <summary>GET /api/lisans-projeleri/projeler (bölüm; içinde bulunulan dönem)</summary>
     Task<IReadOnlyList<LisansProjesi>> ProjelerAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Melez modda eşleştirmenin kişi bilgisi; Melez mod dışında null.</summary>
+    Task<FakulteEslestirme?> FakulteEslestirmeAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<FakulteEslestirme?>(null);
 }

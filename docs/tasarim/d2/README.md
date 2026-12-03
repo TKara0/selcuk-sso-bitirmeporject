@@ -376,6 +376,15 @@ devam/planlanan saat tek hücrede, uyarı ile durum rozeti tek "Uyarı ve durum"
 talebi, Devam girişi formları ve Raporlar / Bölüm geneli'ndeki Yazdır düğmesi altındaki başlığa yapışıktı; bölüm
 (`section`) içine alındı. Çıktı bazlı analizde sütun başlıkları kısaltıldı ("Ders ve dönem", "Geçme oranı").
 
+## R16: giriş etiketi ve "Melez" bandı (2026-12-03)
+
+Yalnızca değişen altı ekran aynı adlarla (açık, koyu, mobil; 18 dosya) yenilendi, yerel test hesaplarıyla: `giris`
+(alan etiketi "Kullanıcı adı veya üniversite e-postası") ve "Temsili ekran" bandı değişen beş Melez otomasyondan birer
+ekran: `danismanlik-ogrencilerim`, `mezuniyet-adaylar`, `cap-gelen-basvurular`, `lisans-projeleri-eslestirme`,
+`bolum-kurul-toplantilar`. Veriler örnektir (yerel hesapta API'ye gidilmez). Diğer PNG'ler yenilenmedi; bu beş
+otomasyonun öteki ekranlarında eski band metni görünür. Kurumsal hesapla çekilen görseller yalnızca
+[tez görsellerindedir](../../tez-gorselleri/README.md) (45-47).
+
 ## R12: Demo OBİS ve Demo Yemekhane Uygulamalarım simgeleri
 
 Uygulamalarım'da iki demo kartı da varsayılan firuze simgeyle çıkıyordu; istemci kayıtlarına `simge` ve `vurgu` eklendi

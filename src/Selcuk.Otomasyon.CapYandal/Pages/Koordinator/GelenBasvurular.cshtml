@@ -14,6 +14,13 @@
     <strong data-kontenjan="yandal">@Model.Sartlar.Yandal.Kontenjan</strong>. Şart değerleri örnektir.
 </p>
 
+@if (Model.Fakulte is not null)
+{
+    <p class="ipucu" data-kaynak="fakulte">
+        GNO ve sınıf: fakülte API'si (öğrenci API'de yoksa "örnek veri"). Başvuru kaydı: örnek veri.
+    </p>
+}
+
 @if (Model.Programlar.Count == 0)
 {
     <p class="bos-durum">@KayitTablosu.VarsayilanBosMetin</p>
@@ -28,14 +35,23 @@
     ];
     var sirali = basvurular.Select((b, i) => (Basvuru: b, Sira: i + 1)).ToList();
     <section aria-labelledby="tablo-@program.Kod">
-        <partial name="_KayitTablosu" model="@(KayitTablosu.Olustur(program.Ad, sirali, s => s.Basvuru.Id, "cap",
+        @{
+        var ekSutunlar = Model.Fakulte is not { } fakulte ? [] : new KayitSutunu<(CapBasvurusu Basvuru, int Sira)>[]
+        {
+            new("Sınıf", s => fakulte.TryGetValue(s.Basvuru.OgrenciNo, out var o) ? o.Sinif.ToString() : "—", Sayi: true),
+            new("Kaynak", s => fakulte.ContainsKey(s.Basvuru.OgrenciNo) ? "fakülte API'si" : "örnek veri"),
+        };
+        var tablo = KayitTablosu.Olustur(program.Ad, sirali, s => s.Basvuru.Id, "cap", [
             new KayitSutunu<(CapBasvurusu Basvuru, int Sira)>("Sıra", s => s.Sira, Sayi: true),
             new KayitSutunu<(CapBasvurusu Basvuru, int Sira)>("Öğrenci", s => ogrenci(s.Basvuru)),
             new KayitSutunu<(CapBasvurusu Basvuru, int Sira)>("GNO", s => CapYandalOtomasyonu.Gno(s.Basvuru.Gno), Sayi: true),
             new KayitSutunu<(CapBasvurusu Basvuru, int Sira)>("Başarı sırası", s => $"{s.Basvuru.BasariSirasi} / {s.Basvuru.SinifMevcudu}", Sayi: true),
             new KayitSutunu<(CapBasvurusu Basvuru, int Sira)>("Kontenjan", s => s.Sira <= kontenjan
                 ? new DurumRozeti("Kontenjan içinde", DurumTuru.Olumlu) : new DurumRozeti("Yedek", DurumTuru.Bekliyor)),
-            new KayitSutunu<(CapBasvurusu Basvuru, int Sira)>("Durum", s => CapYandalOtomasyonu.Rozet(s.Basvuru.Durum))) with { Kimlik = "tablo-" + program.Kod })" />
+            new KayitSutunu<(CapBasvurusu Basvuru, int Sira)>("Durum", s => CapYandalOtomasyonu.Rozet(s.Basvuru.Durum)),
+            .. ekSutunlar]) with { Kimlik = "tablo-" + program.Kod };
+        }
+        <partial name="_KayitTablosu" model="tablo" />
         <partial name="_SayiKartlari" model="kartlar" />
     </section>
 }

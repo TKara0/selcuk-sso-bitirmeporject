@@ -1,0 +1,41 @@
+@* Melez modda eşleştirme: hocalar ve 4. sınıf öğrencileri fakülte API'sinden; eşleşmeler ve kontenjan örnek veriden. *@
+@model (FakulteEslestirme Veri, int EnFazla)
+@{
+    var (veri, enFazla) = Model;
+    var tr = StringComparer.Create(LisansProjeleriOtomasyonu.Tr, false);
+    var hocalar = veri.Hocalar.OrderBy(h => h, tr)
+        .Select(h => (Hoca: h, Sayi: veri.Ogrenciler.Count(o => o.Eslesti && o.Ornek!.HocaAdi == h))).ToList();
+    Func<ProjeOgrencisi, object> ogrenci = @<text>@item.OgrenciAdi <span class="mono ipucu">@item.OgrenciNo</span></text>;
+    var kontenjan = KayitTablosu.Olustur("Hoca başına proje", hocalar, h => h.Hoca, null,
+        new KayitSutunu<(string Hoca, int Sayi)>("Hoca", h => h.Hoca),
+        new KayitSutunu<(string Hoca, int Sayi)>("Proje / en fazla", h => $"{h.Sayi} / {enFazla}", Sayi: true),
+        new KayitSutunu<(string Hoca, int Sayi)>("Kontenjan", h => h.Sayi > enFazla ? new DurumRozeti("Aşıldı", DurumTuru.Olumsuz)
+            : h.Sayi == enFazla ? new DurumRozeti("Dolu", DurumTuru.Bekliyor) : new DurumRozeti("Yer var", DurumTuru.Olumlu)));
+    Func<ProjeOgrencisi, object> eslestir = @<form method="post" class="satir-islemleri">
+        <input type="hidden" name="id" value="@item.OgrenciNo" />
+        <label class="gorunmez" for="hoca-@item.OgrenciNo">Hoca: @item.OgrenciAdi</label>
+        <select id="hoca-@item.OgrenciNo" name="hoca" class="metin-alani">
+            @foreach (var h in hocalar)
+            {
+                <option value="@h.Hoca">@h.Hoca</option>
+            }
+        </select>
+        <button type="submit" class="dugme dugme-uygulama">Eşleştir<span class="gorunmez">: @item.OgrenciAdi</span></button>
+    </form>;
+    var bekleyenler = KayitTablosu.Olustur("Eşleştirme bekleyen öğrenciler", veri.Ogrenciler.Where(o => !o.Eslesti), o => o.OgrenciNo, "proje",
+        new KayitSutunu<ProjeOgrencisi>("Öğrenci", ogrenci),
+        new KayitSutunu<ProjeOgrencisi>("Durum", _ => new DurumRozeti("eşleşmedi", DurumTuru.Bekliyor)),
+        new KayitSutunu<ProjeOgrencisi>("Eşleştir", eslestir));
+    var eslesmeler = KayitTablosu.Olustur("Öğrenci-hoca eşleştirmesi", veri.Ogrenciler.Where(o => o.Eslesti), o => o.OgrenciNo, "proje",
+        new KayitSutunu<ProjeOgrencisi>("Öğrenci", ogrenci),
+        new KayitSutunu<ProjeOgrencisi>("Konu", o => o.Ornek!.KonuBasligi),
+        new KayitSutunu<ProjeOgrencisi>("Hoca", o => o.Ornek!.HocaAdi),
+        new KayitSutunu<ProjeOgrencisi>("Aşama", o => LisansProjeleriOtomasyonu.Rozet(o.Ornek!.Asama)));
+}
+<p class="ipucu" data-kaynak="fakulte">
+    Hocalar (bölümün akademik personeli) ve 4. sınıf öğrencileri: fakülte API'si. Eşleşmeler ve kontenjan şartı: örnek veri.
+</p>
+
+<partial name="_KayitTablosu" model="kontenjan" />
+<partial name="_KayitTablosu" model="bekleyenler" />
+<partial name="_KayitTablosu" model="eslesmeler" />

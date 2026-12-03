@@ -52,7 +52,9 @@
 }
 <div class="bant temsili-bant" role="note">
     @Html.Raw(Simge.Bilgi)
-    <p>Temsili ekran: gösterilen veriler örnektir, yapılan işlemler kaydedilmez.</p>
+    <p>@(VeriKaynagi.Value.MelezMi
+        ? "Temsili ekran: kişi bilgileri fakülte test API'sinden, diğer veriler örnektir; yapılan işlemler kaydedilmez."
+        : "Temsili ekran: gösterilen veriler örnektir, yapılan işlemler kaydedilmez.")</p>
 </div>
 <div class="otomasyon@(gruplar.Count == 0 ? " otomasyon-menusuz" : "")">
     @if (gruplar.Count > 0)

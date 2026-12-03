@@ -1,0 +1,9 @@
+@* Melez modda kurul üyesi bilgisinin kaynağı; birim bulunamadıysa "Kayıt yok." ve üye sayısı örnek kayıttan kalır. *@
+@model IReadOnlyList<KurulUyesi>
+<p class="ipucu" data-kaynak="fakulte">
+    Kurul üyeleri ve üye sayısı: fakülte API'si (bölümün akademik personeli). Toplantı, karar ve katılım: örnek veri.
+</p>
+@if (Model.Count == 0)
+{
+    <p class="bos-durum">@KayitTablosu.VarsayilanBosMetin</p>
+}

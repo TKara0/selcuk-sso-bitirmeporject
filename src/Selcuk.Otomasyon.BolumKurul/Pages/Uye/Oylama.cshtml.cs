@@ -16,10 +16,17 @@ public class OylamaModel(IBolumKurulVeriKaynagi veri, IOptions<ToplantiSartlari>
 
     public ToplantiSartlari Sartlar => sartlar.Value;
 
-    public async Task OnGetAsync() =>
+    /// <summary>Melez modda kurul üyeleri; doluysa üye sayısı ve yeter sayı bunlardan hesaplanır.</summary>
+    public IReadOnlyList<KurulUyesi>? Uyeler { get; private set; }
+
+    public async Task OnGetAsync()
+    {
+        Uyeler = await veri.KurulUyeleriAsync(HttpContext.RequestAborted);
         Toplantilar = [.. (await veri.ToplantilarAsync(HttpContext.RequestAborted))
             .Where(t => t.Durum == ToplantiDurumu.Planlandi && t.Maddeler.Any(m => m.Durum == MaddeDurumu.OylamaAcik))
-            .OrderBy(t => t.Tarih)];
+            .OrderBy(t => t.Tarih)
+            .Select(t => Uyeler is { Count: > 0 } ? t with { UyeSayisi = Uyeler.Count } : t)];
+    }
 
     public IActionResult OnPostKabul() => this.TemsiliIslemSonucu();
 

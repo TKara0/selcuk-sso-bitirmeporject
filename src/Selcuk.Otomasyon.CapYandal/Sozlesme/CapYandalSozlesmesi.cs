@@ -53,6 +53,9 @@ public sealed record CapBasvurusu(
 /// <summary>Öğrencinin anadaldaki GNO'su ve başarı sırası (şart göstergesi).</summary>
 public sealed record AkademikBilgi(string OgrenciNo, decimal Gno, int BasariSirasi, int SinifMevcudu);
 
+/// <summary>Fakülte API'sindeki genel not ortalaması ve sınıf (Melez mod).</summary>
+public sealed record FakulteOgrenciBilgisi(decimal Gno, int Sinif);
+
 /// <summary>İkinci programın bir dersi; Not ve Donem null ise ders henüz alınmadı.</summary>
 public sealed record ProgramDersi(string Kod, string Ad, int Akts, string? Not = null, string? Donem = null);
 
@@ -94,4 +97,15 @@ public interface ICapYandalVeriKaynagi
 
     /// <summary>GET /api/cap-yandal/programdaki-ogrenciler (bölümün programlarında kesin kaydı yapılmış öğrenciler)</summary>
     Task<IReadOnlyList<ProgramIlerlemesi>> ProgramdakiOgrencilerAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Melez modda başvuranların fakülte bilgileri (öğrenci numarasıyla; API'de olmayan sözlükte yer almaz). Melez mod
+    /// dışında null.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, FakulteOgrenciBilgisi>?> BasvuranBilgileriAsync(
+        IReadOnlyList<string> ogrenciNolari, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyDictionary<string, FakulteOgrenciBilgisi>?>(null);
+
+    /// <summary>Melez modda öğrencinin kendi GNO'su; yoksa veya Melez mod dışında null.</summary>
+    Task<decimal?> FakulteGnomAsync(CancellationToken cancellationToken = default) => Task.FromResult<decimal?>(null);
 }

@@ -48,6 +48,9 @@ public sealed record Toplanti(
     IReadOnlyList<GundemMaddesi> Maddeler,
     bool TutanakHazir = false);
 
+/// <summary>Kurul üyesi (Melez modda bölümün akademik personeli): "unvan ad soyad".</summary>
+public sealed record KurulUyesi(string Sicil, string Ad);
+
 /// <summary>POST /api/bolum-kurul/toplantilar gövdesi (bölüm token'daki kullanıcıdan belirlenir).</summary>
 public sealed record ToplantiFormu(DateOnly Tarih, string Yer);
 
@@ -65,4 +68,8 @@ public interface IBolumKurulVeriKaynagi
 
     /// <summary>GET /api/bolum-kurul/fakulte-kararlari (fakülte; yapılmış toplantılar ve kararları)</summary>
     Task<IReadOnlyList<Toplanti>> FakulteKararlariAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Melez modda bölümün kurul üyeleri; Melez mod dışında null (üye sayısı örnek kayıttandır).</summary>
+    Task<IReadOnlyList<KurulUyesi>?> KurulUyeleriAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<KurulUyesi>?>(null);
 }

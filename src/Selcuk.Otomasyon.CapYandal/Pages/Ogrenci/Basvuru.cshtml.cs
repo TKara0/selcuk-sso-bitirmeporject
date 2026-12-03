@@ -14,6 +14,9 @@ public class BasvuruModel(ICapYandalVeriKaynagi veri, IOptions<CapYandalSartlari
 {
     public AkademikBilgi? Bilgi { get; private set; }
 
+    /// <summary>Melez modda fakülte API'sindeki GNO; başarı sırası API'de yoktur.</summary>
+    public decimal? FakulteGno { get; private set; }
+
     public IReadOnlyList<CapProgrami> Programlar { get; private set; } = [];
 
     public CapYandalSartlari Sartlar => sartlar.Value;
@@ -21,6 +24,7 @@ public class BasvuruModel(ICapYandalVeriKaynagi veri, IOptions<CapYandalSartlari
     public async Task OnGetAsync()
     {
         Bilgi = (await veri.AkademikBilgimAsync(HttpContext.RequestAborted)).FirstOrDefault();
+        FakulteGno = await veri.FakulteGnomAsync(HttpContext.RequestAborted);
         var bolum = User.FindFirst("bolum")?.Value;
         Programlar = [.. (await veri.ProgramlarAsync(HttpContext.RequestAborted)).Where(p => p.Bolum != bolum)];
     }

@@ -54,6 +54,13 @@ public sealed record MezuniyetAdayi(
 /// <summary>Fakülte API'sindeki GNO ve mezuniyet uygunluğu (yalnızca Melez modda, "Mezuniyet durumum").</summary>
 public sealed record FakulteMezuniyetBilgisi(decimal Gno, bool MezunOlabilir);
 
+/// <summary>
+/// Fakülte API'sinden seçilen mezuniyet adayı (Melez mod). Ornek, aynı öğrenci numaralı örnek kayıttır; yoksa AKTS, eksik
+/// ders, staj ve süreç durumu "bilgi yok"tur.
+/// </summary>
+public sealed record FakulteAdayi(
+    string OgrenciNo, string OgrenciAdi, string Bolum, decimal Gno, bool MezunOlabilir, MezuniyetAdayi? Ornek = null);
+
 /// <summary>İlişik kesmede bir birimin (kütüphane, bölüm, laboratuvar…) durumu.</summary>
 public sealed record IlisikKesmeBirimi(string Birim, BirimDurumu Durum, string? Aciklama = null);
 
@@ -77,6 +84,13 @@ public interface IMezuniyetVeriKaynagi
 
     /// <summary>GET /api/mezuniyet/fakulte-listeleri (fakülte; dekanlığa gelen ve diploması hazırlanan adaylar)</summary>
     Task<IReadOnlyList<MezuniyetAdayi>> FakulteListeleriAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Melez modda adaylar (öğrenim durumu "Mezuniyet Aşamasında" veya mezun olabilir): bölümün ya da fakültenin
+    /// bütününün; Melez mod dışında null (örnek veri kullanılır).
+    /// </summary>
+    Task<IReadOnlyList<FakulteAdayi>?> FakulteAdaylariAsync(bool fakulteGeneli, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<FakulteAdayi>?>(null);
 
     /// <summary>Öğrencinin fakülte verisi; Melez mod dışında veya veri yoksa null.</summary>
     Task<FakulteMezuniyetBilgisi?> FakulteBilgisiAsync(CancellationToken cancellationToken = default) =>

@@ -4,8 +4,8 @@
 servisi; API anahtarı yoktur. Bu belge projenin servisi **nasıl kullandığını** yazar; diğer dosyalardaki otomasyon
 sözleşmelerinden farklı olarak bu API bize ait değildir.
 
-Kurallar (`AGENTS.md` kural c): yalnızca Development; kimlik sunucusunun kurumsal girişi, Danışmanlık ve Mezuniyet
-otomasyonları ile Demo OBİS anasayfası; API'ye yazma isteği yok (tek POST girişteki doğrulamadır); belgelenmiş örnek
+Kurallar (`AGENTS.md` kural c): yalnızca Development; kimlik sunucusunun kurumsal girişi; Danışmanlık, Mezuniyet,
+ÇAP-Yandal, Lisans Projeleri ve Bölüm Kurul Karar otomasyonları; Demo OBİS anasayfası; API'ye yazma isteği yok (tek POST girişteki doğrulamadır); belgelenmiş örnek
 dışında hesap denenmez; otomatik testler ağa çıkmaz.
 
 ## Ayarlar
@@ -13,7 +13,7 @@ dışında hesap denenmez; otomatik testler ağa çıkmaz.
 | Uygulama | Ayar | Kapalı hali |
 |---|---|---|
 | Kimlik sunucusu | `KurumsalHesap:Mod=TestApi`, `ApiAdresi` | `Mod=Kapali` (appsettings.json) |
-| Danışmanlık, Mezuniyet, Demo OBİS | `FakulteApi:Adres`, `ZamanAsimi` + `VeriKaynagi:Mod=Melez` | `Adres` boş, `Mod=Mock` (appsettings.json) |
+| Danışmanlık, Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul, Demo OBİS | `FakulteApi:Adres`, `ZamanAsimi` + `VeriKaynagi:Mod=Melez` | `Adres` boş, `Mod=Mock` (appsettings.json) |
 
 `FakulteApi:Adres` Development dışında verilirse uygulama açılmaz.
 
@@ -22,11 +22,33 @@ dışında hesap denenmez; otomatik testler ağa çıkmaz.
 | Uç | İstemci yöntemi (`FakulteApiIstemcisi`) | Kimlik sunucusu | Uygulama ekranı |
 |---|---|---|---|
 | `POST /hesap/dogrula` | (yok) | Her kurumsal giriş; kurumsal 2FA kapatma ve kod yenileme | – |
-| `GET /ogrenci/{ogrenci_no}` | `GetOgrenciAsync` | Öğrenci girişi (profil, öğrenim durumu) | Danışmanım; Mezuniyet durumum; OBİS Anasayfa |
-| `GET /danisman/{sicil}/ogrenciler` | `GetDanismanOgrencileriAsync` | Akademisyen girişi (danışman mı) | Öğrenci listesi; Görüşme notları (öğrenci seçimi); Danışman atama |
-| `GET /birimler` | `GetBirimlerAsync` | Personel girişi | Danışman atama (bölüm → birim kodu) |
-| `GET /birim/{birimkod}/personel` | `GetBirimPersoneliAsync` | Personel girişi | Danışman atama (danışman adayları) |
+| `GET /ogrenci/{ogrenci_no}` | `GetOgrenciAsync` | Öğrenci girişi (profil, öğrenim durumu) | Danışmanım; Mezuniyet durumum; ÇAP-Yandal başvuru, gelen başvurular, öğrenci takibi, başvuru onayı; OBİS Anasayfa |
+| `GET /danisman/{sicil}/ogrenciler` | `GetDanismanOgrencileriAsync` | Akademisyen girişi (danışman mı) | Öğrenci listesi; Görüşme notları (öğrenci seçimi); Danışman atama; bölüm/fakülte öğrencileri (Mezuniyet listeleri, Lisans eşleştirme) |
+| `GET /birimler` | `GetBirimlerAsync` | Personel girişi | Bölüm → birim kodu, fakülte → birimler |
+| `GET /birim/{birimkod}/personel` | `GetBirimPersoneliAsync` | Personel girişi | Danışman adayları; Lisans eşleştirme hocaları; kurul üyeleri; bölüm öğrencilerinin danışmanları |
 | `GET /health`, `GET /openapi.json` | (yok; `start.py`) | – | – |
+
+## Bölüm ve fakülte öğrencileri
+
+API'de "bölümün öğrencileri" ucu yoktur. `FakulteApiIstemcisi` yardımcıları: `GetBolumAkademikPersoneliAsync`,
+`GetBolumOgrencileriAsync`, `GetFakulteOgrencileriAsync`. Bölüm adı `GET /birimler` ile birim koduna çevrilir, birimin
+akademik personelinin her biri için danışmanlık listesi alınır, öğrenciler numaraya göre tekilleştirilir (danışman
+bilgisiyle) ve istenen bölüme/fakülteye süzülür. İstekler sırayladır ve önbelleklidir; ilk ulaşılamayan istekte durulur.
+**Danışmanı olmayan öğrenci bu yolla görülemez.**
+
+## Ekran başına kaynak
+
+| Ekran (rol) | API'den | Örnek veriden |
+|---|---|---|
+| Mezuniyet adayları (komisyon) | adaylar (`ogrenim_durumu` "Mezuniyet Aşamasında" veya `mezun_olabilir`), `gano`, uygunluk | AKTS, eksik ders, staj (kayıt yoksa "bilgi yok") |
+| Dekanlığa gidecek liste (bölüm sekreteri) | aynı adaylardan mezun olabilir olanlar, `gano` | dönem, AKTS, gönderilenler |
+| Gelen mezuniyet listeleri (fakülte sekreteri) | fakültedeki bütün bölümlerin mezun olabilir adayları, bölüm, `gano` | dönem, diploma hazırlığı |
+| ÇAP-Yandal başvuru (öğrenci) | `gano` | başarı sırası (yoksa "bilgi yok"), programlar |
+| ÇAP-Yandal gelen başvurular, başvuru onayı, öğrenci takibi | başvuranın `gano` ve `sinif` (API'de yoksa "örnek veri") | başvuru ve ilerleme kaydı |
+| Lisans Projeleri eşleştirme (bölüm başkanı) | hocalar (akademik personel), `sinif` 4 öğrenciler | eşleşme (yoksa "eşleşmedi"), kontenjan şartı |
+| Bölüm Kurul gündem, oylama, toplantı ve gündem | kurul üyeleri ve üye sayısı (akademik personel) | toplantı, karar, katılım, oranlar |
+
+Danışmanlık, Mezuniyet durumum ve OBİS anasayfa: aşağıdaki alan eşlemesi ve README.
 
 ## Alan eşlemesi
 

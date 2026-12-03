@@ -6,6 +6,11 @@
 <h1>Gündem</h1>
 <p class="giris-metni">Bölümünün planlanmış kurul toplantıları ve gündem maddeleri.</p>
 
+@if (Model.Uyeler is not null)
+{
+    <partial name="_KurulUyeNotu" model="Model.Uyeler" />
+}
+
 @if (Model.Toplantilar.Count == 0)
 {
     <p class="bos-durum">@KayitTablosu.VarsayilanBosMetin</p>
@@ -15,6 +20,13 @@
     <section data-kurul="@toplanti.Id" aria-labelledby="toplanti-@toplanti.Id">
         <h2 id="toplanti-@toplanti.Id">Toplantı @toplanti.No, @BolumKurulOtomasyonu.Tarih(toplanti.Tarih)</h2>
         <p class="ipucu">@toplanti.Yer</p>
+        @if (Model.Uyeler is { Count: > 0 })
+        {
+            <p data-yeter-sayi="@toplanti.Id">
+                Kurul üye sayısı: <strong>@toplanti.UyeSayisi</strong>; yeter sayı için gereken:
+                <strong>@Model.Sartlar.GerekenKatilim(toplanti)</strong>.
+            </p>
+        }
         <ol class="satirlar gundem">
             @foreach (var madde in toplanti.Maddeler)
             {

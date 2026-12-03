@@ -24,6 +24,20 @@ public sealed class SahteFakulteApi : HttpMessageHandler
 
     public Func<CancellationToken, Task<HttpResponseMessage>>? Kural { get; set; }
 
+    /// <summary>
+    /// Varsayılan kapalı ek veri: 8001'in danışmanlık listesinde dört öğrenci (biri 7121'inkiyle aynı), Elektrik
+    /// öğrencisi mezun olabilir, "203011002" numarası da bulunur.
+    /// </summary>
+    public bool EkOgrenciler { get; set; }
+
+    private static readonly object[] Ek8001 =
+    [
+        Ogrenci("203011001", "Uydurma Aday", 4, 1.50m, "Mezuniyet Aşamasında"),
+        Ogrenci(Ogrenci1, "Uydurma Öğrenci Bir", 4, 3.40m, "Mezuniyet Aşamasında", mezunOlabilir: true),
+        Ogrenci("240000011", "Uydurma Öğrenci On Bir", 4, 1.90m, "Mezuniyet Aşamasında"),
+        Ogrenci("240000012", "Uydurma Öğrenci On İki", 4, 3.00m, mezunOlabilir: true),
+    ];
+
     private static object Ogrenci(string no, string ad, int sinif, decimal gano, string durum = "Aktif",
         string bolum = "Bilgisayar Mühendisliği Bölümü", bool mezunOlabilir = false) => new
         {
@@ -80,13 +94,19 @@ public sealed class SahteFakulteApi : HttpMessageHandler
             ["danisman", "7121", "ogrenciler"] => Json(new
             { danisman_sicil = "7121", danisman = "Doç. Dr. Ecrin Karaca", ogrenci_sayisi = 3, ogrenciler = Ogrencileri7121 }),
             ["danisman", "8001", "ogrenciler"] => Json(new
-            { danisman_sicil = "8001", danisman = "Arş. Gör. Uydurma Araştırmacı", ogrenci_sayisi = 0, ogrenciler = Array.Empty<object>() }),
+            {
+                danisman_sicil = "8001",
+                danisman = "Arş. Gör. Uydurma Araştırmacı",
+                ogrenci_sayisi = EkOgrenciler ? Ek8001.Length : 0,
+                ogrenciler = EkOgrenciler ? Ek8001 : [],
+            }),
+            ["ogrenci", "203011002"] when EkOgrenciler => Json(Ogrenci("203011002", "Uydurma Başvuran", 3, 3.90m)),
             ["danisman", "9001", "ogrenciler"] => Json(new
             {
                 danisman_sicil = "9001",
                 danisman = "Prof. Dr. Uydurma Elektrikçi",
                 ogrenci_sayisi = 1,
-                ogrenciler = new[] { Ogrenci(EemOgrenci, "Uydurma Elektrik Öğrencisi", 2, 2.80m, bolum: "Elektrik-Elektronik Mühendisliği Bölümü") },
+                ogrenciler = new[] { Ogrenci(EemOgrenci, "Uydurma Elektrik Öğrencisi", 2, 2.80m, bolum: "Elektrik-Elektronik Mühendisliği Bölümü", mezunOlabilir: EkOgrenciler) },
             }),
             ["ogrenci", var no] when no is Ogrenci1 or "203011001" => Json(new
             {

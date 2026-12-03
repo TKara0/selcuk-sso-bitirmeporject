@@ -1,8 +1,8 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-03 (R15, fakülte test API verisi: Danışmanlık, Mezuniyet durumu, OBİS anasayfa).
-Son commit: bu belgeyi içeren "Fakülte test API verisi: Danışmanlık, Mezuniyet durumu ve OBİS anasayfa (melez mod)"
-(öncesi `04fec24`); hash için `git log -1`. Dal `main`.
+Son güncelleme: 2026-12-03 (R16, fakülte test API verisi kalan ekranlarda; kapanış düzeltmeleri).
+Son commit: bu belgeyi içeren "Fakülte test API verisi: Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul; kapanış
+düzeltmeleri" (öncesi `2e6466b`); hash için `git log -1`. Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
 
@@ -16,8 +16,9 @@ Son commit: bu belgeyi içeren "Fakülte test API verisi: Danışmanlık, Mezuni
   README > Hızlı başlangıç.
 - Kurumsal hesapla giriş (yalnızca Development, `KurumsalHesap:Mod=TestApi`): üniversite e-postasıyla giriş, şifre
   fakülte test API'sinde doğrulanır ve saklanmaz; profil ve unvandan gelen roller API'den, görev rolleri yerel eşlemeden.
-- "Melez" veri kaynağı (Development): Danışmanlık, Mezuniyet durumum ve Demo OBİS anasayfası kurumsal kullanıcıda kişi
-  bilgisini fakülte test API'sinden gösterir; pasif öğrenci kurumsal hesapla giremez.
+- "Melez" veri kaynağı (Development): Danışmanlık, Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul Karar ve Demo
+  OBİS anasayfası kurumsal kullanıcıda kişi bilgisini fakülte test API'sinden gösterir; pasif öğrenci kurumsal hesapla
+  giremez.
 - Ortak tasarım sistemi; Demo OBİS (gerçek bir öğrenci bilgi sisteminin sayfa düzenine benzeyen temsili arayüz: mavi şerit,
   sekme çubuğu, 10 öğrenci ve 2 akademisyen sekmesi), Demo Yemekhane, Demo API; on bir bölüm otomasyonunun hepsi hazır (temsili ekran,
   Mock veri): İntibak 5301, Staj 5302, Etik Kurul 5303, Mezuniyet 5304, Bölüm Kurul Karar 5305, Öğrenci Danışmanlık
@@ -36,14 +37,24 @@ Son commit: bu belgeyi içeren "Fakülte test API verisi: Danışmanlık, Mezuni
 ## Doğrulama durumu
 
 - Bu adımda çalıştırıldı ve geçti: `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 .NET test
-  projesi, **1104** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
-- Uçtan uca (R15, yerel, gerçek test API'si): `ekaraca` ile giriş (1 doğrulama isteği); Danışmanlık > Öğrenci listesi'nde
-  sicil 7121'in 8 öğrencisi, Danışman atama'da Bilgisayar Mühendisliği'nin 16 akademisyeni ve 22 öğrencisi; çıkış;
-  sistem kapatıldı. Öğrenci ekranları gerçek API'de denenmedi (şifre yok; yalnızca testler).
-- Kod kapsamı R13-R15'te yeniden ölçülmedi; son ölçüm 2026-11-25 (R12): satır %92,1 (10301 / 11180), dal %78,0
-  (2962 / 3797) (`docs/test-kapsami.md`).
+  projesi, **1126** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
+- Uçtan uca (R16, yerel, gerçek test API'si): `ekaraca` ile Lisans Projeleri eşleştirmede 16 hoca ve 12 dördüncü sınıf
+  öğrencisi, Bölüm Kurul'da 16 kurul üyesi ve yeter sayı 9, ÇAP-Yandal başvuru onayında kaynak notu (3 örnek başvuru
+  "örnek veri"); yerel `baskan.test` ile aynı ekranlarda eski örnek veri. Mezuniyet listeleri gerçek API'de denenmedi
+  (ekaraca'da komisyon rolü yok; yalnızca testler). Ölçülen istek: 29 GET, uçtan uca 1 + ekran görüntüsü 1 POST.
+- Kod kapsamı 2026-12-03'te (R16) yeniden ölçüldü: satır %93,4 (11888 / 12722), dal %79,7 (3763 / 4722).
 
-## Bu adımın değişiklikleri (R15, fakülte verisi, melez mod)
+## Bu adımın değişiklikleri (R16)
+
+- "Melez" mod: Mezuniyet (komisyon, bölüm ve fakülte sekreteri listeleri), ÇAP-Yandal (öğrenci GNO'su; başvuranın GNO ve
+  sınıfı), Lisans Projeleri (eşleştirme), Bölüm Kurul Karar (kurul üyeleri, yeter sayı). `FakulteApiIstemcisi`'ne
+  bölüm/fakülte yardımcıları ve Debug istek sayacı.
+- "Temsili ekran" bandı Melez modda kaynağı söylüyor; Token İnceleme'de sicil/ogrenci_no açıklamaları; KNOWN_ISSUES R30.
+- Ekran görüntüleri: değişen 6 ekran (d2) ve tez 45-47 (`--sadece kurumsal`).
+- Gösterim hesabına `mezuniyet_komisyonu` **eklenmedi** (mevcut bir testi değiştirmek gerekirdi; öneri).
+- Testler: 1104 → 1126; hiçbiri silinmedi veya değiştirilmedi.
+
+## Önceki adım (R15, fakülte verisi, melez mod)
 
 - Kimlik sunucusu: `sicil`/`ogrenci_no` claim'leri (id_token + userinfo; access token'da yok), öğrenim durumuna göre
   giriş engeli. Şema ve paket değişmedi.

@@ -37,6 +37,11 @@
     ];
 }
 <h1>Mezuniyet adayları</h1>
+@if (Model.FakulteAdaylari is { } fakulteAdaylari)
+{
+    <partial name="_FakulteAdaylari" model="(fakulteAdaylari, sartlar)" />
+    return;
+}
 <p class="giris-metni">
     Bölümündeki mezuniyet başvurularının kontrol sonuçları. Onaylanan aday bölüm onayına gider; eksiği olana eksik
     bildirilir. Onayla ve Eksik bildir temsilidir; karar kaydedilmez.

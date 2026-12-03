@@ -51,7 +51,8 @@ public static class BolumKurulOtomasyonu
         secenekler.Simge = "BK";
         secenekler.Aciklama = "Bölüm kurulu toplantıları, gündem, oylama, karar ve tutanak arşivi.";
         secenekler.Menu.AddRange(Menu);
-        secenekler.VeriKaynagi<IBolumKurulVeriKaynagi, MockBolumKurulVeriKaynagi, ApiBolumKurulVeriKaynagi>();
+        secenekler.VeriKaynagi<IBolumKurulVeriKaynagi, MockBolumKurulVeriKaynagi, ApiBolumKurulVeriKaynagi,
+            MelezBolumKurulVeriKaynagi>();
         secenekler.Ayarlar<ToplantiSartlari>(ToplantiSartlari.Bolum);
     }
 

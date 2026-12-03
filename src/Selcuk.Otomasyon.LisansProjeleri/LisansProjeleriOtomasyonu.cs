@@ -46,7 +46,8 @@ public static class LisansProjeleriOtomasyonu
         secenekler.Simge = "LP";
         secenekler.Aciklama = "Lisans bitirme projelerinde konu önerisi ve seçimi, eşleştirme, aşamalar ve değerlendirme.";
         secenekler.Menu.AddRange(Menu);
-        secenekler.VeriKaynagi<ILisansProjeleriVeriKaynagi, MockLisansProjeleriVeriKaynagi, ApiLisansProjeleriVeriKaynagi>();
+        secenekler.VeriKaynagi<ILisansProjeleriVeriKaynagi, MockLisansProjeleriVeriKaynagi, ApiLisansProjeleriVeriKaynagi,
+            MelezLisansProjeleriVeriKaynagi>();
         secenekler.Ayarlar<ProjeSartlari>(ProjeSartlari.Bolum);
     }
 

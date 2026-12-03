@@ -277,7 +277,8 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   adları örnektir. Örnek veri 16-17 kayıt, ikisi Elektrik-Elektronik'ten. Sözleşmeler
   `docs/api-sozlesmeleri/danismanlik.md`, `iskur.md`, `mudek.md`, `sinav-analizi.md`.
 - **Melez veri kaynağı** (`VeriKaynagi:Mod=Melez`, `FakulteApi:Adres`/`ZamanAsimi`; Development'ta yalnızca
-  Danışmanlık, Mezuniyet ve Demo OBİS): kişi bilgisi fakülte test API'sinden, iş kayıtları örnek veriden; sicil/
+  Danışmanlık, Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul Karar ve Demo OBİS; bölüm/fakülte öğrencileri
+  istemci yardımcılarıyla danışmanlık listelerinden birleştirilir; "Temsili ekran" bandı bu modda kaynağı söyler): kişi bilgisi fakülte test API'sinden, iş kayıtları örnek veriden; sicil/
   ogrenci_no claim'i olmayan (yerel) kullanıcıda Mock gibi. İstemci `Selcuk.Otomasyon.Ortak/FakulteApi.cs`
   (`FakulteApiIstemcisi`; yalnızca GET, hata fırlatmaz, 5 dk önbellek; Demo OBİS aynı dosyayı bağlantıyla derler).
   Ayrıntı `docs/api-sozlesmeleri/fakulte-test-api.md`.
@@ -397,7 +398,9 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   `PORTAL_DATA_DIR` ile (gerçek kasa okunmaz, sistem açılmaz), QR/anahtar/kurtarma kodları örnek değerle, sonunda
   yalnızca kendi süreçlerini durdurur ve veritabanını siler. `--sadece <gruplar>` (kimlik, obis, yemekhane, staj,
   tekkapi, intibak, mezuniyet, cap, etik-kurul, bolum-kurul, lisans-projeleri, danismanlik, iskur, mudek,
-  sinav-analizi) yalnızca o grupları çeker ve yalnızca onların eski PNG'lerini siler; verilmezse hepsi. Tez görselleri
+  sinav-analizi) yalnızca o grupları çeker ve yalnızca onların eski PNG'lerini siler; verilmezse hepsi. `kurumsal` grubu
+  varsayılana dahil değildir (`--sadece kurumsal`; ekaraca ile tek oturum, şifre git dışı `TEST_KULLANICILARI.md`'den,
+  yalnızca tez 45-47). Tez görselleri
   01-44 (42-44: R11 yerleşimi, Staj defterim masaüstü ve 390 px, Hesabım).
 - `start.py` (depo kökü, Python standart kütüphanesi): tek komutla başlatma, `--durdur`, `--kurulum [--deneme]`
   (eksik user-secrets'ı rastgele üretir; depoda şifre yoktur) ve `--hesaplar`. Development'ta kurumsal giriş açıksa ön
@@ -432,8 +435,8 @@ c) **Kimlik sunucusu ve demo uygulamalar gerçek Selçuk sistemlerine bağlanmaz
    İki dar istisna vardır. (1) `araclar/tek-kapi`: kullanıcının kendi hesabıyla, kendi bilgisayarında çalışan kişisel
    ESSO aracı; kuralları `araclar/tek-kapi/AGENTS.md`'dedir. (2) Fakültenin kurgusal veri döndüren test API'si: yalnızca
    `KurumsalHesap:ApiAdresi` / `FakulteApi:Adres`'e, yalnızca kimlik sunucusunun kurumsal hesapla girişi ile "Melez"
-   moddaki Danışmanlık, Mezuniyet ("Mezuniyet durumum") ve Demo OBİS anasayfası üzerinden (bu üçü yalnızca GET) ve
-   yalnızca Development'ta (`start.py`'nin ön kontrolü GET `/health` ve örnek hesap satırı için GET `/openapi.json` dahil; veri
+   moddaki Danışmanlık, Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul Karar ve Demo OBİS anasayfası üzerinden
+   (uygulamalar yalnızca GET) ve yalnızca Development'ta (`start.py`'nin ön kontrolü GET `/health` ve örnek hesap satırı için GET `/openapi.json` dahil; veri
    göndermez). Belgelenmiş örnek hesap dışında e-posta/şifre denenmez, toplu veya yük amaçlı istek atılmaz.
    Otomatik testler ağa çıkmaz (sahte `HttpMessageHandler`); ölçüm aracının yalnızca localhost kuralı değişmez.
    Hiçbir test gerçek Selçuk sistemlerine istek atmaz. Kimlik sunucusu ve demo

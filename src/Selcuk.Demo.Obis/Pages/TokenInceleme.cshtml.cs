@@ -41,6 +41,8 @@ public class TokenIncelemeModel(IWebHostEnvironment environment) : PageModel
     {
         // Başlık (header)
         ["alg"] = "İmza algoritması",
+        ["sicil"] = "Kurumsal hesapta personel sicil numarası",
+        ["ogrenci_no"] = "Kurumsal hesapta öğrenci numarası",
         ["kid"] = "İmzalayan anahtarın kimliği (JWKS'te aranır)",
         ["typ"] = "Token türü",
         ["x5t"] = "İmzalayan sertifikanın parmak izi",

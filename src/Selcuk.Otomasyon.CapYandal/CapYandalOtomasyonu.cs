@@ -79,7 +79,8 @@ public static class CapYandalOtomasyonu
         secenekler.Simge = "ÇY";
         secenekler.Aciklama = "Çift anadal (ÇAP) ve yandal başvuruları, koordinatör sıralaması, bölüm onayı ve programdaki ilerleme.";
         secenekler.Menu.AddRange(Menu);
-        secenekler.VeriKaynagi<ICapYandalVeriKaynagi, MockCapYandalVeriKaynagi, ApiCapYandalVeriKaynagi>();
+        secenekler.VeriKaynagi<ICapYandalVeriKaynagi, MockCapYandalVeriKaynagi, ApiCapYandalVeriKaynagi,
+            MelezCapYandalVeriKaynagi>();
         secenekler.Ayarlar<CapYandalSartlari>(CapYandalSartlari.Bolum);
     }
 

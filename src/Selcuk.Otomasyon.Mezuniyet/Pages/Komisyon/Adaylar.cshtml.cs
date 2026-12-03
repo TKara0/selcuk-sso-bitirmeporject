@@ -16,9 +16,18 @@ public class AdaylarModel(IMezuniyetVeriKaynagi veri, IOptions<MezuniyetSartlari
 
     public MezuniyetSartlari Sartlar => sartlar.Value;
 
-    public async Task OnGetAsync() =>
-        Adaylar = [.. (await veri.AdaylarAsync(null, HttpContext.RequestAborted))
-            .Where(a => a.Durum is MezuniyetDurumu.KomisyonKontrolunde or MezuniyetDurumu.EksikBildirildi)];
+    /// <summary>Melez modda fakülte API'sinden seçilen adaylar; null ise örnek veri gösterilir.</summary>
+    public IReadOnlyList<FakulteAdayi>? FakulteAdaylari { get; private set; }
+
+    public async Task OnGetAsync()
+    {
+        FakulteAdaylari = await veri.FakulteAdaylariAsync(fakulteGeneli: false, HttpContext.RequestAborted);
+        if (FakulteAdaylari is null)
+        {
+            Adaylar = [.. (await veri.AdaylarAsync(null, HttpContext.RequestAborted))
+                .Where(a => a.Durum is MezuniyetDurumu.KomisyonKontrolunde or MezuniyetDurumu.EksikBildirildi)];
+        }
+    }
 
     public IActionResult OnPostOnayla() => this.TemsiliIslemSonucu();
 

@@ -18,8 +18,12 @@ public class EslestirmeModel(ILisansProjeleriVeriKaynagi veri, IOptions<ProjeSar
 
     public ProjeSartlari Sartlar => sartlar.Value;
 
+    /// <summary>Melez modda hoca ve öğrenci listesi (fakülte API'si); null ise örnek veri.</summary>
+    public FakulteEslestirme? Fakulte { get; private set; }
+
     public async Task OnGetAsync()
     {
+        Fakulte = await veri.FakulteEslestirmeAsync(HttpContext.RequestAborted);
         Projeler = await veri.ProjelerAsync(HttpContext.RequestAborted);
         Konular = await veri.KonularAsync(HttpContext.RequestAborted);
     }

@@ -121,6 +121,8 @@ public sealed class FakulteApiIstemcisi(
 
     private readonly MemoryCache _onbellek = new(new MemoryCacheOptions());
 
+    private int _istekSayisi;
+
     public Task<FakulteSonucu<FakulteOgrenci>> GetOgrenciAsync(string ogrenciNo, CancellationToken cancellationToken = default) =>
         GetAsync<FakulteOgrenci>("ogrenci/", ogrenciNo, string.Empty,
             o => o.Gecerli && o.OgrenciNo == ogrenciNo, cancellationToken);
@@ -140,6 +142,114 @@ public sealed class FakulteApiIstemcisi(
             b => b.Personel is not null && b.Personel.All(p => p is not null && !string.IsNullOrWhiteSpace(p.Sicil)
                 && !string.IsNullOrWhiteSpace(p.Unvan) && !string.IsNullOrWhiteSpace(p.AdSoyad)),
             cancellationToken);
+
+    // ---------- Bölüm ve fakülte yardımcıları ----------
+    // API'de "bölümün öğrencileri" ucu yoktur: birimin akademik personelinin danışmanlık listeleri birleştirilir.
+    // İstekler sırayla atılır, her biri önbelleğe alınır; ilk ulaşılamayan istekte durulur. Danışmanı olmayan öğrenci
+    // bu yolla görülemez.
+
+    /// <summary>Bölümün birimindeki akademik personel. Böyle bir birim yoksa <see cref="FakulteDurumu.Yok"/>.</summary>
+    public async Task<FakulteSonucu<IReadOnlyList<FakultePersonel>>> GetBolumAkademikPersoneliAsync(
+        string? bolum, string? fakulte, CancellationToken cancellationToken = default)
+    {
+        var (durum, birimler) = await BirimleriSecAsync(b => BolumBirimi(b, bolum, fakulte), cancellationToken);
+        if (durum != FakulteDurumu.Var)
+        {
+            return new(durum, null);
+        }
+
+        var (personelDurumu, personel) = await AkademisyenlerAsync(birimler, cancellationToken);
+        return new(personelDurumu, personel);
+    }
+
+    /// <summary>Bölümün öğrencileri (numaraya göre tekil ve sıralı, danışman bilgisiyle).</summary>
+    public Task<FakulteSonucu<IReadOnlyList<FakulteOgrenci>>> GetBolumOgrencileriAsync(
+        string? bolum, string? fakulte, CancellationToken cancellationToken = default) =>
+        OgrencileriBirlestirAsync(b => BolumBirimi(b, bolum, fakulte),
+            o => Esit(FakulteKurallari.BolumAdi(o.Bolum), bolum) && (string.IsNullOrEmpty(fakulte) || Esit(o.Fakulte, fakulte)),
+            cancellationToken);
+
+    /// <summary>Fakültenin bütün birimlerinin öğrencileri (numaraya göre tekil ve sıralı, danışman bilgisiyle).</summary>
+    public Task<FakulteSonucu<IReadOnlyList<FakulteOgrenci>>> GetFakulteOgrencileriAsync(
+        string? fakulte, CancellationToken cancellationToken = default) =>
+        OgrencileriBirlestirAsync(b => Esit(b.Fakulte, fakulte), o => Esit(o.Fakulte, fakulte), cancellationToken);
+
+    private static bool Esit(string? a, string? b) =>
+        !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b) && string.Equals(a.Trim(), b.Trim(), StringComparison.Ordinal);
+
+    private static bool BolumBirimi(FakulteBirim birim, string? bolum, string? fakulte) =>
+        Esit(FakulteKurallari.BirimdenBolum(birim.BirimAdi), bolum)
+        && (string.IsNullOrEmpty(fakulte) || Esit(birim.Fakulte, fakulte));
+
+    private async Task<(FakulteDurumu, IReadOnlyList<FakulteBirim>)> BirimleriSecAsync(
+        Func<FakulteBirim, bool> secim, CancellationToken cancellationToken)
+    {
+        var birimler = await GetBirimlerAsync(cancellationToken);
+        if (birimler.Veri is null)
+        {
+            return (birimler.Durum, []);
+        }
+
+        var secilen = birimler.Veri.Where(b => b.BirimAdi is not null && b.Fakulte is not null && secim(b)).ToList();
+        return (secilen.Count == 0 ? FakulteDurumu.Yok : FakulteDurumu.Var, secilen);
+    }
+
+    private async Task<(FakulteDurumu, IReadOnlyList<FakultePersonel>?)> AkademisyenlerAsync(
+        IReadOnlyList<FakulteBirim> birimler, CancellationToken cancellationToken)
+    {
+        var akademisyenler = new Dictionary<string, FakultePersonel>(StringComparer.Ordinal);
+        foreach (var birim in birimler)
+        {
+            var sonuc = await GetBirimPersoneliAsync(birim.BirimKod, cancellationToken);
+            if (sonuc.Durum == FakulteDurumu.Ulasilamiyor)
+            {
+                return (FakulteDurumu.Ulasilamiyor, null);
+            }
+
+            foreach (var personel in sonuc.Veri?.Personel?.Where(p => FakulteKurallari.AkademikMi(p.Unvan)) ?? [])
+            {
+                akademisyenler.TryAdd(personel.Sicil, personel);
+            }
+        }
+
+        return (FakulteDurumu.Var, [.. akademisyenler.Values]);
+    }
+
+    private async Task<FakulteSonucu<IReadOnlyList<FakulteOgrenci>>> OgrencileriBirlestirAsync(
+        Func<FakulteBirim, bool> birimSecimi, Func<FakulteOgrenci, bool> ogrenciSecimi, CancellationToken cancellationToken)
+    {
+        var (durum, birimler) = await BirimleriSecAsync(birimSecimi, cancellationToken);
+        if (durum != FakulteDurumu.Var)
+        {
+            return new(durum, null);
+        }
+
+        var (personelDurumu, akademisyenler) = await AkademisyenlerAsync(birimler, cancellationToken);
+        if (akademisyenler is null)
+        {
+            return new(personelDurumu, null);
+        }
+
+        var ogrenciler = new SortedDictionary<string, FakulteOgrenci>(StringComparer.Ordinal);
+        foreach (var akademisyen in akademisyenler)
+        {
+            var liste = await GetDanismanOgrencileriAsync(akademisyen.Sicil, cancellationToken);
+            if (liste.Durum == FakulteDurumu.Ulasilamiyor)
+            {
+                return new(FakulteDurumu.Ulasilamiyor, null);
+            }
+
+            var danisman = liste.Veri?.Danisman?.Trim() is { Length: > 0 } ad
+                ? ad
+                : $"{akademisyen.Unvan.Trim()} {akademisyen.AdSoyad.Trim()}";
+            foreach (var ogrenci in liste.Veri?.Ogrenciler.Where(ogrenciSecimi) ?? [])
+            {
+                ogrenciler.TryAdd(ogrenci.OgrenciNo, ogrenci with { DanismanSicil = akademisyen.Sicil, Danisman = danisman });
+            }
+        }
+
+        return new(FakulteDurumu.Var, [.. ogrenciler.Values]);
+    }
 
     public void Dispose() => _onbellek.Dispose();
 
@@ -164,6 +274,8 @@ public sealed class FakulteApiIstemcisi(
             return saklanan;
         }
 
+        // Yalnızca sayaç (Debug): hangi veri istendiği loglanmaz.
+        logger.LogDebug("Fakülte API isteği sayısı: {Sayi}.", Interlocked.Increment(ref _istekSayisi));
         try
         {
             using var istemci = fabrika.CreateClient(HttpIstemciAdi);

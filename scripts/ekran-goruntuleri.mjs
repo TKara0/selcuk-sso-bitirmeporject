@@ -8,6 +8,11 @@
 //     (39-41: Demo OBİS yeni arayüzü: Anasayfa (öğrenci), Transkript ve 390px dar ekran; sonuncusu 390 px genişlikte)
 //     (42-44: R11 yerleşimi: gezinti yolu ve ikonlu menünün göründüğü Staj defterim ekranı, aynı ekranın 390 px dar hâli
 //      ve Hesabım sayfası)
+//     (45-47: kurumsal hesapla, fakülte test API'sinin kurgusal verisini gösteren ekranlar; yalnızca --sadece kurumsal)
+//
+// kurumsal grubu (varsayılan çalıştırmaya DAHİL DEĞİL, açıkça istenir): belgelenmiş örnek hesap ekaraca ile TEK oturum
+// açar (fakülte test API'sine bir doğrulama isteği), yalnızca tez görsellerini yazar. Şifre bu betikte yoktur; git dışı
+// TEST_KULLANICILARI.md'den okunur (önce: python start.py --hesaplar), yazdırılmaz ve çekimden önce sayfada aranır.
 //
 // Kullanım (proje kökünden; bir kez: cd araclar\tek-kapi; npm ci):
 //   node --use-system-ca scripts/ekran-goruntuleri.mjs
@@ -86,7 +91,9 @@ const PORTLAR = [4545, 5001, 5101, 5102, 5201, 5301, 5302, 5303, 5304, 5305, 530
 
 // Ekran grupları (--sadece). Ekran adının öneki grubunu belirler; önekli olmayanlar kimlik sunucusunundur.
 const GRUPLAR = ['kimlik', 'obis', 'yemekhane', 'staj', 'tekkapi', 'intibak', 'mezuniyet', 'cap', 'etik-kurul', 'bolum-kurul',
-  'lisans-projeleri', 'danismanlik', 'iskur', 'mudek', 'sinav-analizi'];
+  'lisans-projeleri', 'danismanlik', 'iskur', 'mudek', 'sinav-analizi', 'kurumsal'];
+// Dış servise giriş yapan grup yalnızca açıkça istenince çalışır.
+const VARSAYILAN_GRUPLAR = GRUPLAR.filter((g) => g !== 'kurumsal');
 const ESKI_GRUPLAR = ['kimlik', 'obis', 'yemekhane', 'staj', 'tekkapi'];
 const grubu = (ad) => GRUPLAR.find((g) => g !== 'kimlik' && ad.startsWith(g + '-')) ?? 'kimlik';
 const sadeceArg = process.argv.indexOf('--sadece');
@@ -97,7 +104,7 @@ if (EKRANLAR !== null && EKRANLAR.size === 0) {
   process.exit(1);
 }
 const SECILI = sadeceArg >= 0 ? (process.argv[sadeceArg + 1] ?? '').split(',').map((g) => g.trim()).filter(Boolean)
-  : EKRANLAR ? [...new Set([...EKRANLAR].map(grubu))] : GRUPLAR;
+  : EKRANLAR ? [...new Set([...EKRANLAR].map(grubu))] : VARSAYILAN_GRUPLAR;
 const bilinmeyen = SECILI.filter((g) => !GRUPLAR.includes(g));
 if (sadeceArg >= 0 && (SECILI.length === 0 || bilinmeyen.length)) {
   console.error(`--sadece: geçersiz grup (${bilinmeyen.join(', ') || 'boş'}). Gruplar: ${GRUPLAR.join(', ')}`);
@@ -227,7 +234,8 @@ const TEZ_SIRASI = ['giris', 'onay', 'uygulamalarim', 'obis-notlarim', 'obis-tok
   'danismanlik-gorusme-talebi', 'danismanlik-ogrencilerim', 'iskur-devam-durumum', 'iskur-takip',
   'mudek-program-ciktilari', 'mudek-veri-girisi', 'sinav-analizi-derslerim', 'sinav-analizi-bolum-geneli',
   'uygulamalarim-gruplu-baskan', 'uygulamalarim-ogrenci', 'staj-uygulamalarim-baglantisi', 'obis-uygulamalarim-baglantisi',
-  'obis-ana', 'obis-transkript', 'obis-dar-ekran', 'staj-defterim', 'staj-defterim-dar-ekran', 'hesabim'];
+  'obis-ana', 'obis-transkript', 'obis-dar-ekran', 'staj-defterim', 'staj-defterim-dar-ekran', 'hesabim',
+  'kurumsal-danismanlik-ogrenci-listesi', 'kurumsal-danisman-atama', 'kurumsal-bolum-kurul-uyeleri'];
 
 // Dar ekran görünümü (390 × 844): d2'ye <ad>-mobil.png, tez görsellerine (varsa) 390 px genişlikte tam sayfa.
 async function darEkranCek(sayfa, ad) {
@@ -249,11 +257,23 @@ async function darEkranCek(sayfa, ad) {
 const goruntule = (sayfa, yol, oge) =>
   oge ? sayfa.locator(oge).first().screenshot({ path: yol }) : sayfa.screenshot({ path: yol, fullPage: true });
 
-async function cek(sayfa, ad, { mobil = true, oge = null } = {}) {
+async function cek(sayfa, ad, { mobil = true, oge = null, yalnizTez = false } = {}) {
   if (!seciliMi(ad)) return;
   await hazirla(sayfa);
   await sirKontrolu(sayfa, ad);
   const dosya = (son) => path.join(D2, `${ad}-${son}.png`);
+  if (yalnizTez) {
+    if (!TEZ) return;
+    await sayfa.setViewportSize({ width: 1440, height: 900 });
+    await sayfa.emulateMedia({ colorScheme: 'light' });
+    await hazirla(sayfa);
+    await tasmaKontrolu(sayfa, ad, 'tez');
+    await goruntule(sayfa, path.join(TEZ, `${String(TEZ_SIRASI.indexOf(ad) + 1).padStart(2, '0')}-${ad}.png`), oge);
+    await sayfa.setViewportSize({ width: 1280, height: 800 });
+    cekilenler.push(ad);
+    console.log(`  ✓ ${ad}`);
+    return;
+  }
 
   await sayfa.setViewportSize({ width: 1280, height: 800 });
   await sayfa.emulateMedia({ colorScheme: 'light' });
@@ -637,7 +657,43 @@ async function uygulamalarimCekimleri(tarayici) {
   await baglam.close();
 }
 
+// Kurumsal hesap (ekaraca): fakülte test API'sinin kurgusal verisini gösteren ekranlar. Tek oturum, tek doğrulama.
+async function kurumsalCekimleri(tarayici) {
+  if (!SECILI.includes('kurumsal')) return;
+  console.log('Kurumsal hesap (fakülte test API, kurgusal veri)');
+  const liste = path.join(KOK, 'TEST_KULLANICILARI.md');
+  const satir = fs.existsSync(liste)
+    ? fs.readFileSync(liste, 'utf8').split('\n').find((s) => s.startsWith('Kurumsal örnek hesap:')) : null;
+  const sifre = satir ? /şifre: `([^`]+)`/.exec(satir)?.[1] : null;
+  if (!sifre) throw new Error('Kurumsal örnek şifre TEST_KULLANICILARI.md\'de yok (python start.py --hesaplar).');
+  sirlar.push(sifre);
+
+  const k = await yeniBaglam(tarayici);
+  await git(k.sayfa, KIMLIK + '/Account/Login');
+  await girisYap(k.sayfa, 'ekaraca@selcuk.edu.tr', sifre);
+  if (new URL(k.sayfa.url()).pathname === '/Account/Login') throw new Error('Kurumsal giriş yapılamadı; yeniden denenmez.');
+
+  // API verisi görünmüyorsa (kesinti) örnek veri "kurumsal" adıyla görüntülenmez.
+  const apiliCek = async (ad) => {
+    if (await k.sayfa.$('[data-fakulte-ulasilamiyor]') || !(await k.sayfa.$('[data-kaynak="fakulte"]'))) {
+      sorunlar.push(`Fakülte verisi görünmedi, çekilmedi: ${ad}`);
+      return;
+    }
+    await cek(k.sayfa, ad, { yalnizTez: true });
+  };
+  await uygulamayaGir(k.sayfa, DANISMANLIK, 'ekaraca@selcuk.edu.tr', sifre);
+  await git(k.sayfa, DANISMANLIK + '/Danisman/Ogrencilerim');
+  await apiliCek('kurumsal-danismanlik-ogrenci-listesi');
+  await git(k.sayfa, DANISMANLIK + '/Baskan/DanismanAtama');
+  await apiliCek('kurumsal-danisman-atama');
+  await uygulamayaGir(k.sayfa, BOLUM_KURUL, 'ekaraca@selcuk.edu.tr', sifre);
+  await git(k.sayfa, BOLUM_KURUL + '/Baskan/Toplantilar');
+  await apiliCek('kurumsal-bolum-kurul-uyeleri');
+  await k.baglam.close();
+}
+
 async function cekimler(tarayici) {
+  await kurumsalCekimleri(tarayici);
   await uygulamalarimCekimleri(tarayici);
   // Mevcut ekranlar tek akıştır (kimlik sunucusu oturumu, 2FA kurulumu ve Tek Kapı birbirine bağlı); bu gruplardan
   // biri seçilmişse akış baştan sona yürür, seçilmeyen grupların ekranları çekilmez (cek).

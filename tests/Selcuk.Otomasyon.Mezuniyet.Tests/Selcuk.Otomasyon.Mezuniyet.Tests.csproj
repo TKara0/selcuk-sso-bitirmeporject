@@ -33,4 +33,8 @@
     <Compile Include="..\Selcuk.Otomasyon.TestOrtak\Fakulte\SahteFakulteApi.cs" Link="Fakulte\SahteFakulteApi.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Selcuk.Otomasyon.TestOrtak\Fakulte\MelezFabrika.cs" Link="Fakulte\MelezFabrika.cs" />
+  </ItemGroup>
+
 </Project>

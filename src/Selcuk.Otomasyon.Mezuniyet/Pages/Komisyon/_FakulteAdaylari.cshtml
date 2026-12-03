@@ -1,0 +1,49 @@
+@* Melez modda komisyonun aday listesi: kişi, GNO ve uygunluk fakülte API'sinden; AKTS, ders ve staj örnek veriden. *@
+@model (IReadOnlyList<FakulteAdayi> Adaylar, MezuniyetSartlari Sartlar)
+@{
+    var (adaylar, sartlar) = Model;
+    Func<FakulteAdayi, object> ogrenci = @<text>@item.OgrenciAdi <span class="mono ipucu">@item.OgrenciNo</span></text>;
+    string EksikDers(FakulteAdayi a) => a.Ornek is not { } o ? "bilgi yok"
+        : o.ZorunluDersler.Any(d => !d.Tamamlandi) ? string.Join(", ", o.ZorunluDersler.Where(d => !d.Tamamlandi).Select(d => d.Kod)) : "Yok";
+    Func<FakulteAdayi, object> kontrol = @<ul class="kontrol-listesi">
+        <li>Eksik ders: @EksikDers(item)</li>
+        <li>Staj: @if (item.Ornek is { } ornek) { <partial name="_DurumRozeti" model="MezuniyetOtomasyonu.StajRozeti(ornek.Staj)" /> } else { <text>bilgi yok</text> }</li>
+        <li>GNO şartı: <partial name="_DurumRozeti" model="MezuniyetOtomasyonu.SartRozeti(item.Gno >= sartlar.GnoAltSiniri)" /></li>
+    </ul>;
+    Func<FakulteAdayi, object> islemler = @<div class="satir-islemleri">
+        <form method="post" asp-page-handler="Onayla">
+            <input type="hidden" name="id" value="@item.OgrenciNo" />
+            <button type="submit" class="dugme dugme-uygulama">Onayla<span class="gorunmez">: @item.OgrenciAdi</span></button>
+        </form>
+        <form method="post" asp-page-handler="EksikBildir">
+            <input type="hidden" name="id" value="@item.OgrenciNo" />
+            <button type="submit" class="dugme dugme-ikincil">Eksik bildir<span class="gorunmez">: @item.OgrenciAdi</span></button>
+        </form>
+    </div>;
+    var tablo = KayitTablosu.Olustur("Mezuniyet aşamasındaki adaylar", adaylar, a => a.OgrenciNo, "mezuniyet",
+        new KayitSutunu<FakulteAdayi>("Öğrenci", ogrenci),
+        new KayitSutunu<FakulteAdayi>("AKTS", a => a.Ornek is { } o ? $"{o.ToplamAkts} / {sartlar.GerekenAkts}" : "bilgi yok", Sayi: true),
+        new KayitSutunu<FakulteAdayi>("GNO", a => MezuniyetOtomasyonu.Gno(a.Gno), Sayi: true),
+        new KayitSutunu<FakulteAdayi>("Mezuniyet uygunluğu", a => MezuniyetOtomasyonu.SartRozeti(a.MezunOlabilir, "Mezun olabilir", "Henüz mezun olamaz")),
+        new KayitSutunu<FakulteAdayi>("Kontrol sonucu", kontrol),
+        new KayitSutunu<FakulteAdayi>("İşlem", islemler));
+    IReadOnlyList<SayiKarti> kartlar =
+    [
+        new("Aday", adaylar.Count, "aday"),
+        new("Mezun olabilir", adaylar.Count(a => a.MezunOlabilir), "uygun"),
+        new("Henüz mezun olamaz", adaylar.Count(a => !a.MezunOlabilir), "eksikli"),
+    ];
+}
+<p class="giris-metni">
+    Bölümünün mezuniyet aşamasındaki ya da mezun olabilir öğrencileri. Onayla ve Eksik bildir temsilidir; karar kaydedilmez.
+</p>
+<p class="ipucu" data-kaynak="fakulte">
+    Adaylar, GNO ve mezuniyet uygunluğu: fakülte API'si. AKTS, eksik ders ve staj: örnek veri (yoksa "bilgi yok").
+</p>
+<p class="sart-notu" data-sart="mezuniyet">
+    Gereken toplam AKTS: <strong>@sartlar.GerekenAkts</strong>; GNO alt sınırı:
+    <strong>@MezuniyetOtomasyonu.Gno(sartlar.GnoAltSiniri)</strong>. Şart değerleri örnektir.
+</p>
+
+<partial name="_SayiKartlari" model="kartlar" />
+<partial name="_KayitTablosu" model="tablo" />

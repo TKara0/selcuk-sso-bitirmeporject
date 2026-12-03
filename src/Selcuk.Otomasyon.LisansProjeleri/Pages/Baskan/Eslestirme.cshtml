@@ -41,6 +41,11 @@
 <p class="sart-notu" data-sart="hoca-kontenjani">
     Hoca başına en fazla proje: <strong>@enFazla</strong>. Şart değerleri örnektir.
 </p>
+@if (Model.Fakulte is { } fakulte)
+{
+    <partial name="_FakulteEslestirme" model="(fakulte, enFazla)" />
+    return;
+}
 
 <partial name="_KayitTablosu" model="kontenjan" />
 <partial name="_KayitTablosu" model="bekleyenler" />

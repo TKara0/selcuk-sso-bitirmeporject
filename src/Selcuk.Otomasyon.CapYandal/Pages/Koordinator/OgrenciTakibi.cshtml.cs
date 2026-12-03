@@ -11,5 +11,13 @@ public class OgrenciTakibiModel(ICapYandalVeriKaynagi veri, IOptions<CapYandalSa
 
     public CapYandalSartlari Sartlar => sartlar.Value;
 
-    public async Task OnGetAsync() => Ogrenciler = await veri.ProgramdakiOgrencilerAsync(HttpContext.RequestAborted);
+    /// <summary>Melez modda öğrencilerin fakülte bilgileri; null ise yalnızca örnek veri.</summary>
+    public IReadOnlyDictionary<string, FakulteOgrenciBilgisi>? Fakulte { get; private set; }
+
+    public async Task OnGetAsync()
+    {
+        Ogrenciler = await veri.ProgramdakiOgrencilerAsync(HttpContext.RequestAborted);
+        Fakulte = await veri.BasvuranBilgileriAsync(
+            [.. Ogrenciler.Select(i => i.Basvuru.OgrenciNo)], HttpContext.RequestAborted);
+    }
 }

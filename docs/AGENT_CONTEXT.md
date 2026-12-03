@@ -8,8 +8,8 @@
 Tek kullanıcı adı + şifre, OpenID Connect (Authorization Code + PKCE S256, refresh token), JWT, Back-Channel
 Logout ile tek çıkış. .NET 10, ASP.NET Core Identity + OpenIddict 7.7.2, EF Core + SQL Server LocalDB. Arayüz
 Türkçe. Tüm veri kurgusaldır; gerçek Selçuk sistemlerine yalnızca `araclar/tek-kapi` (kullanıcının yerel aracı) bağlanır.
-Tek ek istisna: fakültenin test API'si, yalnızca Development'ta (kimlik sunucusunun kurumsal girişi; Danışmanlık,
-Mezuniyet ve Demo OBİS anasayfasının "Melez" modu; kural c).
+Tek ek istisna: fakültenin test API'si, yalnızca Development'ta (kimlik sunucusunun kurumsal girişi; beş otomasyonun
+ve Demo OBİS anasayfasının "Melez" modu; kural c).
 
 ## Kritik modüller
 
@@ -22,7 +22,7 @@ Mezuniyet ve Demo OBİS anasayfasının "Melez" modu; kural c).
 | `src/Selcuk.Demo.{Obis,Yemekhane,Api}` (:5101/5102/5201) | Demo istemciler ve kaynak sunucusu |
 | `src/Selcuk.Roller`, `src/Selcuk.Arayuz` | Rol kataloğu (tek kaynak), ortak tasarım sistemi |
 | `araclar/tek-kapi` (:4545) | Node.js yerel ESSO portalı; kendi `AGENTS.md`'si var |
-| `tools/Selcuk.Olcum`, `tests/` | Ölçüm aracı (Debug/Release), 18 .NET test projesi, 1104 test (+ `TestOrtak`, bağlantıyla derlenen ortak kaynak) |
+| `tools/Selcuk.Olcum`, `tests/` | Ölçüm aracı (Debug/Release), 18 .NET test projesi, 1126 test (+ `TestOrtak`, bağlantıyla derlenen ortak kaynak) |
 
 Kritik dosyalar: `src/Selcuk.Identity/Program.cs` (OpenIddict/Identity/ara katman kurulumu), `Data/Istemciler.cs`
 (istemci kayıtları), `Oidc/` (token yaşam döngüsü, tek çıkış, erişim izni), `Data/BaslangicVerisi.cs` (seed).
