@@ -6,6 +6,11 @@
 }
 <h1 class="baslik-buyuk">Merhaba, @Model.Ad</h1>
 
+@if (Model.BolumBaskani)
+{
+    <p class="yonetim-baglantisi"><a class="dugme dugme-ikincil" asp-page="/Yonetim/Bolum">Bölüm yönetimi</a></p>
+}
+
 @if (Model.Uygulamalar.Count == 0)
 {
     <p class="giris-metni">Henüz erişebildiğin bir uygulama yok. Yetki için birim yöneticine başvur.</p>

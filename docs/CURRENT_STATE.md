@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-03 (R18, Mezuniyet aday tablosunun sığdırılması).
-Son commit: bu belgeyi içeren "Dekanlık listesinde gönder düğmesinin altına boşluk" (öncesi `b3175fe`); hash için `git log -1`.
+Son güncelleme: 2026-12-04 (R19, bölüm yönetimi: görev ve komisyon atama).
+Son commit: bu belgeyi içeren "Bölüm başkanı yönetim ekranı: görev ve komisyon atama" (öncesi `fa39660`); hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -27,14 +27,25 @@ Dal `main`.
 - Otomatik ölçüm aracı ve ölçümler: ilk ölçüm (`docs/olcumler/sso-olcumler-2026-10-26-0037.*`) ve 2026-11-24 Release/Debug
   ölçümleri (`sso-olcumler-2026-11-24-*`, `derleme-karsilastirmasi-2026-11-24.md`).
 
+- Bölüm yönetimi (`/Yonetim/Bolum`): bölüm başkanı kendi bölümünde görev ve komisyon verir/kaldırır; kurumsal atamalar
+  `BolumGorevAtamalari` tablosunda.
+
 ## Çalışmayan / eksik
 
-- Yönetim paneli yok. Production sertifika/anahtar yönetimi yok (Development/Testing dışında açılış bilerek durur).
+- Genel yönetim paneli yok; otomasyon şart değerleri (R20) ve uygulama erişimi (R21) yönetimi yapılmadı. Production sertifika/anahtar yönetimi yok (Development/Testing dışında açılış bilerek durur).
 - Otomasyon API'leri yok (`VeriKaynagi:Mod=Api` yalnızca istemci tarafı + sözleşme).
 - Elle ölçümler, Tek Kapı ölçüm kayıtları ve SUS yanıtları "henüz ölçülmedi".
 - Eksik otomasyon yok: planlı 11 otomasyonun hepsi hazır (temsili ekran, Mock veri; `mimari.md`).
 
 ## Doğrulama durumu
+
+- R19 (2026-12-04): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje, **1169** test),
+  Tek Kapı `npm test` (35 + 14). Migration geçici bir LocalDB veritabanında elle uygulandı ve veritabanı silindi
+  (otomatik test yalnızca SQLite). Geliştirme veritabanına (`SelcukSSO`) uygulanmadı:
+  `dotnet ef database update --project src/Selcuk.Identity` gerekir. Gerçek test API'sine istek atılmadı.
+- Ekran görüntüleri: `--sadece yonetim` ile 12 yeni d2 PNG ve tez 49-50; mevcut PNG'ler değişmedi (başkanın eski
+  Uygulamalarım görüntülerinde yeni bağlantı görünmez).
+- Aşağıdaki maddeler önceki adımlara aittir.
 
 - Bu adımda çalıştırıldı ve geçti: `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 .NET test
   projesi, **1131** test), Tek Kapı `npm test` (**49** kontrol: 35 + 14). Sayılar `docs/test-kapsami.md`'de.
@@ -45,7 +56,15 @@ Dal `main`.
 - Kod kapsamı R17 ve R18'de yeniden ölçülmedi; geçerli ölçüm 2026-12-03 (R16): satır %93,4 (11888 / 12722), dal %79,7
   (3763 / 4722).
 
-## Bu adımın değişiklikleri (R18)
+## Bu adımın değişiklikleri (R19)
+
+- Kimlik sunucusu: `Yonetim/` (politika, liste ve atama, kurumsal rol birleştirme), `Pages/Yonetim/Bolum`, `auth_time`,
+  `BolumGorevAtamalari` tablosu (migration `20261204105155_BolumGorevAtamalari`), üç denetim olayı, başkana görünen
+  bağlantı. `Roller.BolumBaskaniAtayabilir`.
+- `CsrfTests`'e iki yeni POST işleyicisi senaryosu eklendi (envanter testi yeni işleyici için senaryo ister).
+- Testler: 1131 → 1169.
+
+## Önceki adım (R18)
 
 - Mezuniyet "Mezuniyet adayları" (Melez ve Mock): sütunlar birleştirildi, düğmeler yan yana ("Onayla", "Eksik"),
   stiller yalnızca `.aday-tablosu` (Mezuniyet `site.css`). 1280 ve 1440 px'te yatay kaydırma yok (KNOWN_ISSUES R33).

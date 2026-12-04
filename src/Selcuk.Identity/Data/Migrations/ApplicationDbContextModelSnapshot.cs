@@ -444,6 +444,50 @@ namespace Selcuk.Identity.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Selcuk.Identity.Data.BolumGorevAtamasi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AtamaZamaniUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("AtayanKullaniciId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Bolum")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Fakulte")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Rol")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Sicil")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fakulte", "Bolum", "Sicil", "Rol")
+                        .IsUnique();
+
+                    b.ToTable("BolumGorevAtamalari", (string)null);
+                });
+
             modelBuilder.Entity("Selcuk.Identity.Data.DenetimKaydi", b =>
                 {
                     b.Property<long>("Id")

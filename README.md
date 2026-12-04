@@ -193,8 +193,12 @@ kullanır). Her rolün kimliği (role claim'indeki değer), Türkçe adı, katma
 `ogrenci`, `akademisyen`, `personel`), **idari görev** ve **komisyon/kurul üyeliği** (sıfır veya daha fazla). Bir
 kullanıcının birden çok rolü olabilir. Tutarlılık kuralları `RolDogrulayici`'dadır (görev ve komisyon rolleri yalnızca
 akademisyene veya yalnızca personele; öğrenciye hiçbiri; `bolum_baskani` ve `bolum_sekreteri` bölümü, `fakulte_sekreteri`
-fakültesi dolu kullanıcıya). Kimlik sunucusu açılışta katalogdaki bütün rolleri oluşturur. Roller şimdilik yalnızca
-başlangıç verisiyle atanır (yönetim paneli yok). Tam katalog, kurallar ve 11 bölüm otomasyonu için plan matrisi:
+fakültesi dolu kullanıcıya). Kimlik sunucusu açılışta katalogdaki bütün rolleri oluşturur. Roller başlangıç
+verisiyle, kurumsal hesaplarda `KurumsalHesap:EkRoller` ile ve **Bölüm yönetimi** ekranıyla atanır (genel yönetim
+paneli yok). Bölüm başkanı `/Yonetim/Bolum`'da kendi bölümündeki akademisyen ve personele görev ve komisyon verir veya
+kaldırır (bağlantı yalnızca başkana görünür; her istekte güncel başkanlık ve son 15 dakikada giriş şartı). Kurallar:
+[docs/roller.md](docs/roller.md#bölüm-yönetimi-başkanın-görev-ataması). Mevcut bir veritabanında önce
+`dotnet ef database update --project src/Selcuk.Identity` çalıştırılmalıdır (`BolumGorevAtamalari` tablosu). Tam katalog, kurallar ve 11 bölüm otomasyonu için plan matrisi:
 [docs/roller.md](docs/roller.md).
 
 **Token'larda:** kullanıcının bütün rolleri `roles` kapsamıyla hem id_token'a hem access token'a `role` claim'i olarak
@@ -206,8 +210,8 @@ gösterir ("Bölüm başkanı (Bilgisayar Mühendisliği)"); kimlik sunucusunun 
 gövde yazı tipiyle; boşsa kullanıcı adı) yazar, açılan menüde görünen adın altında kullanıcı adı (ikincil satır) ve kullanıcı
 türü bulunur.
 
-**Rol değişikliği** (`src/Selcuk.Identity/Hesap/RolDegisikligiIslemi.cs`): rol kümesini değiştiren tek yol (şu an yalnızca
-başlangıç verisi çağırır; arayüz veya uç nokta yoktur). Rol kümesi gerçekten değişirse (rol eklendi veya çıkarıldı) ve
+**Rol değişikliği** (`src/Selcuk.Identity/Hesap/RolDegisikligiIslemi.cs`): rol kümesini değiştiren tek yol (başlangıç
+verisi, kurumsal giriş ve Bölüm yönetimi çağırır). Rol kümesi gerçekten değişirse (rol eklendi veya çıkarıldı) ve
 sonuç küme `RolDogrulayici` kurallarına uyuyorsa: güvenlik damgası yenilenir (kimlik sunucusundaki oturumlar bir sonraki
 istekte kapanır), açık istemci oturumlarına Back-Channel Logout gönderilir, kullanıcının yetkilendirmeleri ve token'ları
 (refresh token'lar dahil) iptal edilir (şifre sıfırlamadaki mekanizmanın aynısı) ve **"Rollerin değişti; açık oturumların
@@ -1700,7 +1704,8 @@ node --use-system-ca scripts/ekran-goruntuleri.mjs --sadece intibak,mezuniyet,ca
 
 - `--sadece` yalnızca verilen grupların ekranlarını çeker ve yalnızca onların eski PNG'lerini siler (gruplar: `kimlik`,
   `obis`, `yemekhane`, `staj`, `tekkapi`, `intibak`, `mezuniyet`, `cap`, `etik-kurul`, `bolum-kurul`,
-  `lisans-projeleri`, `danismanlik`, `iskur`, `mudek`, `sinav-analizi`). Verilmezse davranış eskisi gibidir: hepsi
+  `lisans-projeleri`, `danismanlik`, `iskur`, `mudek`, `sinav-analizi`, `yonetim`; sonuncusu Bölüm yönetimi, yerel
+  `baskan.test` ile, kurumsal giriş kapalı). Verilmezse davranış eskisi gibidir: hepsi
   çekilir, bütün eski PNG'ler silinir.
 - `--sadece kurumsal` (varsayılan çalıştırmaya dahil değildir): belgelenmiş örnek hesap `ekaraca` ile tek oturum açıp
   fakülte test API'sinin kurgusal verisini gösteren ekranları yalnızca tez görsellerine (45-47) yazar. Şifre betikte
@@ -1725,7 +1730,7 @@ node --use-system-ca scripts/ekran-goruntuleri.mjs --sadece intibak,mezuniyet,ca
   o çalıştırmanın sırlarından biri var mı diye bakılır.
 - Çıktı: `docs/tasarim/d2/` (her ekranın açık ve koyu 1280 × 800 ile 390px mobil hâli) ve `docs/tez-gorselleri/`
   (tez için seçilmiş ekranlar 01-44, açık tema, 1440px; 35-38 Uygulamalarım grupları ve alt uygulamalardaki dönüş
-  bağlantısı, ikisi yalnızca üst çubuk; 42-44 R11 yerleşimi: Staj defterim masaüstü ve 390px, Hesabım). Sonda 390px'te yatay taşma, konsol/CSP hatası ve açıklaması olmayan
+  bağlantısı, ikisi yalnızca üst çubuk; 42-44 R11 yerleşimi: Staj defterim masaüstü ve 390px, Hesabım; 49-50 Bölüm yönetimi). Sonda 390px'te yatay taşma, konsol/CSP hatası ve açıklaması olmayan
   claim varsa listelenir.
 - Bitince yalnızca kendi başlattığı pencereleri ve Tek Kapı sürecini durdurur, geçici veritabanını ve veri klasörünü
   siler. Kimlik sunucusunun Development e-postaları her zamanki gibi `App_Data/eposta/`'ya yazılır (git'e girmez).
@@ -2065,10 +2070,11 @@ yakalanır.
 | `Her_kayitli_uygulamanin_grubu_tanimli_Tek_Kapi_gruplu_degil` | Her kayıt fonksiyonu beklenen grubu yazar; `KartSirasi` bütün istemcileri kapsar; `GecerliGrup` |
 | `YerlesimTests` (5, Identity) | Gezinti yolu yalnızca Hesabım ve alt sayfalarında ("Uygulamalarım / Hesabım / Sayfa"), giriş, girişin ikinci adımı, onay, çıkış ve hata sayfalarında yok; koyu lacivert üst çubuk ve Test rozeti kontrastı (açık ve koyu); başlık çizgisi CSS ile, gölge yok; giriş sayfasında harici görsel, logo ve resmî site menüsü yok |
 | `UygulamalarimGorunumuTests` (10, Identity; R12) | Hesap düğmesinde görünen ad gövde yazı tipiyle, menüde altında kullanıcı adı (ikincil, Mono) ve kullanıcı türü; görünen ad boş veya boşluksa düğmede kullanıcı adı ve ad satırı yok; kart açıklamalarında "(temsili, örnek veri)" eki yok; bölüm otomasyonları notu otomasyon kartı gören kullanıcıda bir kez ve ilk otomasyon grubunun başlığının hemen üstünde, yalnızca demo kartı görenlerde yok; Demo OBİS "OB" (`obis`) ve Demo Yemekhane "YM" (`nar`) kartı; bu iki simgenin açık ve koyu tema kontrastı ≥ 4,5:1 |
+| `BolumYonetimiTests` (36, Identity; sahte API, ağ yok) | Atanabilir rol listesi; başkan olmayanda 403 ve bağlantı yok; yetkisi alınan başkanın eski çerezle 403 alması (yerel ve yapılandırma); 15 dakikalık doğrulama şartı ve geri dönüş; atanamaz roller, kendi rolü, bölüm dışı kimlik/sicil ve `RolDogrulayici` ihlalinin reddi; yerel atamada oturum kapatma ve Back-Channel Logout; kurumsal atamanın sonraki girişte token'a yansıması; salt okunur roller; API kapalıyken liste; antiforgery, istek sınırı, denetim kaydı; migration (SQLite) |
 | `RolDegisikligiTests` (6, Identity) | Rol eklenince ve çıkarılınca: kimlik sunucusu oturumları kapanır, refresh token `invalid_grant`, her sid'e Back-Channel Logout, `RolDegisti` denetim kaydı (eski/yeni rol listesi, sır yok), yeni girişte yeni roller; küme değişmiyorsa hiçbir şey olmaz; başka kullanıcılar etkilenmez; kurallara uymayan değişiklik uygulanmaz; başlangıç verisi eksik rol eklerse oturumları kapatır, tekrar açılışta dokunmaz |
 | `TestSifresiEsitlemeTests` (6, Identity: Fact 3 + Theory ×3) | Development açılışında gösterim hesabının değişen şifresi: yeni şifreyle giriş olur, eskisi reddedilir, kimlik sunucusu oturumu, refresh token ve istemci oturumu (Back-Channel Logout) kapanır, `neden=test-sifresi-esitleme` denetim kaydı yazılır, şifre denetim tablosunda ve logda yok; aynı değerle tekrar açılışta hiçbir şey olmaz; Testing, Staging ve Production'da eşitleme çalışmaz; listede olmayan kullanıcı, ölçüm kullanıcısı ve gösterim dışı test kullanıcıları etkilenmez; eksik veya politikaya uymayan değer hiçbir şeyi değiştirmez; 2FA açık kalır |
 | `Start_py_gosterim_hesaplari_koddakiyle_ayni`, `Hesap_listesi_dosyasi_gitignore_da_ve_izlenen_dosyalar_arasinda_yok` (StartPyTutarlilikTests) | start.py `GOSTERIM_HESAPLARI` ile `BaslangicVerisi.GosterimHesaplari` ve görünen adlar aynı, önerilen iki hesap en üstte; `TEST_KULLANICILARI.md` `.gitignore`'da, git yok sayıyor, hiçbir klasörde izlenen kopyası yok, start.py yazmadan önce `git check-ignore` çalıştırıyor |
-| `CsrfTests` (Identity: Fact 3 + Theory ×12) | Çalışan uygulamadan toplanan her POST işleyicisi (Login, IkiAdim, EkDogrulama, IkiAdimDogrulama Baslat/Etkinlestir/KodlariYenile/Kapat, SifreDegistir, SifremiUnuttum, SifreSifirla, Authorize, Logout) antiforgery'siz 400 alır, yan etki yok (oturum açılmaz, şifre/2FA/damga değişmez, e-posta gitmez, onay kaydı oluşmaz, çıkış yapılmaz), token'la aynı istek 400 almaz; işleyici listesi ve `[IgnoreAntiforgeryToken]` denetimi; protokol uçları (`/connect/token`, `/connect/revoke`, `/connect/userinfo`) antiforgery beklemez |
+| `CsrfTests` (Identity: Fact 3 + Theory ×14) | Çalışan uygulamadan toplanan her POST işleyicisi (Login, IkiAdim, EkDogrulama, IkiAdimDogrulama Baslat/Etkinlestir/KodlariYenile/Kapat, SifreDegistir, SifremiUnuttum, SifreSifirla, Authorize, Logout) antiforgery'siz 400 alır, yan etki yok (oturum açılmaz, şifre/2FA/damga değişmez, e-posta gitmez, onay kaydı oluşmaz, çıkış yapılmaz), token'la aynı istek 400 almaz; işleyici listesi ve `[IgnoreAntiforgeryToken]` denetimi; protokol uçları (`/connect/token`, `/connect/revoke`, `/connect/userinfo`) antiforgery beklemez |
 | `KurumsalGirisTests` (69, Identity; sahte API, ağ yok) | Kapalı modda API'ye istek yok; yerel test hesapları aynen giriyor; öğrenci ve personel girişinde şifresiz kullanıcı, API'den profil, bölüm adı normalleştirmesi; unvandan rol, danışman, `EkRoller`; ikinci girişte yenileme ve oturum kapatma; yanlış şifre, bulunamayan, belirsiz kişi, 404/5xx/yönlendirme/zaman aşımı/bozuk JSON'da ret ve doğru mesaj; var/yok sızmıyor; kilitte API'ye sorulmuyor; istek sınırı API'den önce; 2FA isteniyor, kapatma ve kod yenileme API'ye soruyor; yerel şifre atanamıyor; yerel hesap devralınmıyor; şifre log/denetim/veritabanında yok; token'da `role` ve `preferred_username`; ayar doğrulaması |
 | `KurumsalKimlikTests` (18, Identity; sahte API) | `sicil`/`ogrenci_no` id_token ve userinfo'da, access token'da ve profile kapsamı olmadan yok; yerel hesapta claim yok; her girişte yenileniyor; engelli öğrenim durumunda genel mesaj ve ayrı denetim olayı; Kayıt Dondurmuş giriyor; liste ayardan ve doğrulanıyor |
 | `FakulteApiTests` (18, Otomasyon.Ortak) | İstemci yalnızca GET, önbellek, 404, 500/yönlendirme/bozuk/zaman aşımı/bağlantı hatasında fırlatmıyor; başka sunucuya gitmiyor; ayar doğrulaması; "Melez" mod; claim okuma ve eşleme |
@@ -2212,6 +2218,8 @@ yakalanır.
       anketi
 - [ ] **Elle ölçümler ve SUS anketi**: gerçek sistemlerde elle ve Tek Kapı ile giriş ölçümleri, katılımcılarla SUS
       uygulaması (şablonlar hazır, henüz ölçülmedi)
+- [x] **Bölüm yönetimi**: bölüm başkanının kendi bölümünde görev ve komisyon ataması
+- [ ] Bölüm yönetiminde otomasyon şart değerleri (R20) ve uygulama erişimi (R21)
 - [ ] **Yönetim paneli** (kullanıcı, rol ve istemci uygulama yönetimi; erişim izinlerinin arayüzden yönetimi)
 - [x] **Token yönetimi**: küçültülmüş 15 dk access token, kayan refresh token (offline_access, tekrar kullanım
       tespiti), istemcide otomatik yenileme, revocation uç noktası, çıkış/şifre/2FA değişikliğinde oturum bazında

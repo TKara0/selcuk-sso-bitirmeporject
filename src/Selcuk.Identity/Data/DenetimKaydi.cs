@@ -69,6 +69,9 @@ public enum DenetimOlayi
     KurumsalGirisBasarisiz,
     KurumsalServisHatasi,
     KurumsalGirisEngellendi,
+    BolumGorevAtandi,
+    BolumGorevKaldirildi,
+    BolumYonetimReddedildi,
 }
 
 public enum DenetimSonucu

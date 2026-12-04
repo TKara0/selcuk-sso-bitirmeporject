@@ -392,6 +392,32 @@ main h1::after,
     flex: 1 1 260px;
 }
 
+/* Bölüm yönetimi: kişinin görev rozetleri (uzun adlar sarılır), görev formu ve Uygulamalarım'daki bağlantı. */
+.gorev-rozetleri {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--a1) var(--a2);
+    margin: var(--a2) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gorev-rozetleri .etiket {
+    white-space: normal;
+}
+
+.gorev-formu {
+    max-width: 32rem;
+}
+
+.yonetim-baglantisi {
+    margin: 0 0 var(--a4);
+}
+
+.son-degisiklikler .ipucu {
+    margin: var(--a1) 0 0;
+}
+
 /* İki aşamalı doğrulama kurulumu: QR solda, elle girilecek anahtar sağda. QR koyu temada da beyaz zeminde kalır. */
 .qr-blok {
     display: flex;

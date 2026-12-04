@@ -6,7 +6,7 @@ haritası var.
 ## Çözüm yapısı
 
 ```
-src/Selcuk.Identity            kimlik sunucusu (Program.cs, Data/, Oidc/, Hesap/, Kurumsal/, Denetim/, Eposta/, Pages/)
+src/Selcuk.Identity            kimlik sunucusu (Program.cs, Data/, Oidc/, Hesap/, Kurumsal/, Yonetim/, Denetim/, Eposta/, Pages/)
 src/Selcuk.Roller              rol kataloğu (Roller.Katalog, RolDogrulayici) – tek kaynak
 src/Selcuk.Arayuz              RCL: tasarım sistemi (selcuk.css/js, fontlar, kapı SVG, _SelcukDuzen)
 src/Selcuk.Istemci.Ortak       AddSelcukSSO, Back-Channel alıcısı, OturumIptalDeposu, TokenYenileyici, OturumBiletDeposu
@@ -43,13 +43,14 @@ Otomasyon.X → Otomasyon.Ortak; Demolar → Istemci.Ortak, Arayuz, Roller. Tek 
 | Şifre/2FA/kilit/hız sınırı | `Hesap/` (`IkiAdimIslemleri`, `TekKullanimlikTotpSaglayici`, `HizSiniri`, `SahteSifreDogrulayici`) |
 | Kurumsal hesapla giriş | `Kurumsal/`: `KurumsalGiris` (akış, hesap oluşturma/yenileme, roller), `KurumsalApiIstemcisi` + `YalnizApiSunucusu` (dış API), `KurumsalKurallar` (e-posta, bölüm, unvan), `KurumsalOturumAcici` (2FA'lı oturum), `KurumsalHesapAyarlari` (açılış doğrulaması). `Pages/Account/Login` e-posta alan adına göre yönlendirir |
 | Kurumsal kimlik claim'leri | `Kurumsal/KurumsalGiris` yazar (`AspNetUserClaims`), `Oidc/OidcKimlik` yalnızca id_token'a (profile), `Oidc/OidcUcNoktalari` userinfo'ya koyar; istemcide `Selcuk.Istemci.Ortak/KurumsalKimlik` |
-| Rol değişikliği | `Hesap/RolDegisikligiIslemi`: rol kümesini değiştiren tek yol; küme değişirse güvenlik damgası, Back-Channel Logout, token iptali ve `RolDegisti` denetimi (`SifreDegisikligi`'ndeki mekanizmayla aynı); `BaslangicVerisi` çağırır, arayüz yok |
+| Rol değişikliği | `Hesap/RolDegisikligiIslemi`: rol kümesini değiştiren tek yol; küme değişirse güvenlik damgası, Back-Channel Logout, token iptali ve `RolDegisti` denetimi (`SifreDegisikligi`'ndeki mekanizmayla aynı); `BaslangicVerisi` ve bölüm yönetimi çağırır |
+| Bölüm yönetimi (görev/komisyon atama) | `Yonetim/`: `BolumBaskaniPolitikasi` (üç şart), `BolumYonetimi` (liste, ekle/kaldır, son değişiklikler), `KurumsalRolleri` (girişte `EkRoller` + `BolumGorevAtamalari` birleştirme); sayfa `Pages/Yonetim/Bolum`; `auth_time` `Oidc/OturumKimligi` |
 | Denetim | `Denetim/` (kuyruk → arka plan yazma/temizleme; HMAC `AnahtarliOzet`) |
 | E-posta | `Eposta/` (kuyruk + arka plan gönderim; Dev'de `.eml` dosyası) |
 | Güvenlik başlıkları, proxy | `GuvenlikBasliklari.cs`, `GuvenilenProxyler.cs` |
 | Sayfalar | `Pages/` (Account/*, Index = Uygulamalarım) |
 
-Tüm tablolar (Identity, OpenIddict, `IstemciOturumlari`, `DenetimKayitlari`) tek `ApplicationDbContext`'te;
+Tüm tablolar (Identity, OpenIddict, `IstemciOturumlari`, `DenetimKayitlari`, `BolumGorevAtamalari`) tek `ApplicationDbContext`'te;
 migration'lar `Data/Migrations` (`Baslangic`, `IstemciOturumlari`, `DenetimKayitlari`, sonrakiler için klasöre bak).
 Arka plan hizmetleri: denetim yazma/temizleme, e-posta gönderim, token budama.
 

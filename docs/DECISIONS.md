@@ -45,3 +45,37 @@ Kaynak: `AGENTS.md`, README, tehdit modeli. Her karar değiştirilmemesi gereken
 | "Bölümün/fakültenin öğrencileri" birimdeki akademik personelin danışmanlık listelerinden birleştirilir; Melez mod Mezuniyet listeleri, ÇAP-Yandal, Lisans eşleştirme ve Bölüm Kurul üyelerine yayıldı | API'de bölüm bazlı öğrenci ucu yok | Her numarayı tek tek denemek (olanaksız, yük); API'ye uç eklenmesini beklemek | Danışmanı olmayan öğrenci görünmez; istekler sıralı ve önbellekli; kapsam adı yalnızca claim'den |
 | Bölüm Kurul'da Melez modda üye tam sayısı bölümün akademik personel sayısıdır; katılan sayısı örnek kayıttan kalır | Yeter sayı gerçek üye sayısına göre görünsün | Örnek üye sayısını korumak | Katılım örnek olduğundan yeter sayı sonucu temsilidir; ekran kaynağı yazar |
 | ÇAP-Yandal'da GNO/sınıf eşlemesi öğrenci numarasıyla; API'de olmayanda örnek değer ve "örnek veri" etiketi. Başvuru onayı ekranı da aynı davranışı alır | Başvuru kaydı uygulamanın kendi verisidir | API'de olmayan başvuruyu gizlemek | Örnek numaralar (`ORN-…`) API'ye sorulmaz |
+
+## Bölüm yönetimi: görev ve komisyon atama (R19, tasarım notu)
+
+Kullanıcı onaylı temel kararlar (değiştirmek için önce sor): bölüm başkanı yalnızca yapılandırma
+(`KurumsalHesap:EkRoller`) veya seed ile belirlenir; ekrandan kimse `bolum_baskani` / `fakulte_sekreteri` yapılamaz
+veya bu rolden çıkarılamaz; yetki başkanın kendi kullanıcı kaydındaki bölümle sınırlıdır (istekteki değere
+güvenilmez); başkan kendi rollerini değiştiremez; genel bir "yönetici" rolü yoktur.
+
+**Tablo.** Yerel hesaplarda atama `AspNetUserRoles`'tadır (ayrı kayıt yok). Kurumsal kişi henüz giriş yapmamış
+olabileceği için atama yeni `BolumGorevAtamalari` tablosunda sicille tutulur: `Id`, `Fakulte`, `Bolum`, `Sicil`,
+`Rol`, `AtayanKullaniciId`, `AtamaZamaniUtc`; (`Fakulte`, `Bolum`, `Sicil`, `Rol`) benzersiz. `Fakulte`, aynı adlı
+bölümlerin karışmaması için vardır. Yabancı anahtar yok: atayan silinse de atama ve denetim izi kalır.
+
+**Rollerin girişte birleşmesi.** Kurumsal personelde: API'den hesaplanan roller → `EkRoller` (eski kural: tümü
+geçerli değilse hiçbiri) → tablodaki atamalar. Tablodan yalnızca atanabilir listedeki roller, kişinin o anki fakülte
+ve bölümüyle eşleşenler ve `RolDogrulayici`'dan tek tek geçenler eklenir (elle yazılmış bir `bolum_baskani` satırı
+yok sayılır; kişi bölüm veya tür değiştirdiyse eski atama uygulanmaz). Atama anında kişinin kaydı varsa rol
+`RolDegisikligiIslemi` ile hemen uygulanır (oturumlar kapanır, Back-Channel Logout).
+
+**Yetki kontrolü.** `BolumBaskani` politikası üç ayrı şart ister: (1) güncel kaynakta başkanlık (yerelde
+`AspNetUserRoles`; kurumsalda hem canlı yapılandırmadaki `EkRoller:<sicil>` hem `AspNetUserRoles`), (2) kullanıcı
+kaydında dolu `Bolum`, (3) en çok 15 dakikalık kimlik doğrulama. Çerezdeki rol claim'i kullanılmaz. Sayfa politikayı
+her istekte (GET ve POST) çalıştırır: (1) yoksa 403 + "Erişim reddedildi", (3) yoksa giriş sayfasına dönüp geri
+gelme, yalnızca (2) yoksa "bölüm bilgin bulunamadı" (işlem yok).
+
+**auth_time.** Oturum çerezine `auth_time` claim'i yazılır. Yalnızca gerçek doğrulamada (şifre, girişin ikinci
+adımı, kurumsal giriş) yenilenir; oturum yenilemede (damga doğrulaması, `RefreshSignInAsync`, ek doğrulama) korunur.
+`sid` aynı kalır; claim token'lara girmez. Claim'i olmayan eski oturum "süresi dolmuş" sayılır.
+
+**Menü bağlantısı** yalnızca (1) şartını geçen kişiye gösterilir. Tazelik şartı bağlantıya uygulanmaz: uygulansaydı
+başkan 15 dakika sonra bağlantıyı yitirir ve yeniden girişe yönlenemezdi.
+
+**Sonraki turlar (R20 şart değerleri, R21 uygulama erişimi).** Aynı politika, aynı `/Yonetim` klasörü, aynı
+"bölüm = başkanın kaydı" kuralı ve aynı denetim biçimi kullanılır; her biri kendi tablosunu ekler.

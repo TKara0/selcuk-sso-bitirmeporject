@@ -13,6 +13,7 @@ using Selcuk.Identity.Eposta;
 using Selcuk.Identity.Hesap;
 using Selcuk.Identity.Kurumsal;
 using Selcuk.Identity.Oidc;
+using Selcuk.Identity.Yonetim;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -136,6 +137,10 @@ builder.Services.AddHttpClient(KurumsalApiIstemcisi.HttpIstemciAdi, (sp, client)
 builder.Services.AddScoped<KurumsalApiIstemcisi>();
 builder.Services.AddScoped<KurumsalOturumAcici>();
 builder.Services.AddScoped<KurumsalGiris>();
+
+// Bölüm yönetimi (/Yonetim/Bolum): görev ve komisyon atama; "BolumBaskani" politikası her istekte güncel kaynağa bakar.
+builder.Services.AddMemoryCache();
+builder.Services.AddBolumYonetimi();
 
 // Var olmayan kullanıcı adı ve kullanılmış TOTP kodları için anahtarlı özet (HMAC-SHA256). Anahtar Development dışında
 // zorunludur; yoksa uygulama açılmaz (aşağıda, Build'den hemen sonra çözümlenir).

@@ -1,0 +1,189 @@
+@page
+@using Selcuk.Identity.Yonetim
+@model Selcuk.Identity.Pages.Yonetim.BolumModel
+@{
+    var dar = Model.Yetkisiz || Model.BolumYok;
+    ViewData["Title"] = Model.Yetkisiz ? "Erişim reddedildi" : "Bölüm yönetimi";
+    ViewData[Duzen.Ayar.Genislik] = dar ? "dar" : "genis";
+}
+@if (Model.Yetkisiz)
+{
+    <partial name="_ErisimReddedildi" />
+}
+else if (Model.BolumYok)
+{
+    <h1>Bölüm yönetimi</h1>
+    <div class="bant bant-uyari" role="alert">
+        @Html.Raw(Simge.Bilgi)
+        <p>@Selcuk.Identity.Pages.Yonetim.BolumModel.BolumYokMesaji Görev işlemi yapılamaz; sistem yöneticisine başvur.</p>
+    </div>
+}
+else
+{
+    <h1>Bölüm yönetimi: @Model.Baskan.Bolum</h1>
+    <p class="giris-metni">Bölümündeki akademisyen ve personelin görev ve komisyon üyelikleri.</p>
+
+    @if (Model.Mesaj is { } mesaj)
+    {
+        <div class="bant bant-bilgi" role="status">
+            @Html.Raw(Simge.Onay)
+            <p>@mesaj</p>
+        </div>
+    }
+    @if (Model.Hata is { } hata)
+    {
+        <div class="bant bant-hata" role="alert">
+            @Html.Raw(Simge.Hata)
+            <p>@hata</p>
+        </div>
+    }
+    @if (Model.Liste.ApiUlasilamadi)
+    {
+        <div class="bant bant-uyari" role="note">
+            @Html.Raw(Simge.Bilgi)
+            <p>Fakülte sistemine şu an ulaşılamıyor; yalnızca yerel hesaplar gösteriliyor.</p>
+        </div>
+    }
+
+    @if (Model.Secili is { } kisi)
+    {
+        <p><a asp-page="/Yonetim/Bolum">Kişi listesine dön</a></p>
+        <h2>@kisi.AdSoyad</h2>
+        <p class="ipucu">@kisi.Unvan</p>
+
+        @if (Model.Kaldirilacak is { } kaldirilacak)
+        {
+            <section class="panel" aria-labelledby="onay-baslik">
+                <h3 id="onay-baslik">Görev kaldırılsın mı?</h3>
+                <p><strong>@kisi.AdSoyad</strong> kişisinden <strong>@kaldirilacak.Ad</strong> görevi kaldırılacak. Kişinin açık oturumları kapatılır.</p>
+                <form method="post" asp-page="/Yonetim/Bolum" asp-page-handler="Kaldir">
+                    <input type="hidden" name="kisi" value="@kisi.Anahtar" />
+                    <input type="hidden" name="rol" value="@kaldirilacak.Rol" />
+                    <div class="dugmeler">
+                        <button type="submit" class="dugme dugme-tehlikeli">Görevi kaldır</button>
+                        <a class="dugme dugme-ikincil" asp-page="/Yonetim/Bolum" asp-route-kisi="@kisi.Anahtar">Vazgeç</a>
+                    </div>
+                </form>
+            </section>
+        }
+
+        @if (kisi.Gorevler.Count == 0)
+        {
+            <p>Bu kişinin görevi yok.</p>
+        }
+        else
+        {
+            <ul class="satirlar eylem-satirlari">
+                @foreach (var gorev in kisi.Gorevler)
+                {
+                    <li data-gorev="@gorev.Rol">
+                        <div>
+                            <p class="satir-baslik">@gorev.Ad <span class="etiket etiket-notr">@gorev.KaynakAdi</span></p>
+                        </div>
+                        @if (gorev.Kaldirilabilir && !kisi.Kendisi)
+                        {
+                            <a class="dugme dugme-ikincil" asp-page="/Yonetim/Bolum" asp-route-kisi="@kisi.Anahtar"
+                               asp-route-kaldir="@gorev.Rol">Kaldır<span class="gorunmez"> (@gorev.Ad)</span></a>
+                        }
+                        else
+                        {
+                            <p class="ipucu">Buradan değiştirilemez</p>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (kisi.Kendisi)
+        {
+            <p>Kendi görevlerini değiştiremezsin.</p>
+        }
+        else if (!Model.Eklenebilir.Any())
+        {
+            <p>Bu kişiye verilebilecek başka görev yok.</p>
+        }
+        else
+        {
+            <form class="form gorev-formu" method="post" asp-page="/Yonetim/Bolum" asp-page-handler="Ekle">
+                <input type="hidden" name="kisi" value="@kisi.Anahtar" />
+                <div class="alan">
+                    <label for="rol">Eklenecek görev</label>
+                    <select id="rol" name="rol" class="metin-alani" required>
+                        <option value="">Görev seç</option>
+                        @foreach (var rol in Model.Eklenebilir)
+                        {
+                            <option value="@rol.Kimlik">@rol.Ad</option>
+                        }
+                    </select>
+                    <p class="ipucu">Görev verilince kişinin açık oturumları kapatılır.</p>
+                </div>
+                <div class="dugmeler">
+                    <button type="submit" class="dugme dugme-ana">Görevi ekle</button>
+                </div>
+            </form>
+        }
+    }
+    else
+    {
+        <h2>Kişiler</h2>
+        @if (Model.Liste.Kisiler.Count == 0)
+        {
+            <p>Bölümde listelenecek kişi yok.</p>
+        }
+        else
+        {
+            <ul class="satirlar eylem-satirlari bolum-kisileri">
+                @foreach (var k in Model.Liste.Kisiler)
+                {
+                    <li data-kisi="@k.Anahtar">
+                        <div>
+                            <p class="satir-baslik">@k.AdSoyad</p>
+                            <p class="ipucu">@k.Unvan</p>
+                            @if (k.Gorevler.Count == 0)
+                            {
+                                <p class="ipucu">Görevi yok</p>
+                            }
+                            else
+                            {
+                                <ul class="gorev-rozetleri" aria-label="Görevler">
+                                    @foreach (var gorev in k.Gorevler)
+                                    {
+                                        <li><span class="etiket@(gorev.Kaldirilabilir ? "" : " etiket-notr")">@gorev.Ad · @gorev.KaynakAdi</span></li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                        @if (k.Kendisi)
+                        {
+                            <p class="ipucu">Kendi görevlerini değiştiremezsin</p>
+                        }
+                        else
+                        {
+                            <a class="dugme dugme-ikincil" asp-page="/Yonetim/Bolum" asp-route-kisi="@k.Anahtar">Görev ekle / kaldır<span class="gorunmez"> (@k.AdSoyad)</span></a>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    }
+
+    <section class="bolum" aria-labelledby="son-degisiklikler">
+        <h2 id="son-degisiklikler">Son değişiklikler</h2>
+        @if (Model.Degisiklikler.Count == 0)
+        {
+            <p>Henüz görev değişikliği yok.</p>
+        }
+        else
+        {
+            <ul class="satirlar son-degisiklikler">
+                @foreach (var d in Model.Degisiklikler)
+                {
+                    <li>
+                        <p class="satir-baslik">@d.Hedef: @d.Gorev görevi @(d.Ekleme ? "verildi" : "kaldırıldı")</p>
+                        <p class="ipucu">@d.Zaman (@Selcuk.Identity.Eposta.EpostaSablonlari.SaatDilimi) · @d.Yapan</p>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}

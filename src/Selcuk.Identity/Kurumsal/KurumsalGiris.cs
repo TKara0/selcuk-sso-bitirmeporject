@@ -4,6 +4,7 @@ using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Hesap;
 using Selcuk.Identity.Oidc;
+using Selcuk.Identity.Yonetim;
 
 namespace Selcuk.Identity.Kurumsal;
 
@@ -28,6 +29,7 @@ public enum KurumsalGirisSonucu
 public sealed class KurumsalGiris(
     KurumsalHesapAyarlari ayarlar,
     KurumsalApiIstemcisi api,
+    KurumsalRolleri kurumsalRolleri,
     UserManager<ApplicationUser> userManager,
     KurumsalOturumAcici oturum,
     RolDegisikligiIslemi rolDegisikligi,
@@ -211,21 +213,9 @@ public sealed class KurumsalGiris(
             && await api.DanismanMiAsync(kisi.Sicil!, cancellationToken);
         var roller = KurumsalKurallar.PersonelRolleri(kisi.Unvan!, danisman);
 
-        if (ayarlar.EkRoller.TryGetValue(kisi.Sicil!, out var ek))
-        {
-            List<string> birlikte = [.. roller.Union(ek, StringComparer.Ordinal)];
-            var hatalar = RolDogrulayici.Hatalar(birlikte, fakulte, bolum);
-            if (hatalar.Count == 0)
-            {
-                roller = birlikte;
-            }
-            else
-            {
-                // Eşleme kişinin türüne veya birimine uymuyorsa hiç ek rol verilmez (en az yetki).
-                logger.LogError("KurumsalHesap:EkRoller:{Sicil} uygulanmadı: {Hatalar}", kisi.Sicil,
-                    string.Join(" ", hatalar));
-            }
-        }
+        // API'den hesaplanan roller + EkRoller + bölüm başkanının atamaları.
+        roller = kurumsalRolleri.YapilandirmaylaBirlestir(roller, kisi.Sicil!, fakulte, bolum);
+        roller = await kurumsalRolleri.AtamalarlaBirlestirAsync(roller, kisi.Sicil!.Trim(), fakulte, bolum, cancellationToken);
 
         return (new Kisi(yerel, kisi.AdSoyad!.Trim(), fakulte, bolum, roller, Sicil: kisi.Sicil!.Trim()), null);
     }

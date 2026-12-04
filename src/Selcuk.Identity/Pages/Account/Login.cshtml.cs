@@ -7,6 +7,7 @@ using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Hesap;
 using Selcuk.Identity.Kurumsal;
+using Selcuk.Identity.Oidc;
 using SignInResult = Microsoft.AspNetCore.Identity.SignInResult;
 
 namespace Selcuk.Identity.Pages.Account;
@@ -61,6 +62,8 @@ public class LoginModel(
             return Page();
         }
 
+        // Başarılı olursa oturumun auth_time'ı yenilenir (zaten giriş yapmış kullanıcı yeniden doğrulanıyor olabilir).
+        OturumKimligi.KimlikDogrulaniyor(HttpContext);
         var girilen = Input.KullaniciAdi.Trim();
         var donus = Url.IsLocalUrl(ReturnUrl) ? ReturnUrl : "/";
         // İstek sınırı bu noktadan (ve API çağrısından) önce uygulanmıştır.

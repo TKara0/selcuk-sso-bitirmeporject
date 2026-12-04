@@ -53,7 +53,10 @@ public sealed class KurumsalApiIstemcisi(
         [property: JsonPropertyName("eposta")] string? Eposta,
         [property: JsonPropertyName("dogrulandi")] bool? Dogrulandi);
 
-    private sealed record BirimOzeti([property: JsonPropertyName("birimkod")] string? BirimKod);
+    public sealed record BirimOzeti(
+        [property: JsonPropertyName("birimkod")] string? BirimKod,
+        [property: JsonPropertyName("birim_adi")] string? BirimAdi,
+        [property: JsonPropertyName("fakulte")] string? Fakulte);
 
     private sealed record DanismanYaniti([property: JsonPropertyName("ogrenciler")] IReadOnlyList<JsonElement>? Ogrenciler);
 
@@ -86,30 +89,35 @@ public sealed class KurumsalApiIstemcisi(
     /// <summary>Bütün birimler, personel listeleriyle (sırayla; paralel istek atılmaz).</summary>
     public async Task<IReadOnlyList<KurumsalBirim>> BirimlerAsync(CancellationToken cancellationToken)
     {
-        var ozetler = await AlAsync<List<BirimOzeti>>(
-            istemci => istemci.GetAsync("birimler", cancellationToken), yoksaNull: false, cancellationToken);
-
         var birimler = new List<KurumsalBirim>();
-        foreach (var ozet in ozetler!)
+        foreach (var ozet in await BirimOzetleriAsync(cancellationToken))
         {
-            if (!Dolu(ozet?.BirimKod))
-            {
-                throw new KurumsalServisException("beklenmeyen-yanit");
-            }
-
-            var birim = await AlAsync<KurumsalBirim>(
-                istemci => istemci.GetAsync($"birim/{Uri.EscapeDataString(ozet!.BirimKod!)}/personel", cancellationToken),
-                yoksaNull: false, cancellationToken);
-            if (birim?.Personel is null || !Dolu(birim.Fakulte)
-                || birim.Personel.Any(p => p is null || !Dolu(p.Sicil, p.Unvan, p.AdSoyad)))
-            {
-                throw new KurumsalServisException("beklenmeyen-yanit");
-            }
-
-            birimler.Add(birim);
+            birimler.Add(await BirimPersoneliAsync(ozet.BirimKod!, cancellationToken));
         }
 
         return birimler;
+    }
+
+    /// <summary>Birim listesi (GET birimler).</summary>
+    public async Task<IReadOnlyList<BirimOzeti>> BirimOzetleriAsync(CancellationToken cancellationToken)
+    {
+        var ozetler = await AlAsync<List<BirimOzeti>>(
+            istemci => istemci.GetAsync("birimler", cancellationToken), yoksaNull: false, cancellationToken);
+        return ozetler!.All(ozet => Dolu(ozet?.BirimKod))
+            ? ozetler!
+            : throw new KurumsalServisException("beklenmeyen-yanit");
+    }
+
+    /// <summary>Bir birimin personeli (GET birim/{kod}/personel).</summary>
+    public async Task<KurumsalBirim> BirimPersoneliAsync(string birimKodu, CancellationToken cancellationToken)
+    {
+        var birim = await AlAsync<KurumsalBirim>(
+            istemci => istemci.GetAsync($"birim/{Uri.EscapeDataString(birimKodu)}/personel", cancellationToken),
+            yoksaNull: false, cancellationToken);
+        return birim?.Personel is not null && Dolu(birim.Fakulte)
+            && birim.Personel.All(p => p is not null && Dolu(p.Sicil, p.Unvan, p.AdSoyad))
+            ? birim
+            : throw new KurumsalServisException("beklenmeyen-yanit");
     }
 
     /// <summary>Sicilin en az bir danışmanlık öğrencisi var mı (404 = danışman değil).</summary>

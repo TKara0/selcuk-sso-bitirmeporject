@@ -49,6 +49,8 @@ public sealed class CsrfTests : IDisposable
         "Account/SifreSifirla",
         "Connect/Authorize",
         "Connect/Logout",
+        "Yonetim/Bolum:Ekle",
+        "Yonetim/Bolum:Kaldir",
     ];
 
     public static IEnumerable<object[]> SenaryoVerisi => Senaryolar.Select(s => new object[] { s });
@@ -182,6 +184,8 @@ public sealed class CsrfTests : IDisposable
         "Account/SifreSifirla" => await SifreSifirlaAsync(),
         "Connect/Authorize" => await AuthorizeAsync(),
         "Connect/Logout" => await LogoutAsync(),
+        "Yonetim/Bolum:Ekle" => await BolumGorevAsync("Ekle", Roller.StajKomisyonu),
+        "Yonetim/Bolum:Kaldir" => await BolumGorevAsync("Kaldir", Roller.Danisman),
         _ => throw new InvalidOperationException($"'{anahtar}' için senaryo yok."),
     };
 
@@ -386,6 +390,25 @@ public sealed class CsrfTests : IDisposable
                 var yetkilendirmeler = scope.ServiceProvider.GetRequiredService<IOpenIddictAuthorizationManager>();
                 Assert.NotEmpty(await yetkilendirmeler.FindBySubjectAsync(userId).ToListAsync());
             });
+    }
+
+    /// <summary>Bölüm başkanı oturumu ve aynı bölümde danışman görevli bir hoca; işleyici görevi ekler veya kaldırır.</summary>
+    private async Task<Hazir> BolumGorevAsync(string isleyici, string rol)
+    {
+        var (baskan, sifre) = await _factory.KullaniciOlusturAsync(Roller.Akademisyen, "Teknoloji Fakültesi", "Bilgisayar Mühendisliği");
+        var (hoca, _) = await _factory.KullaniciOlusturAsync(Roller.Akademisyen, "Teknoloji Fakültesi", "Bilgisayar Mühendisliği");
+        await UserManagerAsync(baskan, (m, u) => m.AddToRoleAsync(u, Roller.BolumBaskani));
+        await UserManagerAsync(hoca, (m, u) => m.AddToRoleAsync(u, Roller.Danisman));
+        var client = _factory.HttpsIstemcisi();
+        Assert.Equal(HttpStatusCode.Redirect, (await SelcukIdentityFactory.GirisYapAsync(client, baskan, sifre)).StatusCode);
+        var anahtar = "y:" + (await KullaniciAsync(hoca)).Id;
+        Task<IList<string>> RollerAsync() => UserManagerAsync(hoca, (m, u) => m.GetRolesAsync(u));
+        var once = (await RollerAsync()).Order().ToList();
+
+        return new Hazir(client, $"/Yonetim/Bolum?kisi={Uri.EscapeDataString(anahtar)}", $"/Yonetim/Bolum?handler={isleyici}",
+            new() { ["kisi"] = anahtar, ["rol"] = rol },
+            async () => Assert.Equal(once, (await RollerAsync()).Order()),
+            KontrolSonrasi: async () => Assert.NotEqual(once, (await RollerAsync()).Order().ToList()));
     }
 
     private async Task<Hazir> LogoutAsync()

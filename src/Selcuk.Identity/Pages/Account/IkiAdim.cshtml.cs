@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Hesap;
+using Selcuk.Identity.Oidc;
 
 namespace Selcuk.Identity.Pages.Account;
 
@@ -81,6 +82,7 @@ public class IkiAdimModel(
 
         var kod = IkiAdimIslemleri.KodNormallestir(Input.Kod);
         var totp = kod.Length == 6 && kod.All(char.IsAsciiDigit);
+        OturumKimligi.KimlikDogrulaniyor(HttpContext);
         var sonuc = totp
             ? await signInManager.TwoFactorAuthenticatorSignInAsync(kod, isPersistent: false, Input.CihaziHatirla)
             : await signInManager.TwoFactorRecoveryCodeSignInAsync(kod);

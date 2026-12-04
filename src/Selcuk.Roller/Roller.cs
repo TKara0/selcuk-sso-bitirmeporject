@@ -82,6 +82,17 @@ public static class Roller
         new(MudekKomisyonu, "MÜDEK komisyonu üyesi", KomisyonVeKurul, "Program çıktıları ve akreditasyon raporları.", Akademisyen),
     ];
 
+    /// <summary>
+    /// Bölüm başkanının kendi bölümündeki akademisyen ve personele verip alabileceği görevlerin tek listesi
+    /// (kimlik sunucusu, Bölüm yönetimi). Bilerek açık listedir: kataloğa eklenen yeni rol kendiliğinden atanabilir
+    /// olmaz. Kullanıcı türleri, bolum_baskani, fakulte_sekreteri, ÇAP-Yandal koordinatörü ve İŞKUR sorumlusu yoktur.
+    /// </summary>
+    public static readonly IReadOnlyList<string> BolumBaskaniAtayabilir =
+    [
+        Danisman, BolumSekreteri, IntibakKomisyonu, StajKomisyonu, EtikKurulUyesi, MezuniyetKomisyonu,
+        BolumKuruluUyesi, MudekKomisyonu,
+    ];
+
     private static readonly Dictionary<string, RolTanimi> KimligeGore =
         Katalog.ToDictionary(r => r.Kimlik, StringComparer.Ordinal);
 

@@ -4,7 +4,8 @@
 (35-38'in ikisi yalnızca üst çubuk; 41 ve 43 ise 390 px genişlikte dar ekran). Numaralar `TEZ_SIRASI` sırasındadır ve değişmez; yeni görsel sona eklenir. Görüntülerdeki
 kişi, hesap ve değerler kurgusal test verisidir (203011…, ORN-…, `@test.local`); QR kod, anahtar ve kurtarma kodları örnek
 değerlerle değiştirilmiştir. Son yenileme: 2026-12-03 (R17: 01-47 aynı adlarla toplu yenilendi, 48 eklendi;
-**48 görsel**). 01-44 yerel test hesaplarıyla; 45-48 kurumsal hesapla (`--sadece kurumsal`), fakülte test API'sinin
+**48 görsel**). 49-50 bölüm yönetimi ekranıdır (2026-12-04,
+`--sadece yonetim`, yerel `baskan.test`; toplam **50 görsel**). 01-44 yerel test hesaplarıyla; 45-48 kurumsal hesapla (`--sadece kurumsal`), fakülte test API'sinin
 verisiyle çekilir ve bu dördündeki kişi adları ve numaralar API'nin **kurgusal** verisidir. 18 ve 48, aday tablosu karta sığdırıldıktan
 sonra yenilendi (R18). Aynı ekranların açık/koyu/mobil hâlleri:
 [docs/tasarim/d2/](../tasarim/d2/README.md).
@@ -59,3 +60,5 @@ sonra yenilendi (R18). Aynı ekranların açık/koyu/mobil hâlleri:
 | 46 | `46-kurumsal-danisman-atama.png` (Melez: bölümün akademik personeli, öğrenci-danışman eşleşmeleri) |
 | 47 | `47-kurumsal-bolum-kurul-uyeleri.png` (Melez: toplantı ve gündem, API'den kurul üyeleri) |
 | 48 | `48-kurumsal-mezuniyet-adaylar.png` (Melez: komisyonun API'den seçilen mezuniyet adayları) |
+| 49 | `49-yonetim-liste.png` (Bölüm yönetimi: bölümün kişileri ve görevleri, kaynağıyla) |
+| 50 | `50-yonetim-kaldirma-onayi.png` (görev kaldırma onayı, görev ekleme formu, son değişiklikler) |

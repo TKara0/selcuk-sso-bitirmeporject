@@ -8,6 +8,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Server;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Oidc;
+using Selcuk.Identity.Yonetim;
 
 namespace Selcuk.Identity.Pages;
 
@@ -23,6 +24,7 @@ namespace Selcuk.Identity.Pages;
 public class IndexModel(
     IOpenIddictApplicationManager applicationManager,
     UserManager<ApplicationUser> userManager,
+    BolumBaskanligi baskanlik,
     IOptionsMonitor<OpenIddictServerOptions> serverAyarlari) : PageModel
 {
     /// <param name="Vurgu">Simgenin vurgu rengi adı (site.css'te .uygulama-simge-&lt;ad&gt;); yoksa firuze.</param>
@@ -41,6 +43,9 @@ public class IndexModel(
 
     /// <summary>Uygulamalarım'da tanımlı vurgu renkleri (site.css); başka bir değer yok sayılır.</summary>
     public static readonly IReadOnlySet<string> VurguRenkleri = new HashSet<string>(StringComparer.Ordinal) { "zeytin", "eflatun", "bakir", "hardal", "murdum", "arduvaz", "cam", "indigo", "petrol", "gulkurusu", "grafit", "obis", "nar" };
+
+    /// <summary>"Bölüm yönetimi" bağlantısı yalnızca şu anda bölüm başkanı olana gösterilir.</summary>
+    public bool BolumBaskani { get; private set; }
 
     public List<UygulamaKarti> Uygulamalar { get; } = [];
 
@@ -74,6 +79,7 @@ public class IndexModel(
         var user = await userManager.GetUserAsync(User)
             ?? throw new InvalidOperationException("Oturumdaki kullanıcı bulunamadı.");
         var roller = await userManager.GetRolesAsync(user);
+        BolumBaskani = await baskanlik.GuncelBaskanMiAsync(user);
         Ad = string.IsNullOrWhiteSpace(user.AdSoyad) ? user.UserName ?? string.Empty : user.AdSoyad;
 
         foreach (var uygulama in uygulamalar)

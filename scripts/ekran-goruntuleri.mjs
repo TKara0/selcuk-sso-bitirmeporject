@@ -10,6 +10,11 @@
 //      ve Hesabım sayfası)
 //     (45-48: kurumsal hesapla, fakülte test API'sinin kurgusal verisini gösteren ekranlar; yalnızca --sadece kurumsal)
 //
+//     (49-50: bölüm yönetimi: kişi listesi ve görev kaldırma onayı)
+//
+// yonetim grubu: yalnızca yerel hesaplarla (baskan.test; yetkisiz ekran için hoca.test). kurumsal grubu seçilmemişse
+// kurumsal giriş bu çalıştırmada kapatılır: kişi listesi için fakülte test API'sine istek gitmez.
+//
 // kurumsal grubu (varsayılan çalıştırmaya DAHİL DEĞİL, açıkça istenir): belgelenmiş örnek hesap ekaraca ile TEK oturum
 // açar (fakülte test API'sine bir doğrulama isteği), yalnızca tez görsellerini yazar. Şifre bu betikte yoktur; git dışı
 // TEST_KULLANICILARI.md'den okunur (önce: python start.py --hesaplar), yazdırılmaz ve çekimden önce sayfada aranır.
@@ -20,7 +25,7 @@
 //
 // --sadece: yalnızca verilen grupların ekranları çekilir ve yalnızca onların eski PNG'leri silinir (diğer PNG'lere
 // dokunulmaz). Gruplar: kimlik, obis, yemekhane, staj, tekkapi, intibak, mezuniyet, cap, etik-kurul, bolum-kurul,
-// lisans-projeleri, danismanlik, iskur, mudek, sinav-analizi. Verilmezse hepsi (ve bütün eski PNG'ler silinir).
+// lisans-projeleri, danismanlik, iskur, mudek, sinav-analizi, yonetim. Verilmezse hepsi (ve bütün eski PNG'ler silinir).
 //
 // --cikti <klasör>: görüntüler docs/ yerine verilen klasöre yazılır (<ad>-acik|koyu|mobil.png); docs/tasarim/d2 ve
 //   docs/tez-gorselleri'ne hiçbir şey yazılmaz ve oradaki PNG'ler silinmez (önizleme için; ör. TestResults/onizleme,
@@ -91,7 +96,7 @@ const PORTLAR = [4545, 5001, 5101, 5102, 5201, 5301, 5302, 5303, 5304, 5305, 530
 
 // Ekran grupları (--sadece). Ekran adının öneki grubunu belirler; önekli olmayanlar kimlik sunucusunundur.
 const GRUPLAR = ['kimlik', 'obis', 'yemekhane', 'staj', 'tekkapi', 'intibak', 'mezuniyet', 'cap', 'etik-kurul', 'bolum-kurul',
-  'lisans-projeleri', 'danismanlik', 'iskur', 'mudek', 'sinav-analizi', 'kurumsal'];
+  'lisans-projeleri', 'danismanlik', 'iskur', 'mudek', 'sinav-analizi', 'yonetim', 'kurumsal'];
 // Dış servise giriş yapan grup yalnızca açıkça istenince çalışır.
 const VARSAYILAN_GRUPLAR = GRUPLAR.filter((g) => g !== 'kurumsal');
 const ESKI_GRUPLAR = ['kimlik', 'obis', 'yemekhane', 'staj', 'tekkapi'];
@@ -154,6 +159,8 @@ const ORTAM = {
   Kimlik__ClientSecret: ISTEMCI_SIRRI,
 };
 delete ORTAM.Olcum__HizSiniriGevset;
+// Bölüm yönetimi görüntüleri yalnızca yerel kişileri gösterir.
+if (SECILI.includes('yonetim') && !SECILI.includes('kurumsal')) ORTAM.KurumsalHesap__Mod = 'Kapali';
 
 const sorunlar = [];
 const cekilenler = [];
@@ -236,7 +243,7 @@ const TEZ_SIRASI = ['giris', 'onay', 'uygulamalarim', 'obis-notlarim', 'obis-tok
   'uygulamalarim-gruplu-baskan', 'uygulamalarim-ogrenci', 'staj-uygulamalarim-baglantisi', 'obis-uygulamalarim-baglantisi',
   'obis-ana', 'obis-transkript', 'obis-dar-ekran', 'staj-defterim', 'staj-defterim-dar-ekran', 'hesabim',
   'kurumsal-danismanlik-ogrenci-listesi', 'kurumsal-danisman-atama', 'kurumsal-bolum-kurul-uyeleri',
-  'kurumsal-mezuniyet-adaylar'];
+  'kurumsal-mezuniyet-adaylar', 'yonetim-liste', 'yonetim-kaldirma-onayi'];
 
 // Dar ekran görünümü (390 × 844): d2'ye <ad>-mobil.png, tez görsellerine (varsa) 390 px genişlikte tam sayfa.
 async function darEkranCek(sayfa, ad) {
@@ -698,6 +705,35 @@ async function kurumsalCekimleri(tarayici) {
   await k.baglam.close();
 }
 
+// Bölüm yönetimi (kimlik sunucusu, yerel hesaplar): liste, görev ekleme, kaldırma onayı ve yetkisiz kullanıcının 403
+// ekranı. Görev ekleme gerçek bir POST'tur; geçici veritabanında kalır.
+async function yonetimCekimleri(tarayici) {
+  if (!SECILI.includes('yonetim')) return;
+  console.log('Bölüm yönetimi');
+  const baskan = await yeniBaglam(tarayici);
+  await git(baskan.sayfa, KIMLIK + '/Yonetim/Bolum');
+  await girisYap(baskan.sayfa, 'baskan.test', SIFRELER.baskan);
+  await baskan.sayfa.waitForSelector('.bolum-kisileri');
+  await cek(baskan.sayfa, 'yonetim-liste');
+  await Promise.all([baskan.sayfa.waitForNavigation(),
+    baskan.sayfa.click('.bolum-kisileri > li:has-text("Test Akademisyen") a')]);
+  await baskan.sayfa.selectOption('#rol', 'staj_komisyonu');
+  await cek(baskan.sayfa, 'yonetim-gorev-ekle');
+  await Promise.all([baskan.sayfa.waitForNavigation(), baskan.sayfa.click('.gorev-formu button[type=submit]')]);
+  await baskan.sayfa.waitForSelector('.bant[role=status]');
+  await Promise.all([baskan.sayfa.waitForNavigation(), baskan.sayfa.click('li[data-gorev="staj_komisyonu"] a')]);
+  await baskan.sayfa.waitForSelector('#onay-baslik');
+  await cek(baskan.sayfa, 'yonetim-kaldirma-onayi');
+  await baskan.baglam.close();
+
+  const hoca = await yeniBaglam(tarayici);
+  await git(hoca.sayfa, KIMLIK + '/Yonetim/Bolum');
+  await girisYap(hoca.sayfa, 'hoca.test', SIFRELER.akademisyen);
+  await hoca.sayfa.waitForSelector('.durum-sayfasi');
+  await cek(hoca.sayfa, 'yonetim-erisim-reddedildi');
+  await hoca.baglam.close();
+}
+
 async function cekimler(tarayici) {
   await kurumsalCekimleri(tarayici);
   await uygulamalarimCekimleri(tarayici);
@@ -707,6 +743,7 @@ async function cekimler(tarayici) {
   await otomasyonCekimleri(tarayici);
   await kurulVeProjeCekimleri(tarayici);
   await kalanOtomasyonCekimleri(tarayici);
+  await yonetimCekimleri(tarayici);
 }
 
 async function mevcutCekimler(tarayici) {

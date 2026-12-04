@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Selcuk.Identity.Data;
+using Selcuk.Identity.Oidc;
 
 namespace Selcuk.Identity.Kurumsal;
 
@@ -19,6 +20,9 @@ public sealed class KurumsalOturumAcici(
     IUserConfirmation<ApplicationUser> confirmation)
     : SignInManager<ApplicationUser>(userManager, contextAccessor, claimsFactory, options, logger, schemes, confirmation)
 {
-    public Task<SignInResult> DogrulanmisGirisAsync(ApplicationUser user) =>
-        SignInOrTwoFactorAsync(user, isPersistent: false);
+    public Task<SignInResult> DogrulanmisGirisAsync(ApplicationUser user)
+    {
+        OturumKimligi.KimlikDogrulaniyor(Context);
+        return SignInOrTwoFactorAsync(user, isPersistent: false);
+    }
 }

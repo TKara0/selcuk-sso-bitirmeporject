@@ -4,6 +4,7 @@
     altında kullanıcı adı (Mono, ikincil) ve kullanıcı türü (rol kataloğundaki görünen adıyla).
 *@
 @inject Microsoft.AspNetCore.Identity.UserManager<Selcuk.Identity.Data.ApplicationUser> KullaniciYoneticisi
+@inject Selcuk.Identity.Yonetim.BolumBaskanligi Baskanlik
 @if (User.Identity?.IsAuthenticated == true)
 {
     var kullaniciAdi = User.Identity.Name;
@@ -42,6 +43,10 @@
                 <li><a asp-page="/Account/SifreDegistir" aria-current="@Gecerli("/Account/SifreDegistir")">Şifre değiştir</a></li>
             }
             <li><a asp-page="/Account/GuvenlikGecmisi" aria-current="@Gecerli("/Account/GuvenlikGecmisi")">Güvenlik geçmişi</a></li>
+            @if (kullanici is not null && await Baskanlik.GuncelBaskanMiAsync(kullanici))
+            {
+                <li><a asp-page="/Yonetim/Bolum" aria-current="@Gecerli("/Yonetim/Bolum")">Bölüm yönetimi</a></li>
+            }
             <li class="ayirici"><a href="/connect/logout">Çıkış yap</a></li>
         </ul>
         <noscript>

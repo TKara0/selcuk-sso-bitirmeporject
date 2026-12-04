@@ -32,6 +32,16 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
     `EngelliOgrenimDurumlari` (varsayılan Pasif, Mezun, İlişiği Kesilmiş) içindeki öğrenci giremez (genel mesaj, denetim
     `KurumsalGirisEngellendi`). Her girişte `sicil` veya `ogrenci_no` kullanıcı claim'i (AspNetUserClaims) yenilenir;
     yalnızca `profile` kapsamıyla id_token ve userinfo'da, access token'da yok.
+  - **Bölüm yönetimi** (`Yonetim/`, sayfa `Pages/Yonetim/Bolum`): bölüm başkanı kendi bölümündeki akademisyen ve
+    personele `Roller.BolumBaskaniAtayabilir` (danisman, bolum_sekreteri, intibak/staj/mezuniyet/mudek komisyonu,
+    etik_kurul_uyesi, bolum_kurulu_uyesi) görevlerini verir/kaldırır; `bolum_baskani` ve `fakulte_sekreteri` yalnızca
+    seed veya `KurumsalHesap:EkRoller` ile. "BolumBaskani" politikası her GET/POST'ta üç şart ister: güncel kaynakta
+    başkanlık (çerez claim'i değil), kullanıcı kaydında dolu `Bolum` (istekten bölüm alınmaz), en çok 15 dk `auth_time`
+    (yalnızca şifre, girişin ikinci adımı ve kurumsal giriş yeniler). Yerel atama `RolDegisikligiIslemi`; kurumsal atama
+    sicille `BolumGorevAtamalari` tablosunda, her girişte hesaplanan roller + `EkRoller` + atamalar. Fakülte sistemi ve
+    yapılandırma rolleri salt okunur; başkan kendi rollerini değiştiremez. Denetim: `BolumGorevAtandi`,
+    `BolumGorevKaldirildi`, `BolumYonetimReddedildi`. Bağlantı yalnızca başkana (hesap menüsü, Uygulamalarım). Genel bir
+    yönetici rolü yoktur.
   - **OpenIddict Server**: authorize, token, userinfo, end-session, revocation (`/connect/revoke`, RFC 7009) ve
     discovery uç noktaları. Authorization Code + PKCE (zorunlu, yalnızca S256) ve Refresh Token akışları.
     `profile` kapsamıyla `name`, `fakulte`, `bolum`; `roles` kapsamıyla `role` claim'leri verilir (bütün roller, id_token
@@ -398,10 +408,10 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   `PORTAL_DATA_DIR` ile (gerçek kasa okunmaz, sistem açılmaz), QR/anahtar/kurtarma kodları örnek değerle, sonunda
   yalnızca kendi süreçlerini durdurur ve veritabanını siler. `--sadece <gruplar>` (kimlik, obis, yemekhane, staj,
   tekkapi, intibak, mezuniyet, cap, etik-kurul, bolum-kurul, lisans-projeleri, danismanlik, iskur, mudek,
-  sinav-analizi) yalnızca o grupları çeker ve yalnızca onların eski PNG'lerini siler; verilmezse hepsi. `kurumsal` grubu
+  sinav-analizi, yonetim) yalnızca o grupları çeker ve yalnızca onların eski PNG'lerini siler; verilmezse hepsi. `kurumsal` grubu
   varsayılana dahil değildir (`--sadece kurumsal`; ekaraca ile tek oturum, şifre git dışı `TEST_KULLANICILARI.md`'den,
   yalnızca tez 45-48). Tez görselleri
-  01-48 (42-44: R11 yerleşimi, Staj defterim masaüstü ve 390 px, Hesabım).
+  01-50 (42-44: R11 yerleşimi, Staj defterim masaüstü ve 390 px, Hesabım; 49-50: Bölüm yönetimi, `yonetim` grubu).
 - `start.py` (depo kökü, Python standart kütüphanesi): tek komutla başlatma, `--durdur`, `--kurulum [--deneme]`
   (eksik user-secrets'ı rastgele üretir; depoda şifre yoktur) ve `--hesaplar`. Development'ta kurumsal giriş açıksa ön
   kontrolde fakülte test API'si satırı (ulaşılamazsa yalnızca uyarı) ve `TEST_KULLANICILARI.md`'de kurumsal örnek hesap. Her başlatmada ve `--hesaplar` ile

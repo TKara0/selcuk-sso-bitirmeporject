@@ -22,14 +22,14 @@ ve Demo OBİS anasayfasının "Melez" modu; kural c).
 | `src/Selcuk.Demo.{Obis,Yemekhane,Api}` (:5101/5102/5201) | Demo istemciler ve kaynak sunucusu |
 | `src/Selcuk.Roller`, `src/Selcuk.Arayuz` | Rol kataloğu (tek kaynak), ortak tasarım sistemi |
 | `araclar/tek-kapi` (:4545) | Node.js yerel ESSO portalı; kendi `AGENTS.md`'si var |
-| `tools/Selcuk.Olcum`, `tests/` | Ölçüm aracı (Debug/Release), 18 .NET test projesi, 1131 test (+ `TestOrtak`, bağlantıyla derlenen ortak kaynak) |
+| `tools/Selcuk.Olcum`, `tests/` | Ölçüm aracı (Debug/Release), 18 .NET test projesi, 1169 test (+ `TestOrtak`, bağlantıyla derlenen ortak kaynak) |
 
 Kritik dosyalar: `src/Selcuk.Identity/Program.cs` (OpenIddict/Identity/ara katman kurulumu), `Data/Istemciler.cs`
 (istemci kayıtları), `Oidc/` (token yaşam döngüsü, tek çıkış, erişim izni), `Data/BaslangicVerisi.cs` (seed).
 
 ## Mevcut durum (ayrıntı: [CURRENT_STATE.md](CURRENT_STATE.md))
 
-Çekirdek özellikler tamam ve testli. Eksik: yönetim paneli, production sertifika/anahtar yönetimi, elle ölçümler
+Çekirdek özellikler tamam ve testli; bölüm başkanı görev ve komisyon atayabilir (`/Yonetim/Bolum`). Eksik: genel yönetim paneli, production sertifika/anahtar yönetimi, elle ölçümler
 ve SUS anketi, otomasyon API'leri (yalnızca sözleşme var).
 
 ## Kod değiştirmeden önce

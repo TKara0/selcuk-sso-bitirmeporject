@@ -12,14 +12,17 @@ Kaynak: README > Yapılacaklar, tehdit modeli, mimari.md. Öncelikler koddan/bel
 | Test kapsamını yeniden ölç | P1 | Tamamlandı (2026-12-03, R16: satır %93,4, dal %79,7; `test-kapsami.md`) | – | – |
 | Performans ölçümü Release derlemesiyle | P1 | Tamamlandı (2026-11-24; `olcumler/derleme-karsilastirmasi-2026-11-24.md`) | – | Tek kullanıcılı süreler ortama duyarlı (KNOWN_ISSUES) |
 | Ekran görüntülerini ve tez görsellerini yenile | P1 | Tamamlandı (2026-11-25, R12; 96 ekran, 276 d2 PNG, tez 01-44) | `scripts/ekran-goruntuleri.mjs` | – |
-| `dotnet build`/`test`/`npm test` güncel yeşil durumunu doğrula | P1 | Yapıldı (R18: 1131 test, 35 + 14) | – | Her adımda tekrarlanır |
+| `dotnet build`/`test`/`npm test` güncel yeşil durumunu doğrula | P1 | Yapıldı (R19: 1169 test, 35 + 14) | – | Her adımda tekrarlanır |
 | Fakülte test API'sine kalan ekranları (diğer otomasyonlar, OBİS sekmeleri, Demo API) bağlama | P2 (öneri) | R15-R16'da beş otomasyon ve OBİS anasayfa bağlandı; kalanı planlı | Kurumsal giriş (R14); `VeriKaynagi:Mod=Api` sözleşmeleri | R25: kurumsal kullanıcıda ekranlar boş |
 | Öğrenci test hesabıyla kurumsal girişi gerçek API'de doğrulama | P2 | Bekliyor | Öğrenci test şifresi (hocadan) | R24 |
-| Yönetim paneli (kullanıcı, rol, istemci, erişim izni, denetim görüntüleme) | P1 | Planlı | Rol modeli (`Selcuk.Roller`) hazır | R5; kapsam büyük |
+| R19: Bölüm yönetimi, görev ve komisyon atama | P1 | Tamamlandı (2026-12-04; `/Yonetim/Bolum`) | `roller.md` | R34-R36 |
+| **R20**: bölüm başkanının kendi bölümü için otomasyon şart değerlerini (`<Ad>Sartlari`) yönetmesi | P1 (sıradaki) | Planlı, yapılmadı | R19'un `BolumBaskani` politikası, `/Yonetim` klasörü, denetim biçimi; kendi tablosu; değerlerin otomasyonlara nasıl ulaşacağı kararlaştırılmalı | Migration; otomasyonlar bugün şartları appsettings'ten okur |
+| **R21**: bölüm başkanının uygulama erişimini yönetmesi (kendi bölümü) | P1 (R20'den sonra) | Planlı, yapılmadı | `Oidc/IstemciErisimi` (`izinliRoller`, `izinliKullaniciAdlari`), R19 altyapısı | Yetki yükseltme; bölüm dışına etki etmemeli; migration |
+| Genel yönetim paneli (kullanıcı, istemci, denetim görüntüleme) | P2 | Planlı | Rol modeli (`Selcuk.Roller`) hazır | R5; kapsam büyük |
 | Otomasyon API'leri (11 otomasyonun hepsi: Staj, İntibak, Etik Kurul, Mezuniyet, Bölüm Kurul Karar, Öğrenci Danışmanlık, İŞKUR, MÜDEK, Lisans Projeleri, Sınav Başarısı Analizi, ÇAP-Yandal) | P2 | Planlı | `api-sozlesmeleri/`, `<ad>.oku/.yaz` kapsamları | Gerçek veri/KVKK |
 | Planlı otomasyonlar: Öğrenci Danışmanlık 5306, İŞKUR 5307, MÜDEK 5308, Sınav Başarısı Analizi 5310 | P2 | Tamamlandı (temsili ekran, Mock veri; 11 otomasyonun hepsi hazır) | `otomasyon-sablonu.md` kontrol listesi | – |
 | Kalıcı denetim/e-posta kuyruğu (outbox), back-channel yeniden deneme | P2 | Açık (R2, R6) | DB şeması | Migration |
 | CSRF testi (tokensiz POST=400) | P2 | Tamamlandı (R13 kapandı; `CsrfTests`) | `docs/tehdit-modeli.md` T2 | – |
-| Rol değişince oturum kapatma + denetim | P2 | Tamamlandı (R19 kapandı; `RolDegisikligiIslemi`, yalnızca servis, arayüz yok) | `docs/tehdit-modeli.md` E7 | Yönetim paneli geldiğinde bu servisi çağırmalı |
+| Rol değişince oturum kapatma + denetim | P2 | Tamamlandı (KNOWN_ISSUES R19 kapandı; `RolDegisikligiIslemi`; bölüm yönetimi bu servisi çağırır) | `docs/tehdit-modeli.md` E7 | Yeni rol atama yolları da bu servisi çağırmalı |
 | WebAuthn/passkey, rol bazlı 2FA zorunluluğu | P2 | Açık (R9) | Ürün kararı | Kullanılabilirlik |
 | Introspection (RFC 7662) | P2 | Bilinçli ertelendi (R1) | – | Karmaşıklık |

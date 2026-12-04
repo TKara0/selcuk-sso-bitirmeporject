@@ -6,8 +6,9 @@ access token'a `role` claim'i olarak yazılır (tek rolde metin, birden çok rol
 `Selcuk.Istemci.Ortak` ile bağlanır ve `User.IsInRole(Roller.…)` ile ekranlarını gösterir; görünen adlar da
 katalogdan gelir. Kapsamlı rollerin birimi id_token'daki `bolum` ve `fakulte` claim'leridir (yeni claim yok).
 
-Roller şimdilik yalnızca başlangıç verisiyle atanır; yönetim paneli yoktur. İki aşamalı doğrulama hiçbir rol için
-zorunlu değildir (`IkiAdimZorunluRoller` boş).
+Roller başlangıç verisiyle, kurumsal hesaplarda yapılandırmayla (`KurumsalHesap:EkRoller`) ve bölüm başkanının
+[Bölüm yönetimi](#bölüm-yönetimi-başkanın-görev-ataması) ekranıyla atanır; genel bir yönetim paneli yoktur. İki aşamalı
+doğrulama hiçbir rol için zorunlu değildir (`IkiAdimZorunluRoller` boş).
 
 ## Katmanlar
 
@@ -53,6 +54,48 @@ tanım açılışı açık bir hatayla durdurur. Test kullanıcıları ve roller
 Var olan kullanıcıya eksik rol eklenirse (ve ileride rol çıkarılırsa) değişiklik `RolDegisikligiIslemi` üzerinden yapılır:
 rol kümesi değişince kullanıcının oturumları kapanır, Back-Channel Logout gider, token'ları iptal edilir ve `RolDegisti`
 denetim kaydı yazılır; küme değişmiyorsa hiçbir şey yapılmaz (bkz. tehdit-modeli.md E7).
+
+## Bölüm yönetimi: başkanın görev ataması
+
+Kimlik sunucusunda `/Yonetim/Bolum`. Bölüm başkanı kendi bölümündeki akademisyen ve personele görev ve komisyon verir
+veya bunları kaldırır. Atanabilir roller tek yerde tanımlıdır (`Roller.BolumBaskaniAtayabilir`):
+
+| Rol | Hedefin kullanıcı türü |
+|---|---|
+| `danisman` | Akademisyen |
+| `bolum_sekreteri` | Personel |
+| `intibak_komisyonu` | Akademisyen |
+| `staj_komisyonu` | Akademisyen |
+| `etik_kurul_uyesi` | Akademisyen |
+| `mezuniyet_komisyonu` | Akademisyen |
+| `bolum_kurulu_uyesi` | Akademisyen |
+| `mudek_komisyonu` | Akademisyen |
+
+Listede **olmayanlar**: `ogrenci`, `akademisyen`, `personel`, `bolum_baskani`, `fakulte_sekreteri`,
+`cap_yandal_koordinatoru`, `iskur_sorumlusu`. Genel bir yönetici rolü yoktur.
+
+Kurallar:
+
+1. **Başkan kimdir:** yalnızca seed (yerel hesap) veya `KurumsalHesap:EkRoller` (kurumsal hesap). Ekrandan kimse
+   başkan ya da fakülte sekreteri yapılamaz veya bu rolden çıkarılamaz.
+2. **Her istekte kontrol** (`BolumBaskani` politikası): güncel kaynakta başkanlık (yerelde `AspNetUserRoles`, kurumsalda
+   ayrıca canlı `EkRoller`), kullanıcı kaydında dolu `Bolum` ve en çok 15 dakikalık kimlik doğrulama (`auth_time`).
+   Çerezdeki rol claim'i yetki için kullanılmaz.
+3. **Kapsam:** bölüm ve fakülte başkanın kendi kaydından gelir; istekten bölüm alınmaz. Hedefin bölümü sunucuda
+   yeniden bulunur. Hedef akademisyen veya personel olmalıdır; öğrenciye görev verilemez.
+4. **Başkan kendi görevlerini değiştiremez.**
+5. Her atama ve kaldırma `RolDogrulayici`'dan geçer; ihlal varsa hiçbir şey kaydedilmez ve nedeni gösterilir.
+6. **Saklama:** yerel hesapta `AspNetUserRoles` (`RolDegisikligiIslemi` ile: oturumlar kapanır, Back-Channel Logout).
+   Kurumsal kişide sicille `BolumGorevAtamalari`; kişi her girişte API rolleri + `EkRoller` + bu atamaları alır (tabloda
+   yalnızca atanabilir, aynı fakülte ve bölümdeki, kurallara uyan satırlar uygulanır). Kişinin kaydı varsa değişiklik
+   hemen uygulanır.
+7. **Salt okunur roller:** fakülte API'sinden hesaplananlar ("Fakülte sistemi") ve `EkRoller`'dekiler
+   ("Yapılandırma") gösterilir, kaldırılamaz. Atanabilir listede olmayan yerel roller de kaldırılamaz.
+8. Kişi listesi: yerel akademisyen ve personel ile (kurumsal giriş açıksa) `GET /birim/{kod}/personel`. API'ye
+   ulaşılamazsa yalnızca yerel kişiler gösterilir ve bunu söyleyen bir not çıkar.
+
+Development seed'i, seed kullanıcılarında eksik rolleri açılışta geri ekler: ekrandan kaldırılan bir seed rolü yeniden
+başlatmada geri gelir ([KNOWN_ISSUES](KNOWN_ISSUES.md) R35).
 
 ## Yeni rol eklemek
 

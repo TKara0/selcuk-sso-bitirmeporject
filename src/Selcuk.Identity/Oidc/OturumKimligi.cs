@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -15,11 +16,18 @@ public static class OturumKimligi
 {
     public static string Yeni() => Base64UrlEncoder.Encode(RandomNumberGenerator.GetBytes(16));
 
-    /// <summary>Identity oturum çerezi yazılırken sid yoksa ekler.</summary>
+    private static readonly object DogrulamaIsareti = new();
+
+    /// <summary>
+    /// Bu istekte kullanıcı kimliğini yeniden kanıtlıyor (şifre, girişin ikinci adımı veya kurumsal doğrulama): açılacak
+    /// oturumun auth_time'ı yenilenir. İşaretsiz yeniden imzalama (ör. RefreshSignInAsync) eski auth_time'ı korur.
+    /// </summary>
+    public static void KimlikDogrulaniyor(HttpContext context) => context.Items[DogrulamaIsareti] = true;
+
+    /// <summary>Identity oturum çerezi yazılırken sid ve auth_time yoksa ekler.</summary>
     public static Task OturumAcilirkenAsync(CookieSigningInContext context)
     {
-        if (context.Principal?.Identity is not ClaimsIdentity identity
-            || identity.HasClaim(c => c.Type == OidcKimlik.SidClaim))
+        if (context.Principal?.Identity is not ClaimsIdentity identity)
         {
             return Task.CompletedTask;
         }
@@ -29,15 +37,32 @@ public static class OturumKimligi
         var mevcut = context.HttpContext.User;
         var ayniKullanici = mevcut.FindFirst(Claims.Subject)?.Value is { } sub
             && sub == identity.FindFirst(Claims.Subject)?.Value;
-        var sid = ayniKullanici ? mevcut.FindFirst(OidcKimlik.SidClaim)?.Value : null;
+        if (!identity.HasClaim(c => c.Type == OidcKimlik.SidClaim))
+        {
+            var sid = ayniKullanici ? mevcut.FindFirst(OidcKimlik.SidClaim)?.Value : null;
+            identity.AddClaim(new Claim(OidcKimlik.SidClaim, sid ?? Yeni()));
+        }
 
-        identity.AddClaim(new Claim(OidcKimlik.SidClaim, sid ?? Yeni()));
+        // auth_time: gerçek doğrulamada şimdi; aynı oturumun yeniden imzalanmasında eski değer (yoksa hiç eklenmez).
+        if (!identity.HasClaim(c => c.Type == Claims.AuthenticationTime))
+        {
+            var yeniDogrulama = !ayniKullanici || context.HttpContext.Items.ContainsKey(DogrulamaIsareti);
+            var zaman = yeniDogrulama
+                ? context.HttpContext.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().ToUnixTimeSeconds()
+                    .ToString(CultureInfo.InvariantCulture)
+                : mevcut.FindFirst(Claims.AuthenticationTime)?.Value;
+            if (zaman is not null)
+            {
+                identity.AddClaim(new Claim(Claims.AuthenticationTime, zaman));
+            }
+        }
+
         return Task.CompletedTask;
     }
 
     /// <summary>
-    /// Güvenlik damgası doğrulaması principal'ı yeniden oluşturduğunda sid ve kimlik doğrulama yöntemi (amr) korunur;
-    /// Identity bu yenilemede amr'yi kendiliğinden taşımaz.
+    /// Güvenlik damgası doğrulaması principal'ı yeniden oluşturduğunda sid, kimlik doğrulama yöntemi (amr) ve zamanı
+    /// (auth_time) korunur; Identity bu yenilemede bunları kendiliğinden taşımaz.
     /// </summary>
     public static Task PrincipalYenilenirkenAsync(SecurityStampRefreshingPrincipalContext context)
     {
@@ -46,7 +71,7 @@ public static class OturumKimligi
             return Task.CompletedTask;
         }
 
-        foreach (var tur in new[] { OidcKimlik.SidClaim, Claims.AuthenticationMethodReference })
+        foreach (var tur in new[] { OidcKimlik.SidClaim, Claims.AuthenticationMethodReference, Claims.AuthenticationTime })
         {
             if (context.CurrentPrincipal.FindFirst(tur)?.Value is { } deger && !identity.HasClaim(c => c.Type == tur))
             {

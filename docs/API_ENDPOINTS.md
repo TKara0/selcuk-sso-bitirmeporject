@@ -23,9 +23,24 @@ kapsamı alabildiği `Data/Istemciler.cs`'te. Token ömürleri: access 15 dk, re
 
 `/` Uygulamalarım (kartlar istemci `grup` özelliğine göre h2 başlıklı gruplarda) · `/Account/Login` · `/Account/IkiAdim` · `/Account/EkDogrulama` · `/Account/SifremiUnuttum` ·
 `/Account/SifreSifirla` · `/Account/Hesabim` · `/Account/SifreDegistir` · `/Account/IkiAdimDogrulama` ·
-`/Account/GuvenlikGecmisi` · `/Account/AccessDenied` · `/Hata`. POST'lar antiforgery'lidir; giriş, 2FA, şifre
+`/Account/GuvenlikGecmisi` · `/Account/AccessDenied` · `/Yonetim/Bolum` · `/Hata`. POST'lar antiforgery'lidir; giriş, 2FA, şifre
 sayfaları IP + sayfa başına dakikada 10 POST (aşılırsa 429). Giriş alanı kullanıcı adı veya üniversite e-postası kabul
 eder; e-posta yalnızca `KurumsalHesap:Mod=TestApi` iken kurumsal yola gider.
+
+### Bölüm yönetimi (`/Yonetim/Bolum`)
+
+Oturum + `BolumBaskani` politikası (her istekte: güncel başkanlık, dolu `Bolum`, en çok 15 dk `auth_time`). Başkan
+değilse 403; doğrulama eskiyse girişe yönlendirme (POST tekrarlanmaz); bölüm boşsa GET bilgi ekranı, POST 403. POST'lar
+antiforgery ve istek sınırı altındadır. Kurallar: [roller.md](roller.md#bölüm-yönetimi-başkanın-görev-ataması).
+
+| İstek | Parametre | Yaptığı |
+|---|---|---|
+| GET | – | Bölümün kişi listesi ve son 20 değişiklik |
+| GET | `kisi`, isteğe bağlı `kaldir` | Kişinin görevleri; `kaldir` verilirse onay adımı |
+| POST `?handler=Ekle` | `kisi`, `rol` | Görev verir |
+| POST `?handler=Kaldir` | `kisi`, `rol` | Görevi kaldırır |
+
+`kisi`: `y:<kullanıcı id>` (yerel) veya `s:<sicil>` (kurumsal). İstekten bölüm alınmaz.
 
 ## Demo API (`https://localhost:5201`)
 
@@ -56,7 +71,7 @@ hangi alanı kullandığı: [api-sozlesmeleri/fakulte-test-api.md](api-sozlesmel
 |---|---|---|---|
 | `/hesap/dogrula` | POST `{ eposta, sifre }` | Her kurumsal giriş; kurumsal hesapta 2FA kapatma ve kod yenileme | `eposta`, `dogrulandi` (HTTP her iki durumda 200) |
 | `/ogrenci/{ogrenci_no}` | GET | Öğrenci girişi (404 = kişi yok) | `ogrenci_no`, `ad_soyad`, `fakulte`, `bolum` |
-| `/birimler`, `/birim/{birimkod}/personel` | GET | Personel girişi (bütün birimler, sırayla) | `birimkod`, `birim_adi`, `fakulte`; `sicil`, `unvan`, `ad_soyad` |
+| `/birimler`, `/birim/{birimkod}/personel` | GET | Personel girişi (bütün birimler, sırayla); bölüm yönetimi ekranı (5 dk önbellek) | `birimkod`, `birim_adi`, `fakulte`; `sicil`, `unvan`, `ad_soyad` |
 | `/danisman/{sicil}/ogrenciler` | GET | Akademisyen girişi (404 = danışman değil) | `ogrenciler` boş mu |
 | `/health`, `/openapi.json` | GET | Yalnızca `start.py` (ön kontrol, örnek hesap satırı) | `durum`; örnek istek |
 
