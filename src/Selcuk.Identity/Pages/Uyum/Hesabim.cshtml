@@ -1,0 +1,17 @@
+@page "/hesabim"
+@model Selcuk.Identity.Pages.Uyum.HesabimModel
+@{
+    ViewData["Title"] = "Hesabım";
+    ViewData[Duzen.Ayar.Genislik] = "dar";
+}
+<h1>Hesabım</h1>
+<p class="giris-metni"><span class="mono">@Model.Ad</span> olarak giriş yaptın.</p>
+
+<ul class="satirlar">
+    <li><p class="satir-baslik"><a href="/">Uygulamalarım</a></p><p class="ipucu">Erişebildiğin uygulamalar.</p></li>
+    <li><p class="satir-baslik"><a asp-page="/Account/Hesabim">Hesap bilgilerim</a></p><p class="ipucu">Rollerin, şifre ve iki aşamalı doğrulama.</p></li>
+</ul>
+
+<form method="post" asp-page="/Uyum/Cikis" id="cikisFormu">
+    <button type="submit" class="dugme dugme-ikincil">Çıkış yap</button>
+</form>

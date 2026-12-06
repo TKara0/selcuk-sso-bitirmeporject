@@ -1414,6 +1414,23 @@ grafik kütüphanesi ve satır içi stil yok.
 | `baskan.test` | Kendi derslerim ("Kayıt yok."), Bölüm geneli (14 ders-dönem, dördü hedef altında) |
 | `203011001`, `sekreter.test`, `iskur.test` | Giremez (`access_denied`) |
 
+## TekSifre uyum modu (isteğe bağlı, yalnızca Development)
+
+Fakülte grubundaki otomasyonlar TekSifre kitiyle yazıldıysa bu kimlik sunucusuna yalnızca Authority'yi
+`https://localhost:5001` yaparak bağlanabilir. Mod varsayılan olarak kapalıdır (kapalıyken hiçbir şey değişmez) ve yalnızca
+Development'ta açılır:
+
+```powershell
+dotnet user-secrets set "TekSifreUyum:DemoParola" "<parola>" --project src/Selcuk.Identity   # isteğe bağlı: demo kullanıcılar
+powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -TekSifreIstemci C:\yol\teksifre-istemci.json
+# veya: python start.py --teksifre C:\yol\teksifre-istemci.json
+# veya: dotnet run --project src/Selcuk.Identity -- --istemci C:\yol\teksifre-istemci.json
+```
+
+Neyin uyumlu olduğu, rol eşlemesi, istemci dosyası kuralları ve port çakışması: [docs/teksifre-uyumu.md](docs/teksifre-uyumu.md).
+Kitin hiçbir dosyası bu depoda yoktur; örnek istemci `ornekler/teksifre-ornek-istemci` (çözüm dışı) paketi kendi
+`indir.ps1`'iyle indirir.
+
 ## Yeni bir uygulamayı sisteme bağlamak
 
 Bölüm otomasyonu ekleniyorsa [docs/otomasyon-sablonu.md](docs/otomasyon-sablonu.md)'yi izleyin; aşağıdaki adımlar
@@ -2219,7 +2236,7 @@ yakalanır.
 - [ ] **Elle ölçümler ve SUS anketi**: gerçek sistemlerde elle ve Tek Kapı ile giriş ölçümleri, katılımcılarla SUS
       uygulaması (şablonlar hazır, henüz ölçülmedi)
 - [x] **Bölüm yönetimi**: bölüm başkanının kendi bölümünde görev ve komisyon ataması
-- [ ] Bölüm yönetiminde otomasyon şart değerleri (R20) ve uygulama erişimi (R21)
+- [ ] Bölüm yönetiminde otomasyon şart değerleri (R20) ve uygulama erişimi (R22)
 - [ ] **Yönetim paneli** (kullanıcı, rol ve istemci uygulama yönetimi; erişim izinlerinin arayüzden yönetimi)
 - [x] **Token yönetimi**: küçültülmüş 15 dk access token, kayan refresh token (offline_access, tekrar kullanım
       tespiti), istemcide otomatik yenileme, revocation uç noktası, çıkış/şifre/2FA değişikliğinde oturum bazında

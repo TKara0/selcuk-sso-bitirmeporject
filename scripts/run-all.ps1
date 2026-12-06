@@ -17,17 +17,38 @@
 # başlatılan işlemlerin PID'leri (başlangıç zamanıyla) logs\run-all.pids dosyasına yazılır. Kapatmak için:
 #   powershell -ExecutionPolicy Bypass -File scripts\durdur-hepsi.ps1
 # Tek Kapı (-TekKapi) her durumda kendi penceresinde açılır ve durdur-hepsi.ps1 onu kapatmaz.
+# -TekSifreIstemci <yol> verilirse kimlik sunucusu TekSifre uyum modunda başlar (yalnızca Development; docs/teksifre-uyumu.md):
+#   o yoldaki teksifre-istemci.json dosyası okunur, istemci kaydedilir. Verilmezse kimlik sunucusu bugünkü gibi başlar.
+#   Demo kullanıcılar için TekSifreUyum:DemoParola user-secrets'ta olmalıdır (betik parola yazmaz veya göstermez).
+#   powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -Sadece obis -TekSifreIstemci C:\yol\teksifre-istemci.json
 
 param(
     [switch] $TekKapi,
     [switch] $TarayiciAcma,
     [string[]] $Sadece,
     [switch] $ArkaPlan,
+    [string] $TekSifreIstemci,
     [ValidateSet('Debug', 'Release')] [string] $Yapilandirma = 'Debug'
 )
 
 $ErrorActionPreference = 'Stop'
 $kok = Split-Path -Parent $PSScriptRoot
+
+# -TekSifreIstemci: dosya bulunamazsa hiçbir şey başlatılmaz (derleme dahil). Yol, kimlik sunucusuna --istemci ile mutlak
+# verilir (dotnet run çalışma klasörünü proje klasörü yapar). Tırnak karakteri içeren yol komut satırını bozacağı için reddedilir.
+$kimlikEkArgumanlari = ''
+if ($PSBoundParameters.ContainsKey('TekSifreIstemci')) {
+    if ([string]::IsNullOrWhiteSpace($TekSifreIstemci) -or -not (Test-Path -LiteralPath $TekSifreIstemci -PathType Leaf)) {
+        Write-Host "TekSifre istemci dosyası bulunamadı: $TekSifreIstemci. Hiçbir uygulama başlatılmadı." -ForegroundColor Red
+        exit 2
+    }
+    $tekSifreTamYol = (Resolve-Path -LiteralPath $TekSifreIstemci).ProviderPath
+    if ($tekSifreTamYol -match '["'']') {
+        Write-Host 'TekSifre istemci dosyası yolunda tırnak karakteri olamaz. Hiçbir uygulama başlatılmadı.' -ForegroundColor Red
+        exit 2
+    }
+    $kimlikEkArgumanlari = " -- --istemci `"$tekSifreTamYol`""
+}
 
 # Ad: -Sadece ve log dosyası adı (ekran-goruntuleri.mjs'deki --sadece adlarıyla aynı).
 $uygulamalar = @(
@@ -87,8 +108,10 @@ if ($ArkaPlan -and (Test-Path -LiteralPath $pidDosyasi)) {
 
 # Uygulamalar önceden derlenmiş çıktıdan başlar (--no-build): üç pencerenin aynı anda derlemesi ortak projelerin
 # (Selcuk.Istemci.Ortak) obj/bin dosyalarında kilit hatasına yol açıyordu.
-function Start-Uygulama([string] $Baslik, [string] $Proje) {
-    $komut = "`$Host.UI.RawUI.WindowTitle = '$Baslik'; Set-Location -LiteralPath '$kok'; dotnet run --no-build --project '$Proje' -c $Yapilandirma"
+function Start-Uygulama([string] $Baslik, [string] $Proje, [string] $EkArgumanlar = '') {
+    # Pencere komutu çift tırnaklı bir metin olarak geçtiği için ek argümandaki yol tek tırnakla yazılır (yolda tırnak yok).
+    $ek = $EkArgumanlar.Replace('"', "'")
+    $komut = "`$Host.UI.RawUI.WindowTitle = '$Baslik'; Set-Location -LiteralPath '$kok'; dotnet run --no-build --project '$Proje' -c $Yapilandirma$ek"
     Start-Process powershell -ArgumentList '-NoExit', '-NoProfile', '-Command', $komut | Out-Null
 }
 
@@ -98,7 +121,7 @@ function Start-Uygulama([string] $Baslik, [string] $Proje) {
 function Start-ArkaPlanUygulama($Uygulama) {
     $log = "logs\$($Uygulama.Ad).log"
     $surec = Start-Process -FilePath $env:ComSpec -WindowStyle Hidden -PassThru -WorkingDirectory $kok `
-        -ArgumentList "/d /c dotnet run --no-build --project $($Uygulama.Proje) -c $Yapilandirma > $log 2>&1"
+        -ArgumentList "/d /c dotnet run --no-build --project $($Uygulama.Proje) -c $Yapilandirma$($Uygulama.EkArgumanlar) > $log 2>&1"
     $baslangic = $surec.StartTime.ToUniversalTime().Ticks
     Add-Content -LiteralPath $pidDosyasi -Value "$($surec.Id)`t$baslangic`t$($Uygulama.Ad)" -Encoding ASCII
     return $surec
@@ -132,6 +155,11 @@ if ($LASTEXITCODE -ne 0) {
     exit $kod
 }
 
+# Yalnızca kimlik sunucusu ek argüman alır.
+foreach ($u in $uygulamalar) {
+    $u.EkArgumanlar = if ($u.Ad -eq 'kimlik') { $kimlikEkArgumanlari } else { '' }
+}
+
 $arkaPlanSurecleri = @{}
 if ($ArkaPlan) {
     New-Item -ItemType Directory -Force -Path $logKlasoru | Out-Null
@@ -144,7 +172,7 @@ foreach ($u in $uygulamalar) {
         $arkaPlanSurecleri[$u.Port] = Start-ArkaPlanUygulama $u
     } else {
         Write-Host "$($u.Baslik) başlatılıyor..."
-        Start-Uygulama $u.Baslik $u.Proje
+        Start-Uygulama $u.Baslik $u.Proje $u.EkArgumanlar
     }
 }
 

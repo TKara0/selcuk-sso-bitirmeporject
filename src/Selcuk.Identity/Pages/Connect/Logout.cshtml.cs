@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -6,44 +7,68 @@ using OpenIddict.Server.AspNetCore;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Oidc;
+using Selcuk.Identity.TekSifre;
+using Microsoft.IdentityModel.JsonWebTokens;
+using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace Selcuk.Identity.Pages.Connect;
 
-/// <summary>OIDC end-session uç noktası ve çıkış sayfası.</summary>
+/// <summary>
+/// OIDC end-session uç noktası ve çıkış sayfası. TekSifre uyum modunda, TekSifre istemcisinin geçerli bir
+/// id_token_hint'li isteği (OIDC RP-Initiated Logout 1.0, 2) onay sorulmadan çıkış yapar ve kayıtlı
+/// post_logout_redirect_uri'ye döner; diğer her istek onay sayfasını gösterir.
+/// </summary>
 public class LogoutModel(
-    SignInManager<ApplicationUser> signInManager,
-    BackChannelLogoutGonderici backChannelLogout,
-    TokenIptali tokenIptali,
-    DenetimKaydedici denetim) : PageModel
+    OturumKapatici oturumKapatici,
+    TekSifreYapilandirmasi tekSifre,
+    IOpenIddictApplicationManager applicationManager) : PageModel
 {
-    public void OnGet()
+    public async Task<IActionResult> OnGetAsync()
     {
+        if (tekSifre.Etkin && await TekSifreHintliMiAsync())
+        {
+            return await CikisAsync();
+        }
+
+        return Page();
     }
 
-    public async Task<IActionResult> OnPostAsync()
+    public Task<IActionResult> OnPostAsync() => CikisAsync();
+
+    /// <summary>
+    /// OpenIddict id_token_hint'i (imza, yayıncı) çoktan doğruladı. Hint'in hedef istemcisi TekSifre istemcisiyse ve
+    /// açık bir oturum varsa o oturumun kullanıcısıyla aynı kullanıcıya aitse onay sorulmaz.
+    /// </summary>
+    private async Task<bool> TekSifreHintliMiAsync()
     {
-        var sid = User.FindFirst(OidcKimlik.SidClaim)?.Value;
-        var kullaniciId = User.FindFirst(Claims.Subject)?.Value;
-        if (kullaniciId is not null)
+        var hint = HttpContext.GetOpenIddictServerRequest()?.IdTokenHint;
+        if (string.IsNullOrEmpty(hint))
         {
-            denetim.Ekle(DenetimOlayi.Cikis, DenetimSonucu.Basarili, kullaniciId);
+            return false;
         }
 
-        await signInManager.SignOutAsync();
-
-        // Bu oturumdan alınmış tüm token'lar (refresh token'lar dahil) iptal edilir.
-        if (sid is not null && kullaniciId is not null)
+        var handler = new JsonWebTokenHandler();
+        if (!handler.CanReadToken(hint))
         {
-            await tokenIptali.OturumuIptalEtAsync(kullaniciId, sid, CancellationToken.None);
+            return false;
         }
 
-        // Tek çıkış: bu oturumda giriş yapılmış tüm istemcilere Back-Channel Logout bildirimi.
-        // Tarayıcı bağlantıyı kapatsa da bildirimler tamamlansın (süre sınırı HttpClient'ta).
-        if (sid is not null)
+        var jwt = handler.ReadJsonWebToken(hint);
+        var istemciKimligi = jwt.Audiences.FirstOrDefault();
+        if (istemciKimligi is null || await applicationManager.FindByClientIdAsync(istemciKimligi) is not { } uygulama
+            || !TekSifreBaslangici.TekSifreIstemcisi(await applicationManager.GetPropertiesAsync(uygulama)))
         {
-            await backChannelLogout.OturumuKapatAsync(sid, CancellationToken.None);
+            return false;
         }
+
+        var oturumKullanicisi = User.FindFirst(Claims.Subject)?.Value;
+        return oturumKullanicisi is null || oturumKullanicisi == jwt.Subject;
+    }
+
+    private async Task<IActionResult> CikisAsync()
+    {
+        await oturumKapatici.KapatAsync(User);
 
         // Geçerli bir post_logout_redirect_uri varsa OpenIddict istemciye yönlendirir, yoksa ana sayfaya.
         return SignOut(new AuthenticationProperties { RedirectUri = "/" },

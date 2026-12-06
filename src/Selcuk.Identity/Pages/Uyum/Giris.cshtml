@@ -1,0 +1,43 @@
+@page "/giris"
+@model Selcuk.Identity.Pages.Uyum.GirisModel
+@{
+    ViewData["Title"] = "Giriş yap";
+    ViewData[Duzen.Ayar.Genislik] = "giris";
+    ViewData[Duzen.Ayar.KapiBasligi] = "Tek Şifre Giriş";
+    ViewData[Duzen.Ayar.KapiCumlesi] = "Fakültedeki bütün uygulamalar için tek hesap.";
+    var formHatasi = Html.FormHatasiVar() ? " form-hatasi" : "";
+}
+<h1 class="baslik-buyuk">Giriş yap</h1>
+<p class="giris-metni">Öğrenciler öğrenci numarasıyla, akademik ve idari personel kullanıcı adıyla girer.</p>
+
+<partial name="_FormHatalari" />
+
+<form method="post" class="form" id="girisFormu">
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="alan">
+        <label asp-for="UserName"></label>
+        <input asp-for="UserName" class="metin-alani" autocomplete="username" autocapitalize="none"
+               spellcheck="false" autofocus aria-describedby="@("kullanici-adi-hatasi" + formHatasi)"
+               aria-invalid="@Html.AlanHatali("UserName")" />
+        <span asp-validation-for="UserName" id="kullanici-adi-hatasi" class="alan-hatasi"></span>
+    </div>
+
+    <div class="alan">
+        <label asp-for="Password"></label>
+        <div class="sifre-kutusu">
+            <input asp-for="Password" class="metin-alani" autocomplete="current-password" value=""
+                   aria-describedby="@("sifre-hatasi" + formHatasi)" aria-invalid="@Html.AlanHatali("Password")" />
+            <button type="button" class="sifre-goster" aria-label="Şifreyi göster" aria-pressed="false"
+                    aria-controls="Password" data-sifre-goster hidden>
+                <span class="simge-acik">@Html.Raw(Simge.Goz)</span>
+                <span class="simge-gizli">@Html.Raw(Simge.GozKapali)</span>
+            </button>
+        </div>
+        <span asp-validation-for="Password" id="sifre-hatasi" class="alan-hatasi"></span>
+    </div>
+
+    <button type="submit" class="dugme dugme-ana dugme-tam">Giriş yap</button>
+</form>
+
+<p class="giris-alt"><a asp-page="/Account/SifremiUnuttum">Şifremi unuttum</a></p>

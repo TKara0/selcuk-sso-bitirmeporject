@@ -1,0 +1,38 @@
+{
+  "istemci": {
+    "clientId": "ornek-fakulte-uygulamasi",
+    "ad": "Örnek Fakülte Uygulaması",
+    "aciklama": "TekSifre kitiyle yazılmış örnek istemci; elle doğrulama içindir.",
+    "ikon": "clipboard-check",
+    "tur": "gizli",
+    "sir": "YER-TUTUCU-indir-ps1-gercek-sirri-uretir",
+    "anaSayfa": "http://localhost:5401",
+    "girisDonusAdresleri": ["http://localhost:5401/signin-oidc"],
+    "cikisDonusAdresleri": ["http://localhost:5401/signout-callback-oidc"],
+    "backchannelAdresi": "http://localhost:5401/api/auth/backchannel-logout",
+    "kapsamlar": "openid profile email roles kurum",
+    "izinliRoller": ["AkademikPersonel"]
+  },
+  "yeniRoller": [
+    { "kod": "OrnekYoneticisi", "ad": "Örnek Yöneticisi", "aciklama": "Örnek uygulamanın yönetici rolü." }
+  ],
+  "demoKullanicilar": [
+    {
+      "kullaniciAdi": "ornek.yonetici",
+      "ad": "Ela",
+      "soyad": "Toprak",
+      "unvan": "Dr. Öğr. Üyesi",
+      "tur": "AkademikPersonel",
+      "roller": ["AkademikPersonel", "OrnekYoneticisi"],
+      "bolum": "BM",
+      "personelNo": "9101"
+    }
+  ],
+  "test": {
+    "girisAdresi": "http://localhost:5401/api/auth/login?returnUrl=%2Fapi%2Fauth%2Fme",
+    "oturumAdresi": "http://localhost:5401/api/auth/me",
+    "cikis": { "adres": "http://localhost:5401/api/auth/logout", "yontem": "POST" },
+    "kullanici": "akademik1",
+    "izinsizKullanici": "231101001"
+  }
+}

@@ -133,3 +133,64 @@ geçme notu DD, İŞKUR aylık en fazla devam saati); gerekçe `SartKatalogu`'da
 **Denetim.** `BolumSartDegistirildi`, `BolumSartVarsayilanaDondu` (uygulama, anahtar, eski, yeni, bölüm, fakülte);
 reddedilen her işlem `BolumYonetimReddedildi` (`neden=`: bilinmeyen-uygulama, bilinmeyen-sart, sabit-sart,
 gecersiz-deger, cakisma).
+
+## TekSifre uyum modu (R21, tasarım notu)
+
+Amaç: fakülte grubundaki otomasyonlar TekSifre kitiyle (v0.3.2) yazıldıysa, yalnızca Authority'yi
+`https://localhost:5001` yaparak bu kimlik sunucusuna bağlanabilsin. Kitin test aracı (9 denetim) buna karşı geçmeli.
+Bizim sistemimiz bir kimlik sağlayıcıdır, otomasyon değildir; kit yalnızca sözleşmeyi öğrenmek için okundu, hiçbir
+dosyası depoya alınmadı (kit "tüm hakları saklıdır" lisanslı). Aşağıdaki tablo sözleşmenin **kendi sözlerimizle**
+özetidir; her satırın karşılığı yalnızca uyum modunda (`TekSifreUyum:Etkin=true`, yalnızca Development/Testing) açılır.
+
+### TekSifre sözleşmesi ve bizdeki karşılığı
+
+| Uç / claim / rol / form | TekSifre'nin beklediği | Bizde var mı | Ne değişiyor |
+|---|---|---|---|
+| Discovery | `/.well-known/openid-configuration`, `issuer` = `--teksifre` adresi (sondaki `/` yok sayılır) | Var | Değişmez (`https://localhost:5001/`) |
+| Authorize | `/connect/authorize`, code + PKCE S256, oturum yoksa tam olarak `/giris`'e 302 | Var; oturumsuz isteği `/Account/Login`'e yollar | Uyum modunda çerezin `LoginPath`'i `/giris` olur |
+| Tanı metinleri | Bilinmeyen client_id → 400 + "client_id gecersiz"; kayıtsız redirect_uri → 400 + "redirect_uri kayitli degil" | Yok (OpenIddict `invalid_client`/`invalid_request` JSON/sayfası) | Uyum modunda iki ayrı 400 yanıtı, yalnızca bu iki durumda |
+| Giriş sayfası | `GET /giris`, form `id="girisFormu"` → `POST /giris`, alanlar `UserName`, `Password`, antiforgery gizli alanı, başarıda 3xx, 2FA gerekirse `/giris/dogrulama`'ya 3xx | `/Account/Login` (alanlar `Input.KullaniciAdi`/`Input.Sifre`) | Yeni `/giris` (mevcut `LoginModel`'i türetir: kurumsal giriş, kilit, istek sınırı, denetim aynı); `/giris/dogrulama` mevcut 2FA ekranına yönlendirir |
+| Oturum sayfası | `GET /hesabim` oturum açıkken 200, `/cikis`'e POST eden form içerir; oturum yoksa 200 değil | `/Account/Hesabim` ve `/` (çıkış formu yok, `/connect/logout`) | Yeni `/hesabim` (oturum açıkken Uygulamalarım içeriği + `/cikis` formu; oturumsuzken `/giris`'e 302) |
+| Çıkış | `POST /cikis` TekSifre oturumunu kapatır, tüm istemcilere Back-Channel Logout, 3xx, antiforgery | `POST /connect/logout` (onay sayfası + aynı iş) | Yeni `/cikis` (aynı çıkış işlemi paylaşılır) |
+| End-session | `id_token_hint` ile onaysız çıkış, kayıtlı `post_logout_redirect_uri`'ye dönüş; onay sayfası kalırsa form `id="cikisOnayFormu"` | `/connect/logout` her zaman onay sayfası gösterir | Uyum modunda, TekSifre istemcisinin `id_token_hint`'li isteği onaysız çıkar; onay sayfası formu `cikisOnayFormu` kimliği alır |
+| Onay (consent) | Onay yok; varsa form `id="onayFormu"`, düğme `karar=izin` | Gizli istemciler `Explicit` onay ister | TekSifre istemcileri `ConsentTypes.Implicit` ile kaydedilir (onay sayfası hiç açılmaz) |
+| form_post | Desteklenirse otomatik form `id="oidcFormPost"` | `response_mode` yalnızca query destekleniyor | Eklenmeyecek (CSP gevşetilmez); durum raporda |
+| Back-Channel Logout | `logout_token`: RS256 + `kid` (JWKS'te), `typ` `logout+jwt`/`JWT`, `iss`, `aud`=client_id, `exp`, `iat` (gelecekte değil), `jti`, `events`, `nonce` yok, `sid` veya `sub` | Var, hepsini sağlıyor | Değişmez; yalnızca `http://localhost` adreslerine gönderim izni (aşağıda) |
+| Kapsamlar | `openid profile email roles kurum` | `kurum` yok, diğerleri var | `kurum` yalnızca uyum modunda kaydedilir; `roles` zaten var |
+| id_token / userinfo claim'leri | `sub`, `sid`(id_token), `name`, `given_name`, `family_name`, `preferred_username`, `email`, `email_verified`, `role` (dizi), `user_type`, `title`, `student_no`, `personnel_no`, `department` (bölüm ADI) | Kısmen (`name`, `preferred_username`, `email`, `role`, `fakulte`, `bolum`, `ogrenci_no`, `sicil`) | Yalnızca TekSifre istemcileri için tam küme; mevcut 14 istemcinin token'ı değişmez |
+| Roller | Yalnızca kullanıcı türü (`Ogrenci`/`AkademikPersonel`/`IdariPersonel`), `BolumBaskani`, `<X>Yoneticisi`; `SistemYoneticisi` uygulama erişimi vermez | Rol kataloğu 15 rol (komisyon, kurul, danışman… dahil) | Katalog değişmez. TekSifre rolleri istemciye türetilerek verilir; katalogdaki komisyon/kurul/danışman/sekreter rolleri sızmaz; yalnızca TekSifre'de olan roller kullanıcı claim'i (`teksifre_rol`) olarak saklanır |
+| Erişim reddi | Yetkisiz kullanıcıda authorize, kendi kaynağımızda 403 + "erişim yok" ekranıyla biter, istemciye dönülmez | `access_denied` ile istemciye döner | TekSifre istemcilerinde 403 sayfası (mevcut `_ErisimReddedildi` görünümü) |
+| İstemci kaydı | `teksifre-istemci.json` (yerel kayıt) | Yok | Yeni okuyucu/doğrulayıcı + OpenIddict'e idempotent upsert (`kaynak=teksifre-istemci`) |
+| Demo kullanıcılar | `yonetici`, `231101001`, `231101002`, `akademik1`, `idari1`, `baskan1` (aynı parola) | Yok | Yalnızca Development'ta, parola `TekSifreUyum:DemoParola` (user-secrets) varsa oluşturulur |
+
+### Kararlar
+
+- **Kapalıyken hiçbir şey değişmez.** `TekSifreUyum:Etkin` varsayılan `false`; kapalıyken `/giris`, `/giris/dogrulama`,
+  `/hesabim`, `/cikis` 404 döner (Razor sayfa yolları seçicilerden çıkarılır), `kurum` kapsamı kayıtlı değildir, mevcut
+  istemcilerin token içeriği aynıdır. `Etkin=true` yalnızca Development ve Testing ortamlarında kabul edilir; başka
+  ortamda uygulama açılışta Türkçe hatayla durur (KurumsalHesap `TestApi` kuralıyla aynı).
+- **Adres ve çerez gevşemez.** Kimlik sunucusu adresi, https ve `Secure` çerez aynı kalır. Tek gevşetme: uyum modunda
+  istemci dönüş ve Back-Channel adresleri için `http://localhost` (ve 127.0.0.1) kabul edilir; kitin örnek dosyaları
+  `http://localhost:<port>` kullanır ve "yalnızca Authority değişsin" hedefi buna bağlıdır. Adres yalnızca yerel makineye
+  gider ve dosyada tek tek kayıtlıdır (redirect_uri birebir eşleşir); localhost dışı adresler okuyucuda reddedilir.
+- **Sır yok.** `DemoParola` ve istemci sırları dosyaya yazılmaz; demo parola user-secrets'ta, istemci sırrı yerel
+  git dışı `teksifre-istemci.json`'dadır (OpenIddict kendi özetiyle saklar).
+- **Dosyadan çıkarılan istemci silinmez.** Açılışta yalnızca verilen dosyalardaki istemciler eklenir veya güncellenir.
+  Daha önce bir dosyadan gelmiş (`kaynak=teksifre-istemci`) ama bu açılışta verilmeyen istemci olduğu gibi kalır:
+  farklı gruplar farklı dosyalarla sırayla açılabilir ve bir açılış diğerinin kaydını (yetkilendirmeleri, token'ları)
+  sessizce silmemelidir. Kaldırmak isteyen yerel veritabanını sıfırlar. Uyum modu kapalıyken kayıtlar hiç
+  okunmaz ve değişmez.
+- **Kapsamda kalan kararlar (uygulama sonucu).** (1) `form_post` yanıt kipi uyum modunda ilan edilmez ve kaldırılır:
+  OpenIddict'in otomatik formu satır içi betik ister, CSP gevşetilmez; kit `query` kullanır. (2) `corsKaynaklari`
+  dosyada kabul edilir ama uygulanmaz (CORS genişletilmedi; açılışta uyarı). (3) TekSifre rolleri katalogdan **türetilir**
+  (`TekSifreRolleri.Hesapla`): `ogrenci`→`Ogrenci`, `akademisyen`→`AkademikPersonel`, `personel`→`IdariPersonel`,
+  `bolum_baskani`→`BolumBaskani`; danışman, komisyon, kurul, sekreter ve İŞKUR rolleri TekSifre istemcisine gitmez
+  (TekSifre onları uygulamanın içinde tutar, biz kimlik sunucusunda; fark belgelendi). `yeniRoller` kullanıcı claim'i
+  `teksifre_rol` olarak saklanır; `SistemYoneticisi` yalnızca `yonetici` hesabındadır ve hiçbir `izinliRoller`'e girmez.
+  (4) Yetkisiz kullanıcı TekSifre istemcisinde 403 sayfası görür; mevcut 14 istemci `access_denied` ile dönmeye devam
+  eder. (5) Uyum ayarı `Program.cs`'te tembel okunur: `AddServer` gecikmesiz çalıştığı için mod `Configure` içinde, yapılandırma
+  kaynakları tamamlandıktan sonra okunur (testlerde fabrika ayarlarının ulaşması için de gerekir). (6) `/giris` mevcut
+  `LoginModel`'i türetir (kurumsal giriş, kilit, istek sınırı, denetim aynı; yalnızca `OnPostAsync` `virtual`
+  yapıldı); çıkış işlemi `OturumKapatici`'ya çıkarıldı ve `/connect/logout` ile `/cikis` paylaşır (davranış aynı).
+  (7) `email_verified` JSON boolean'dır; yetkilendirme kodundaki kimlik bu claim'i zaten taşıdığı için token anında
+  önce silinip yeniden yazılır (aksi hâlde iki değer dizi olurdu). Belge: [teksifre-uyumu.md](teksifre-uyumu.md).

@@ -1,0 +1,5 @@
+# İndirilen kit dosyaları (paket ve test aracı) ve yerel sır içeren dosya depoya girmez.
+indirilenler/
+teksifre-istemci.json
+bin/
+obj/

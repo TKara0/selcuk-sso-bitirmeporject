@@ -13,6 +13,12 @@
         .Where(p => p.Key != "prompt")
         .Append(KeyValuePair.Create("prompt", new StringValues(string.Join(' ', promptlar)))));
 }
+@if (Model.ErisimYok)
+{
+    ViewData["Title"] = "Erişim reddedildi";
+    <partial name="_ErisimReddedildi" />
+    return;
+}
 <p class="ust-not">Erişim izni</p>
 <h1>@Model.UygulamaAdi</h1>
 <p class="giris-metni">Bu uygulama şunlara erişmek istiyor:</p>

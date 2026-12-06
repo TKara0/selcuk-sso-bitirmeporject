@@ -8,6 +8,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Server;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Oidc;
+using Selcuk.Identity.TekSifre;
 using Selcuk.Identity.Yonetim;
 
 namespace Selcuk.Identity.Pages;
@@ -35,7 +36,7 @@ public class IndexModel(
         public string SimgeMetni => Simge ?? BasHarfler(Ad);
 
         /// <summary>Kart bir bölüm otomasyonuna ait (temsili ekran notu için).</summary>
-        public bool Otomasyon => Istemciler.OtomasyonMu(IstemciKimligi);
+        public bool Otomasyon => Grup != TekSifreBaslangici.GrupFakulte && Istemciler.OtomasyonMu(IstemciKimligi);
     }
 
     /// <summary>Bir grup başlığı ve kullanıcının o gruptaki kartları (en az bir kart).</summary>
@@ -79,6 +80,8 @@ public class IndexModel(
         var user = await userManager.GetUserAsync(User)
             ?? throw new InvalidOperationException("Oturumdaki kullanıcı bulunamadı.");
         var roller = await userManager.GetRolesAsync(user);
+        // TekSifre istemcilerinde izinliRoller TekSifre rol adlarıdır (yalnızca uyum modunda böyle istemci vardır).
+        var tekSifreRolleri = TekSifreRolleri.Hesapla(roller, await userManager.GetClaimsAsync(user));
         BolumBaskani = await baskanlik.GuncelBaskanMiAsync(user);
         Ad = string.IsNullOrWhiteSpace(user.AdSoyad) ? user.UserName ?? string.Empty : user.AdSoyad;
 
@@ -86,7 +89,9 @@ public class IndexModel(
         {
             var ozellikler = await applicationManager.GetPropertiesAsync(uygulama, HttpContext.RequestAborted);
             if (!ozellikler.TryGetValue(Istemciler.ClientUriOzelligi, out var anaSayfa)
-                || !IstemciErisimi.Izinli(ozellikler, user.UserName, roller))
+                || !(TekSifreBaslangici.TekSifreIstemcisi(ozellikler)
+                    ? IstemciErisimi.TekSifreIzinli(ozellikler, tekSifreRolleri)
+                    : IstemciErisimi.Izinli(ozellikler, user.UserName, roller)))
             {
                 continue;
             }
@@ -120,7 +125,7 @@ public class IndexModel(
         });
 
         // Gruplar tanım sırasıyla, kartı olmayanlar atlanır; grubu olmayanlar en sonda "Diğer" altında.
-        foreach (var baslik in Istemciler.Gruplar.Append(Istemciler.GrupDiger))
+        foreach (var baslik in Istemciler.Gruplar.Append(TekSifreBaslangici.GrupFakulte).Append(Istemciler.GrupDiger))
         {
             var kartlar = Uygulamalar.Where(k => (k.Grup ?? Istemciler.GrupDiger) == baslik).ToList();
             if (kartlar.Count > 0)
@@ -132,7 +137,7 @@ public class IndexModel(
 
     /// <summary>İstemci kaydındaki grup: yalnızca tanımlı gruplardan biri; başka değer yok sayılır ("Diğer").</summary>
     public static string? GecerliGrup(string? grup) =>
-        grup is not null && Istemciler.Gruplar.Contains(grup, StringComparer.Ordinal) ? grup : null;
+        grup is not null && (Istemciler.Gruplar.Contains(grup, StringComparer.Ordinal) || grup == TekSifreBaslangici.GrupFakulte) ? grup : null;
 
     // Grup içi sıra: Istemciler.KartSirasi; listede olmayanlar sonda (ada göre).
     private static int KartSirasi(UygulamaKarti kart)

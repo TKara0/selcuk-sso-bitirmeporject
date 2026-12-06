@@ -55,7 +55,7 @@ public class LoginModel(
     {
     }
 
-    public async Task<IActionResult> OnPostAsync()
+    public virtual async Task<IActionResult> OnPostAsync()
     {
         if (!ModelState.IsValid)
         {

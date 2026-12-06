@@ -238,6 +238,34 @@ public sealed partial class StartPyTutarlilikTests
         Assert.Contains("\"git\", \"check-ignore\"", File.ReadAllText(Path.Combine(kok, "start.py")));
     }
 
+    /// <summary>
+    /// start.py'nin TekSifre demo hesap listesi koddaki yerleşik hesaplarla aynıdır; --teksifre bayrağı run-all.ps1'e
+    /// -TekSifreIstemci olarak geçer ve TEST_KULLANICILARI.md'ye yalnızca kullanıcı adları yazılır (parola yok).
+    /// </summary>
+    [Fact]
+    public void Start_py_TekSifre_demo_hesaplari_ve_bayragi_kodla_tutarlidir()
+    {
+        var kok = DepoKoku();
+        var py = File.ReadAllText(Path.Combine(kok, "start.py"));
+
+        var eslesme = Regex.Match(py, @"TEKSIFRE_DEMO_KULLANICILARI = \(([^)]*)\)");
+        Assert.True(eslesme.Success, "start.py'de TEKSIFRE_DEMO_KULLANICILARI bulunamadı.");
+        Assert.Equal(TekSifre.TekSifreBaslangici.YerlesikKullaniciAdlari.Order(), Liste(eslesme.Groups[1].Value).Order());
+        Assert.Contains("TekSifreUyum:DemoParola", py);
+        Assert.Contains("\"-TekSifreIstemci\"", py);
+        Assert.Contains("--teksifre", py);
+
+        var runAll = File.ReadAllText(Path.Combine(kok, "scripts", "run-all.ps1"));
+        Assert.Contains("[string] $TekSifreIstemci", runAll);
+        Assert.Contains("--istemci", runAll);
+
+        // Satır yalnızca bayrakla eklenir ve parola içermez: metni üreten işlev yalnızca kullanıcı adlarını yazar.
+        var satir = Regex.Match(py, @"satirlar \+= \[""""?, ""TekSifre demo hesapları: "".*?\]", RegexOptions.Singleline);
+        Assert.True(satir.Success, "TEST_KULLANICILARI.md TekSifre satırı bulunamadı.");
+        Assert.DoesNotContain("secrets_oku", satir.Value);
+        Assert.DoesNotContain("sirlar", satir.Value);
+    }
+
     private static (int Kod, string Cikti) Git(string kok, params string[] argumanlar)
     {
         var bilgi = new ProcessStartInfo("git", argumanlar) { WorkingDirectory = kok, RedirectStandardOutput = true };

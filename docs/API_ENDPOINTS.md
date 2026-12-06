@@ -27,6 +27,22 @@ kapsamı alabildiği `Data/Istemciler.cs`'te. Token ömürleri: access 15 dk, re
 sayfaları IP + sayfa başına dakikada 10 POST (aşılırsa 429). Giriş alanı kullanıcı adı veya üniversite e-postası kabul
 eder; e-posta yalnızca `KurumsalHesap:Mod=TestApi` iken kurumsal yola gider.
 
+### TekSifre uyum modu uçları (R21; yalnızca `TekSifreUyum:Etkin=true`, Development)
+
+Kapalıyken hepsi 404. Ayrıntı [teksifre-uyumu.md](teksifre-uyumu.md).
+
+| Uç | Method | Amaç | Notlar |
+|---|---|---|---|
+| `/giris` | GET/POST | TekSifre giriş formu (`girisFormu`; `UserName`, `Password`, antiforgery) | Başarıda 3xx; mevcut `LoginModel` mantığı (kurumsal giriş, kilit, istek sınırı 10/dk, denetim); 2FA açıksa `/giris/dogrulama` |
+| `/giris/dogrulama` | GET | 2FA ikinci adımına yönlendirme | Mevcut `/Account/IkiAdim`'e 302 |
+| `/hesabim` | GET | Oturum açıkken 200 (Uygulamalarım içeriği + `/cikis` formu) | Oturumsuzken `/giris`'e 302; `no-store` |
+| `/cikis` | POST | Oturumu kapatır, Back-Channel Logout gönderir, token'ları iptal eder | Antiforgery zorunlu (belirteçsiz 400); GET oturumu kapatmaz (`/hesabim`'e 302) |
+| `/connect/authorize` | GET | Oturumsuzsa `/giris`; yetkisiz kullanıcıda 403 "erişim yok" sayfası | Bilinmeyen `client_id` → 400 "client_id gecersiz", kayıtsız `redirect_uri` → 400 "redirect_uri kayitli degil" |
+| `/connect/logout` | GET | TekSifre istemcisinin geçerli `id_token_hint`'i ve aynı kullanıcıyla onaysız çıkış | Diğer isteklerde onay sayfası (form `cikisOnayFormu`) |
+
+Ek kapsam `kurum`; TekSifre istemcilerine ek claim'ler: `given_name`, `family_name`, `email_verified`, `user_type`, `title`,
+`student_no`, `personnel_no`, `department`; `role` JSON dizisi. `response_mode=form_post` ilan edilmez.
+
 ### Bölüm yönetimi (`/Yonetim/Bolum`)
 
 Oturum + `BolumBaskani` politikası (her istekte: güncel başkanlık, dolu `Bolum`, en çok 15 dk `auth_time`). Başkan

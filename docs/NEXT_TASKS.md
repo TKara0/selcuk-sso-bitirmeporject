@@ -17,7 +17,8 @@ Kaynak: README > Yapılacaklar, tehdit modeli, mimari.md. Öncelikler koddan/bel
 | Öğrenci test hesabıyla kurumsal girişi gerçek API'de doğrulama | P2 | Bekliyor | Öğrenci test şifresi (hocadan) | R24 |
 | R19: Bölüm yönetimi, görev ve komisyon atama | P1 | Tamamlandı (2026-12-04; `/Yonetim/Bolum`) | `roller.md` | R34-R36 |
 | R20: bölüm başkanının kendi bölümü için otomasyon şart değerlerini yönetmesi | P1 | Tamamlandı (2026-12-06; `/Yonetim/Bolum/Sartlar`) | `DECISIONS.md`, tehdit modeli E11-E12 | R37 (önbellek süresi kadar gecikme: varsayılan 5 dk, Development'ta 15 sn; R20b ile Mock modunda da okunur) |
-| **R21**: bölüm başkanının uygulama erişimini yönetmesi (kendi bölümü) | P1 (sıradaki) | Planlı, yapılmadı | `Oidc/IstemciErisimi` (`izinliRoller`, `izinliKullaniciAdlari`), R19 altyapısı | Yetki yükseltme; bölüm dışına etki etmemeli; migration |
+| R21: TekSifre uyum modu (kit istemcileri yalnızca Authority değiştirerek bağlanır) | P1 | Tamamlandı (2026-12-07; `docs/teksifre-uyumu.md`; kit aracı 9/9) | `docs/DECISIONS.md` | R38, R39 |
+| **R22**: bölüm başkanının uygulama erişimini yönetmesi (kendi bölümü) | P1 (sıradaki) | Planlı, yapılmadı | `Oidc/IstemciErisimi` (`izinliRoller`, `izinliKullaniciAdlari`), R19 altyapısı | Yetki yükseltme; bölüm dışına etki etmemeli; migration |
 | Genel yönetim paneli (kullanıcı, istemci, denetim görüntüleme) | P2 | Planlı | Rol modeli (`Selcuk.Roller`) hazır | R5; kapsam büyük |
 | Otomasyon API'leri (11 otomasyonun hepsi: Staj, İntibak, Etik Kurul, Mezuniyet, Bölüm Kurul Karar, Öğrenci Danışmanlık, İŞKUR, MÜDEK, Lisans Projeleri, Sınav Başarısı Analizi, ÇAP-Yandal) | P2 | Planlı | `api-sozlesmeleri/`, `<ad>.oku/.yaz` kapsamları | Gerçek veri/KVKK |
 | Planlı otomasyonlar: Öğrenci Danışmanlık 5306, İŞKUR 5307, MÜDEK 5308, Sınav Başarısı Analizi 5310 | P2 | Tamamlandı (temsili ekran, Mock veri; 11 otomasyonun hepsi hazır) | `otomasyon-sablonu.md` kontrol listesi | – |

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using OpenIddict.Abstractions;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
+using Selcuk.Identity.TekSifre;
 
 namespace Selcuk.Identity.Oidc;
 
@@ -23,7 +24,22 @@ public sealed class IstemciErisimi(
     public async Task<bool> IzinliMiAsync(object uygulama, ApplicationUser user, CancellationToken cancellationToken = default)
     {
         var ozellikler = await applicationManager.GetPropertiesAsync(uygulama, cancellationToken);
+        if (TekSifreBaslangici.TekSifreIstemcisi(ozellikler))
+        {
+            // TekSifre istemcisinde izinliRoller TekSifre rol adlarıdır (Ogrenci, BolumBaskani, ...); kataloğumuzdaki
+            // komisyon/kurul rolleri sayılmaz.
+            return TekSifreIzinli(ozellikler, TekSifreRolleri.Hesapla(
+                await userManager.GetRolesAsync(user), await userManager.GetClaimsAsync(user)));
+        }
+
         return Izinli(ozellikler, user.UserName, await userManager.GetRolesAsync(user));
+    }
+
+    /// <summary>TekSifre istemcisi için: izinliRoller boşsa herkes, doluysa TekSifre rollerinden en az biri listede (harf duyarsız).</summary>
+    public static bool TekSifreIzinli(ImmutableDictionary<string, JsonElement> ozellikler, IEnumerable<string> tekSifreRolleri)
+    {
+        var izinliRoller = Liste(ozellikler, Istemciler.IzinliRollerOzelligi);
+        return izinliRoller is { Count: 0 } || (izinliRoller is not null && tekSifreRolleri.Any(izinliRoller.Contains));
     }
 
     /// <summary>İzin yoksa denetim kaydına "İstemciye erişim reddedildi" yazar (client_id ile).</summary>

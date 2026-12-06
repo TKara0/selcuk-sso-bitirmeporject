@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
 using Selcuk.Identity.Data;
+using Selcuk.Identity.TekSifre;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace Selcuk.Identity.Oidc;
@@ -95,6 +96,29 @@ public static class OidcKimlik
             case Claims.Subject:
                 yield return Destinations.AccessToken;
                 yield return Destinations.IdentityToken;
+                yield break;
+
+            // TekSifre istemcilerine özgü claim'ler (TekSifreRolleri): diğer istemcilerin kimliğine hiç eklenmez.
+            case TekSifreRolleri.GivenName or TekSifreRolleri.FamilyName:
+                if (claim.Subject!.HasScope(Scopes.Profile))
+                {
+                    yield return Destinations.IdentityToken;
+                }
+                yield break;
+
+            case TekSifreRolleri.EmailVerified:
+                if (claim.Subject!.HasScope(Scopes.Email))
+                {
+                    yield return Destinations.IdentityToken;
+                }
+                yield break;
+
+            case TekSifreRolleri.UserType or TekSifreRolleri.Title or TekSifreRolleri.StudentNo
+                or TekSifreRolleri.PersonnelNo or TekSifreRolleri.Department:
+                if (claim.Subject!.HasScope(TekSifreRolleri.KurumKapsami))
+                {
+                    yield return Destinations.IdentityToken;
+                }
                 yield break;
 
             case Claims.Name or Claims.PreferredUsername or FakulteClaim or BolumClaim or SicilClaim or OgrenciNoClaim:

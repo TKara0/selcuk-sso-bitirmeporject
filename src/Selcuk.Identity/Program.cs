@@ -13,10 +13,18 @@ using Selcuk.Identity.Eposta;
 using Selcuk.Identity.Hesap;
 using Selcuk.Identity.Kurumsal;
 using Selcuk.Identity.Oidc;
+using Selcuk.Identity.TekSifre;
 using Selcuk.Identity.Yonetim;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// TekSifre uyum modu (varsayılan kapalı; yalnızca Development/Testing): ayarlar ve istemci dosyaları ilk kullanımda
+// (yapılandırma kaynakları tamamlandıktan sonra, en geç uygulama kurulurken) okunur; hatalıysa uygulama açılmaz.
+// Kapalıyken aşağıdaki hiçbir ek uygulanmaz.
+var tekSifre = new Lazy<TekSifreYapilandirmasi>(
+    () => TekSifreYapilandirmasi.Oku(builder.Configuration, builder.Environment, args));
+builder.Services.AddSingleton(_ => tekSifre.Value);
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
@@ -75,7 +83,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.ExpireTimeSpan = oturumSuresi;
     options.SlidingExpiration = true;
-    options.LoginPath = "/Account/Login";
+    // TekSifre sözleşmesi: oturumsuz authorize isteği tam olarak /giris'e yönlenir (yalnızca uyum modunda).
+    options.LoginPath = tekSifre.Value.Etkin ? "/giris" : "/Account/Login";
     options.LogoutPath = "/connect/logout";
     options.AccessDeniedPath = "/Account/AccessDenied";
     // Her oturuma bir oturum kimliği (sid) verilir; id_token'a ve Back-Channel Logout'a girer.
@@ -92,6 +101,7 @@ builder.Services.AddHttpClient(BackChannelLogoutGonderici.HttpIstemciAdi,
     client => client.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddScoped<BackChannelLogoutGonderici>();
 builder.Services.AddScoped<IstemciErisimi>();
+builder.Services.AddScoped<OturumKapatici>();
 builder.Services.AddScoped<TokenIptali>();
 builder.Services.AddScoped<YenilemeUstSiniri>();
 
@@ -233,6 +243,56 @@ builder.Services.AddOpenIddict()
             OidcKimlik.FakulteClaim, OidcKimlik.BolumClaim, OidcKimlik.SicilClaim, OidcKimlik.OgrenciNoClaim,
             OidcKimlik.SidClaim, Claims.AuthenticationMethodReference);
 
+        // TekSifre uyum modu: "kurum" kapsamı ve TekSifre claim'leri (yalnızca TekSifre istemcilerine verilir). AddServer
+        // gecikmesiz çalıştığı için mod, yapılandırma tamamlandıktan sonra çalışan Configure içinde okunur.
+        options.Configure(server =>
+        {
+            if (!tekSifre.Value.Etkin)
+            {
+                return;
+            }
+
+            server.Scopes.Add(TekSifreRolleri.KurumKapsami);
+            foreach (var claim in new[]
+            {
+                TekSifreRolleri.GivenName, TekSifreRolleri.FamilyName, TekSifreRolleri.EmailVerified, TekSifreRolleri.UserType,
+                TekSifreRolleri.Title, TekSifreRolleri.StudentNo, TekSifreRolleri.PersonnelNo, TekSifreRolleri.Department,
+            })
+            {
+                server.Claims.Add(claim);
+            }
+
+            // form_post yanıtı OpenIddict'te satır içi betikle otomatik gönderilir; CSP (satır içi betik yok, gevşetilmez)
+            // bunu engeller. Kit paketi de query kullanır; bu modda yalnızca query ve fragment kalır.
+            server.ResponseModes.Remove(ResponseModes.FormPost);
+        });
+
+        // Tanı metinleri (TekSifre sözleşmesi, yalnızca uyum modunda): bilinmeyen istemci ve kayıtsız dönüş adresi ayrı,
+        // okunur 400 yanıtı verir. Mod kapalıyken işleyici hiçbir şeyi değiştirmez.
+        options.AddEventHandler<OpenIddictServerEvents.ApplyAuthorizationResponseContext>(handler =>
+            handler.UseInlineHandler(context =>
+            {
+                if (!tekSifre.Value.Etkin)
+                {
+                    return default;
+                }
+
+                var aciklama = context.Response.ErrorDescription;
+                if (context.Response.Error == Errors.InvalidClient
+                    || (context.Response.Error == Errors.InvalidRequest
+                        && aciklama?.Contains("'client_id' is invalid", StringComparison.Ordinal) == true))
+                {
+                    context.Response.ErrorDescription = "client_id gecersiz";
+                }
+                else if (context.Response.Error == Errors.InvalidRequest
+                    && aciklama?.Contains("'redirect_uri' is not valid", StringComparison.Ordinal) == true)
+                {
+                    context.Response.ErrorDescription = "redirect_uri kayitli degil";
+                }
+
+                return default;
+            }));
+
         // OIDC Back-Channel Logout 1.0 desteği discovery'de ilan edilir (gönderim: BackChannelLogoutGonderici).
         options.AddEventHandler<OpenIddictServerEvents.HandleConfigurationRequestContext>(handler =>
             handler.UseInlineHandler(context =>
@@ -266,10 +326,13 @@ builder.Services.AddOpenIddict()
                 return default;
             }));
 
-        static bool HttpAdresiUygun(string? adres) =>
+        // TekSifre uyum modunda kitin örnek dosyalarındaki http://localhost adresleri de kabul edilir (adres yine
+        // istemci kaydında birebir eşleşmelidir; kayıt yalnızca yerel makine adreslerini içerir).
+        bool HttpAdresiUygun(string? adres) =>
             !Uri.TryCreate(adres, UriKind.Absolute, out var uri)
             || uri.Scheme != Uri.UriSchemeHttp
-            || Istemciler.HttpLoopbackMi(uri);
+            || Istemciler.HttpLoopbackMi(uri)
+            || (tekSifre.Value.Etkin && uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase));
 
         if (builder.Environment.IsDevelopment())
         {
@@ -303,10 +366,25 @@ builder.Services.AddOpenIddict()
         options.UseAspNetCore();
     });
 
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages().AddRazorPagesOptions(options =>
+{
+    // TekSifre uyum modu kapalıyken /giris, /giris/dogrulama, /hesabim ve /cikis yoktur (404).
+    if (!tekSifre.Value.Etkin)
+    {
+        options.Conventions.AddFolderRouteModelConvention("/Uyum", model => model.Selectors.Clear());
+    }
+});
 builder.Services.AddHostedService<BaslangicVerisi>();
+// BaslangicVerisi'nden sonra: roller ve kapsamlar hazırken TekSifre istemcilerini ve demo kullanıcıları ekler (kapalıysa boş).
+builder.Services.AddHostedService<TekSifreBaslangici>();
 
 var app = builder.Build();
+
+if (tekSifre.Value.Etkin)
+{
+    app.Logger.LogWarning("TekSifre uyum modu AÇIK ({Dosya} istemci dosyası): yalnızca yerel geliştirme içindir.",
+        tekSifre.Value.Dosyalar.Count);
+}
 
 // Fail fast: HMAC anahtarı eksik veya geçersizse ilk istekte değil, açılışta dur.
 app.Services.GetRequiredService<AnahtarliOzet>();

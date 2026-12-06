@@ -11,6 +11,7 @@ using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Hesap;
 using Selcuk.Identity.Oidc;
+using Selcuk.Identity.TekSifre;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace Selcuk.Identity.Pages.Connect;
@@ -36,6 +37,12 @@ public class AuthorizeModel(
     public const string IzinYokAciklamasi = "Bu uygulamaya erişim izniniz yok.";
 
     public string UygulamaAdi { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// TekSifre istemcisinde erişim izni olmayan kullanıcı: istemciye dönülmez, bu kaynakta 403 ve "erişim reddedildi"
+    /// ekranı gösterilir (TekSifre sözleşmesi). Diğer istemcilerde bu değer hiç true olmaz.
+    /// </summary>
+    public bool ErisimYok { get; private set; }
 
     public IReadOnlyList<string> Kapsamlar { get; private set; } = [];
 
@@ -83,7 +90,7 @@ public class AuthorizeModel(
         var application = await UygulamaAsync(request);
         if (!await istemciErisimi.IzinliMiAsync(application, user, "authorize"))
         {
-            return Reddet(Errors.AccessDenied, IzinYokAciklamasi);
+            return await IzinsizAsync(application);
         }
 
         // Rolü iki aşamalı doğrulama gerektiren kullanıcı kurulumu bitirmeden kod alamaz; kurulumdan sonra bu isteğe döner.
@@ -149,7 +156,7 @@ public class AuthorizeModel(
         var application = await UygulamaAsync(request);
         if (!await istemciErisimi.IzinliMiAsync(application, user, "authorize"))
         {
-            return Reddet(Errors.AccessDenied, IzinYokAciklamasi);
+            return await IzinsizAsync(application);
         }
 
         // Kurulumu bitmemiş zorunlu 2FA kullanıcısı onay formunu doğrudan gönderse de kod alamaz.
@@ -190,6 +197,12 @@ public class AuthorizeModel(
     {
         var identity = OidcKimlik.YeniKimlik();
         await OidcKimlik.KullaniciClaimleriniEkleAsync(identity, user, userManager);
+        // TekSifre istemcisine TekSifre rolleri ve claim'leri verilir (diğer istemcilerin kimliği değişmez).
+        if (TekSifreBaslangici.TekSifreIstemcisi(await applicationManager.GetPropertiesAsync(application)))
+        {
+            await TekSifreRolleri.KimligiHazirlaAsync(identity, user, userManager);
+        }
+
         // Kimlik sunucusu oturumu: aynı oturumdan giriş yapılan tüm istemcilere aynı sid verilir.
         identity.SetClaim(OidcKimlik.SidClaim, oturum.FindFirst(OidcKimlik.SidClaim)?.Value);
         // Kullanıcının bu oturumda nasıl doğrulandığı (RFC 8176): ["pwd"] veya ["pwd", "mfa"].
@@ -216,6 +229,19 @@ public class AuthorizeModel(
         identity.SetDestinations(OidcKimlik.Hedefler);
 
         return SignIn(new ClaimsPrincipal(identity), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+    }
+
+    /// <summary>İzinsiz kullanıcı: TekSifre istemcisinde 403 sayfası, diğerlerinde istemciye access_denied.</summary>
+    private async Task<IActionResult> IzinsizAsync(object application)
+    {
+        if (TekSifreBaslangici.TekSifreIstemcisi(await applicationManager.GetPropertiesAsync(application)))
+        {
+            ErisimYok = true;
+            Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Page();
+        }
+
+        return Reddet(Errors.AccessDenied, IzinYokAciklamasi);
     }
 
     private static bool CokFaktorlu(ClaimsPrincipal oturum) =>

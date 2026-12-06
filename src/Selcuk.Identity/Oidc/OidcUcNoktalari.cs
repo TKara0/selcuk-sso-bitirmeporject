@@ -8,6 +8,7 @@ using OpenIddict.Server.AspNetCore;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.Hesap;
+using Selcuk.Identity.TekSifre;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace Selcuk.Identity.Oidc;
@@ -101,6 +102,12 @@ public static class OidcUcNoktalari
             authenticationType: result.Principal.Identity?.AuthenticationType,
             nameType: Claims.Name, roleType: Claims.Role);
         await OidcKimlik.KullaniciClaimleriniEkleAsync(identity, user, userManager);
+        // TekSifre istemcisine TekSifre rolleri ve claim'leri verilir (diğer 14 istemcinin token'ı değişmez).
+        if (TekSifreBaslangici.TekSifreIstemcisi(await applicationManager.GetPropertiesAsync(uygulama)))
+        {
+            await TekSifreRolleri.KimligiHazirlaAsync(identity, user, userManager);
+        }
+
         // amr koddan okunurken dizi ayrı claim'lere bölünebilir; id_token'da yine JSON dizisi olsun.
         if (OidcKimlik.AmrOku(identity).ToList() is { Count: > 0 } amr)
         {
@@ -141,7 +148,8 @@ public static class OidcUcNoktalari
         await db.SaveChangesAsync();
     }
 
-    private static async Task<IResult> UserInfoAsync(HttpContext context, UserManager<ApplicationUser> userManager)
+    private static async Task<IResult> UserInfoAsync(HttpContext context, UserManager<ApplicationUser> userManager,
+        IOpenIddictApplicationManager applicationManager)
     {
         var result = await context.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
         var principal = result.Principal;
@@ -192,6 +200,14 @@ public static class OidcUcNoktalari
         if (principal.HasScope(Scopes.Roles))
         {
             claims[Claims.Role] = await userManager.GetRolesAsync(user);
+        }
+
+        // TekSifre istemcisi: aynı bilgiler TekSifre biçiminde (roller, given_name, department, ...).
+        var istemciKimligi = principal.GetPresenters().FirstOrDefault();
+        if (istemciKimligi is not null && await applicationManager.FindByClientIdAsync(istemciKimligi) is { } uygulama
+            && TekSifreBaslangici.TekSifreIstemcisi(await applicationManager.GetPropertiesAsync(uygulama)))
+        {
+            await TekSifreRolleri.BilgiEkleAsync(claims, principal, user, userManager);
         }
 
         return Results.Ok(claims);

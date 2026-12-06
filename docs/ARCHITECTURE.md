@@ -45,6 +45,7 @@ Otomasyon.X → Otomasyon.Ortak; Demolar → Istemci.Ortak, Arayuz, Roller. Tek 
 | Kurumsal kimlik claim'leri | `Kurumsal/KurumsalGiris` yazar (`AspNetUserClaims`), `Oidc/OidcKimlik` yalnızca id_token'a (profile), `Oidc/OidcUcNoktalari` userinfo'ya koyar; istemcide `Selcuk.Istemci.Ortak/KurumsalKimlik` |
 | Rol değişikliği | `Hesap/RolDegisikligiIslemi`: rol kümesini değiştiren tek yol; küme değişirse güvenlik damgası, Back-Channel Logout, token iptali ve `RolDegisti` denetimi (`SifreDegisikligi`'ndeki mekanizmayla aynı); `BaslangicVerisi` ve bölüm yönetimi çağırır |
 | Bölüm yönetimi (görev/komisyon atama) | `Yonetim/`: `BolumBaskaniPolitikasi` (üç şart), `BolumYonetimi` (liste, ekle/kaldır, son değişiklikler), `KurumsalRolleri` (girişte `EkRoller` + `BolumGorevAtamalari` birleştirme); sayfa `Pages/Yonetim/Bolum`; `auth_time` `Oidc/OturumKimligi` |
+| TekSifre uyum modu (R21, yalnızca Development, varsayılan kapalı) | `TekSifre/`: `TekSifreAyarlari` (ayar + `--istemci`), `TekSifreIstemciDosyasi` (okuyucu/doğrulayıcı), `TekSifreYapilandirmasi` (tembel, `Program.cs`), `TekSifreBaslangici` (istemci upsert + demo kullanıcılar), `TekSifreRolleri` (rol türetme, claim'ler); `Pages/Uyum/` (`/giris`, `/hesabim`, `/cikis`); `Oidc/OturumKapatici` (çıkış, `/connect/logout` ile ortak); `IstemciErisimi.TekSifreIzinli` |
 | Denetim | `Denetim/` (kuyruk → arka plan yazma/temizleme; HMAC `AnahtarliOzet`) |
 | E-posta | `Eposta/` (kuyruk + arka plan gönderim; Dev'de `.eml` dosyası) |
 | Güvenlik başlıkları, proxy | `GuvenlikBasliklari.cs`, `GuvenilenProxyler.cs` |

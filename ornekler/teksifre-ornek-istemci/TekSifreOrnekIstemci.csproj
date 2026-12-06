@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Elle doğrulama örneği: TekSifre kitinin yayınlanmış .NET paketiyle yazılmış en küçük uygulama.
+    Bu proje SelcukSSO.sln içinde DEĞİLDİR; derleme ve testlere girmez. Paket (yalnızca bu örnek için onaylandı)
+    depoya konmaz: indir.ps1 kitin Releases sayfasından indirip git dışı indirilenler/ klasörüne koyar.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>selcuk-sso-teksifre-ornek-istemci</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TekSifre.Client.AspNetCore" Version="0.2.1" />
+  </ItemGroup>
+
+</Project>

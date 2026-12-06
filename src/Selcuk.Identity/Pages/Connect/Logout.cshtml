@@ -1,5 +1,6 @@
 @page "/connect/logout"
 @model Selcuk.Identity.Pages.Connect.LogoutModel
+@inject Selcuk.Identity.TekSifre.TekSifreYapilandirmasi TekSifre
 @{
     ViewData["Title"] = "Çıkış yap";
     ViewData[Duzen.Ayar.Genislik] = "dar";
@@ -8,7 +9,7 @@
     <h1>Çıkış yap</h1>
     <p class="giris-metni">Oturumun kapanır ve tek şifreyle girdiğin uygulamalardan da çıkış yapılır.</p>
 
-    <form method="post" asp-page="/Connect/Logout">
+    <form method="post" asp-page="/Connect/Logout" id="@(TekSifre.Etkin ? "cikisOnayFormu" : null)">
         @* end-session parametreleri (post_logout_redirect_uri, state, id_token_hint) korunur. *@
         @foreach (var parametre in Request.Query)
         {

@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-06 (R20, bölüm başkanı: otomasyon şart değerleri).
-Son commit: bu belgeyi içeren "Bölüm başkanı yönetim ekranı: otomasyon şart değerleri" (öncesi `2a42e35`); hash için `git log -1`.
+Son güncelleme: 2026-12-07 (R21, TekSifre uyum modu).
+Son commit: bu belgeyi içeren "TekSifre uyum modu" (öncesi `34bf338`); hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -29,15 +29,24 @@ Dal `main`.
 
 - Bölüm yönetimi (`/Yonetim/Bolum`): bölüm başkanı kendi bölümünde görev ve komisyon verir/kaldırır; kurumsal atamalar
   `BolumGorevAtamalari` tablosunda.
+- TekSifre uyum modu (R21; varsayılan kapalı, yalnızca Development): TekSifre kitiyle yazılmış fakülte otomasyonları
+  yalnızca Authority'yi değiştirerek bağlanır (`/giris`, `/hesabim`, `/cikis`, `kurum` kapsamı, TekSifre claim ve rolleri,
+  `teksifre-istemci.json` kaydı, demo kullanıcılar). `run-all.ps1 -TekSifreIstemci`, `start.py --teksifre`.
 
 ## Çalışmayan / eksik
 
-- Genel yönetim paneli yok; otomasyon şart değerleri (R20) ve uygulama erişimi (R21) yönetimi yapılmadı. Production sertifika/anahtar yönetimi yok (Development/Testing dışında açılış bilerek durur).
+- Genel yönetim paneli yok; otomasyon şart değerleri (R20) ve uygulama erişimi (R22) yönetimi yapılmadı. Production sertifika/anahtar yönetimi yok (Development/Testing dışında açılış bilerek durur).
 - Otomasyon API'leri yok (`VeriKaynagi:Mod=Api` yalnızca istemci tarafı + sözleşme).
 - Elle ölçümler, Tek Kapı ölçüm kayıtları ve SUS yanıtları "henüz ölçülmedi".
 - Eksik otomasyon yok: planlı 11 otomasyonun hepsi hazır (temsili ekran, Mock veri; `mimari.md`).
 
 ## Doğrulama durumu
+
+- R21 (2026-12-07, TekSifre uyum modu): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje,
+  **1367** test, başta 1268; Identity 458 → 557). Kit doğrulama aracı örnek istemciye (`ornekler/teksifre-ornek-istemci`,
+  :5401) karşı **9/9** geçti. Demo OBİS ile elle: örneğe girdikten sonra OBİS parola sorulmadan açıldı (yalnızca kendi
+  "izin ver" onayı); örnekten çıkınca OBİS oturumu kapandı ve yeniden girişte parola soruldu. Geçici LocalDB veritabanı
+  silindi, uygulamalar durduruldu; fakülte API'sine istek atılmadı. Ayrıntı [teksifre-uyumu.md](teksifre-uyumu.md).
 
 - R20b (2026-12-06): Mock modunda şart okuma ve ayarlanabilir önbellek. `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln`
   (varsayılan paralel; 18 proje, **1268** test, başta 1231), Tek Kapı `npm test` (35 + 14). Elle doğrulama geçici LocalDB

@@ -10,6 +10,8 @@ Tek Şifre Giriş Sistemi: tek komutla başlatma (Windows; yalnızca Python stan
     python start.py --sadece staj,obis yalnızca seçili uygulamaları başlat (kimlik sunucusu her zaman başlar)
     python start.py --tarayici-acma    tarayıcıyı açma
     python start.py --hesaplar         yalnızca TEST_KULLANICILARI.md'yi üret (gösterim hesapları; git'e girmez)
+    python start.py --teksifre <yol>   kimlik sunucusunu TekSifre uyum modunda başlat (yalnızca Development;
+                                       <yol> bir teksifre-istemci.json dosyası, docs/teksifre-uyumu.md)
 
 Uygulama listesi burada yinelenmez: scripts/run-all.ps1'den okunur ve uygulamalar `run-all.ps1 -ArkaPlan` ile
 başlatılır (çıktı logs/<ad>.log, PID'ler logs/run-all.pids); kapatma `scripts/durdur-hepsi.ps1` iledir. Tek Kapı
@@ -21,7 +23,9 @@ olan hiçbir değeri değiştirmez. Sertifikayı kendiliğinden güvenilir yapma
 
 Tek istisna TEST_KULLANICILARI.md'dir (her başlatmada ve --hesaplar ile üretilir): yalnızca altı gösterim hesabının
 (GOSTERIM_HESAPLARI; kurgusal, yalnızca yerel Development) şifreleri user-secrets'tan bu yerel dosyaya yazılır; konsola
-yazılmaz. Dosya git'te yok sayılmıyorsa (`git check-ignore`) yazılmaz.
+yazılmaz. Dosya git'te yok sayılmıyorsa (`git check-ignore`) yazılmaz. `--teksifre` ile başlatılınca dosyaya yalnızca
+TekSifre demo hesaplarının kullanıcı adlarını sayan bir satır eklenir; parolası user-secrets'tadır (TekSifreUyum:DemoParola)
+ve hiçbir yere yazılmaz.
 
 Kurumsal hesapla giriş (Development'ta KurumsalHesap:Mod = TestApi): ön kontrol fakülte test API'sine GET /health
 atar (ulaşılamazsa yalnızca uyarır). TEST_KULLANICILARI.md'ye kurumsal örnek hesap satırı yazılır; örnek şifre bu
@@ -54,6 +58,11 @@ LOG_KLASORU = KOK / "logs"
 PID_DOSYASI = LOG_KLASORU / "run-all.pids"
 HESAP_DOSYASI = KOK / "TEST_KULLANICILARI.md"
 KIMLIK_ADRESI = "https://localhost:5001"
+
+# TekSifre uyum modunun yerleşik demo hesapları (src/Selcuk.Identity/TekSifre/TekSifreBaslangici.cs YerlesikKullaniciAdlari ile
+# aynı; StartPyTutarlilikTests denetler). Parola yalnızca user-secrets'taki TekSifreUyum:DemoParola değeridir.
+TEKSIFRE_DEMO_KULLANICILARI = ("yonetici", "231101001", "231101002", "akademik1", "idari1", "baskan1")
+TEKSIFRE_DEMO_PAROLA_ANAHTARI = "TekSifreUyum:DemoParola"
 IDENTITY_PROJESI = "src/Selcuk.Identity"
 KIMLIK_SUNUCUSU_AD = "kimlik"
 
@@ -351,7 +360,7 @@ def kurumsal_ornek_satiri() -> str | None:
     return f"Kurumsal örnek hesap: {KURUMSAL_ORNEK_EPOSTA} (bölüm başkanı, bölüm kurulu üyesi ve mezuniyet komisyonu üyesi rolleri yerel eşlemeden) · {son}"
 
 
-def on_kontrol(uygulamalar: list[dict]) -> bool:
+def on_kontrol(uygulamalar: list[dict], tek_sifre: Path | None = None) -> bool:
     yaz("Ön kontrol")
     hepsi = True
 
@@ -416,6 +425,16 @@ def on_kontrol(uygulamalar: list[dict]) -> bool:
               "Çalışan uygulamayı sen kapat (start.py başkasının işlemlerini kapatmaz); start.py ile başlattıysan: python start.py --durdur")
         hepsi = False
 
+    if tek_sifre is not None:
+        if tek_sifre.is_file():
+            tamam(f"TekSifre uyum modu: {tek_sifre.name} (yalnızca Development)")
+        else:
+            eksik(f"TekSifre istemci dosyası bulunamadı: {tek_sifre}", "--teksifre için var olan bir teksifre-istemci.json yolu ver")
+            hepsi = False
+        if TEKSIFRE_DEMO_PAROLA_ANAHTARI not in secrets_anahtarlari(IDENTITY_PROJESI):
+            uyari(f"user-secrets'ta {TEKSIFRE_DEMO_PAROLA_ANAHTARI} yok; TekSifre demo kullanıcıları oluşturulmaz "
+                  f"(dotnet user-secrets set \"{TEKSIFRE_DEMO_PAROLA_ANAHTARI}\" <parola> --project {IDENTITY_PROJESI})")
+
     # Yalnızca bilgi: API'ye ulaşılamazsa kurumsal giriş çalışmaz ama başlatma durmaz (yerel hesaplar etkilenmez).
     adres = kurumsal_api_adresi()
     if adres is not None:
@@ -430,7 +449,7 @@ def on_kontrol(uygulamalar: list[dict]) -> bool:
 # ---------------------------------------------------------------------------------------------------------------
 # TEST_KULLANICILARI.md
 
-def hesap_listesi_metni(sirlar: dict[str, str], kurumsal_satiri: str | None = None) -> str:
+def hesap_listesi_metni(sirlar: dict[str, str], kurumsal_satiri: str | None = None, tek_sifre: bool = False) -> str:
     """Dosyanın içeriği. Kullanıcı ve roller TEST_KULLANICILARI'ndan, şifreler kimlik sunucusunun user-secrets'ından."""
     kullanicilar = {anahtar: (ad, roller) for anahtar, ad, roller in TEST_KULLANICILARI}
     satirlar = [
@@ -457,6 +476,9 @@ def hesap_listesi_metni(sirlar: dict[str, str], kurumsal_satiri: str | None = No
                         f"| {', '.join(gorulen)} | {sifre} |")
     if kurumsal_satiri:
         satirlar += ["", kurumsal_satiri]
+    if tek_sifre:
+        satirlar += ["", "TekSifre demo hesapları: " + ", ".join(f"`{k}`" for k in TEKSIFRE_DEMO_KULLANICILARI)
+                     + f"; parola user-secrets'ta (`{TEKSIFRE_DEMO_PAROLA_ANAHTARI}`)."]
     satirlar += [
         "",
         f"**Giriş adresi:** {KIMLIK_ADRESI} (önce `python start.py`).",
@@ -475,7 +497,7 @@ def hesap_listesi_metni(sirlar: dict[str, str], kurumsal_satiri: str | None = No
     return "\n".join(satirlar)
 
 
-def hesaplari_yaz() -> bool:
+def hesaplari_yaz(tek_sifre: bool = False) -> bool:
     """TEST_KULLANICILARI.md'yi üretir. Git'in dosyayı yok saydığı doğrulanamazsa yazmaz. Konsola şifre yazılmaz."""
     kod, _ = komut_calistir(["git", "check-ignore", "--quiet", HESAP_DOSYASI.name], 30)
     if kod != 0:
@@ -483,7 +505,7 @@ def hesaplari_yaz() -> bool:
               f".gitignore'da '{HESAP_DOSYASI.name}' satırı olmalı ve dosya git'e eklenmemiş olmalı.")
         return False
     try:
-        metin = hesap_listesi_metni(secrets_oku(IDENTITY_PROJESI), kurumsal_ornek_satiri())
+        metin = hesap_listesi_metni(secrets_oku(IDENTITY_PROJESI), kurumsal_ornek_satiri(), tek_sifre)
         HESAP_DOSYASI.write_text(metin, encoding="utf-8")
     except OSError as hata:
         uyari(f"{HESAP_DOSYASI.name} yazılamadı ({type(hata).__name__}).")
@@ -676,9 +698,10 @@ def kullanicilari_yaz(uygulamalar: list[dict]) -> None:
     yaz()
 
 
-def baslat(uygulamalar: list[dict], sadece: str | None, tarayici_acma: bool, zaman_asimi: int) -> int:
-    hazir = on_kontrol(uygulamalar)
-    hesaplari_yaz()
+def baslat(uygulamalar: list[dict], sadece: str | None, tarayici_acma: bool, zaman_asimi: int,
+           tek_sifre: Path | None = None) -> int:
+    hazir = on_kontrol(uygulamalar, tek_sifre)
+    hesaplari_yaz(tek_sifre is not None)
     yaz()
     if not hazir:
         yaz("Ön kontrol başarısız; hiçbir uygulama başlatılmadı. Yukarıdaki ✗ satırlarındaki komutlarla düzelt, sonra yeniden çalıştır.")
@@ -688,6 +711,8 @@ def baslat(uygulamalar: list[dict], sadece: str | None, tarayici_acma: bool, zam
     komut = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(RUN_ALL), "-ArkaPlan", "-TarayiciAcma"]
     if sadece:
         komut += ["-Sadece", sadece]
+    if tek_sifre is not None:
+        komut += ["-TekSifreIstemci", str(tek_sifre)]
     try:
         kod = subprocess.run(komut, cwd=KOK).returncode
     except KeyboardInterrupt:
@@ -767,6 +792,7 @@ def main() -> int:
     ayrisici.add_argument("--tarayici-acma", action="store_true", help="tarayıcıyı açma")
     ayrisici.add_argument("--zaman-asimi", type=int, default=120, metavar="SN", help="uygulama başına cevap bekleme süresi (varsayılan 120)")
     ayrisici.add_argument("--hesaplar", action="store_true", help="yalnızca TEST_KULLANICILARI.md'yi üret (git'e girmez)")
+    ayrisici.add_argument("--teksifre", metavar="YOL", help="kimlik sunucusunu TekSifre uyum modunda başlat (teksifre-istemci.json yolu; yalnızca Development)")
     arguman = ayrisici.parse_args()
     if arguman.deneme and not arguman.kurulum:
         ayrisici.error("--deneme yalnızca --kurulum ile kullanılır")
@@ -780,9 +806,10 @@ def main() -> int:
         return durdur(tum)
     if arguman.kurulum:
         return kurulum(tum, arguman.deneme)
+    tek_sifre = Path(arguman.teksifre).resolve() if arguman.teksifre else None
     if arguman.hesaplar:
-        return 0 if hesaplari_yaz() else 1
-    return baslat(uygulamalar, arguman.sadece, arguman.tarayici_acma, arguman.zaman_asimi)
+        return 0 if hesaplari_yaz(tek_sifre is not None) else 1
+    return baslat(uygulamalar, arguman.sadece, arguman.tarayici_acma, arguman.zaman_asimi, tek_sifre)
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Server;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
+using Selcuk.Identity.TekSifre;
 
 namespace Selcuk.Identity.Oidc;
 
@@ -88,9 +89,13 @@ public sealed class BackChannelLogoutGonderici(
 
         var ozellikler = await applicationManager.GetPropertiesAsync(uygulama, cancellationToken);
         // https veya (yerel uygulamalar için, RFC 8252) http://127.0.0.1; başka http adresine gönderilmez.
+        // TekSifre istemcisi (yalnızca uyum modunda kayıtlı): kayıt yalnızca yerel adresleri kabul ettiği için
+        // http://localhost adresine de gönderilir (kitin örnek dosyaları böyle adres kullanır).
+        var tekSifre = TekSifreBaslangici.TekSifreIstemcisi(ozellikler);
         return ozellikler.TryGetValue(Istemciler.BackChannelLogoutUriOzelligi, out var deger)
             && Uri.TryCreate(deger.GetString(), UriKind.Absolute, out var adres)
-            && (adres.Scheme == Uri.UriSchemeHttps || Istemciler.HttpLoopbackMi(adres))
+            && (adres.Scheme == Uri.UriSchemeHttps || Istemciler.HttpLoopbackMi(adres)
+                || (tekSifre && TekSifreIstemciOkuyucu.YerelAdresMi(adres)))
                 ? adres
                 : null;
     }
