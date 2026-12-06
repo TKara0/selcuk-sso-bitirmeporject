@@ -198,7 +198,7 @@ verisiyle, kurumsal hesaplarda `KurumsalHesap:EkRoller` ile ve **Bölüm yöneti
 paneli yok). Bölüm başkanı `/Yonetim/Bolum`'da kendi bölümündeki akademisyen ve personele görev ve komisyon verir veya
 kaldırır (bağlantı yalnızca başkana görünür; her istekte güncel başkanlık ve son 15 dakikada giriş şartı). Kurallar:
 [docs/roller.md](docs/roller.md#bölüm-yönetimi-başkanın-görev-ataması). Mevcut bir veritabanında önce
-`dotnet ef database update --project src/Selcuk.Identity` çalıştırılmalıdır (`BolumGorevAtamalari` tablosu). Tam katalog, kurallar ve 11 bölüm otomasyonu için plan matrisi:
+`dotnet ef database update --project src/Selcuk.Identity` çalıştırılmalıdır (`BolumGorevAtamalari` tablosu; R20'den sonra ayrıca `BolumSartDegerleri` tablosu: **migration sonrası `dotnet ef database update` şarttır**, `start.py --kurulum` migration uygulamaz). Bölüm başkanı aynı yerde, **Şart değerleri** sekmesinde, kendi bölümündeki otomasyonların şart değerlerini (GNO alt sınırı, AKTS, kontenjan…) tanımlı sınırlar içinde değiştirir; varsayılan her otomasyonun appsettings'indedir, silinince geri dönülür. Otomasyonlar değeri en geç 5 dakikada alır; `VeriKaynagi:Mod=Mock` otomasyonlar okumaz ([docs/DECISIONS.md](docs/DECISIONS.md)). Tam katalog, kurallar ve 11 bölüm otomasyonu için plan matrisi:
 [docs/roller.md](docs/roller.md).
 
 **Token'larda:** kullanıcının bütün rolleri `roles` kapsamıyla hem id_token'a hem access token'a `role` claim'i olarak

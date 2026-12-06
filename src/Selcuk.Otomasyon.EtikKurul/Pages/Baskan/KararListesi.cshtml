@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Karar listesi";
     var hedef = Model.Sartlar.IncelemeSuresiHedefiGun;
-    bool HedefIcinde(EtikBasvurusu b) => EtikKurulOtomasyonu.KararSuresi(b) <= hedef;
+    bool HedefIcinde(EtikBasvurusu b) => EtikKurulOtomasyonu.KararSuresi(b) <= Model.Bolum.Icin(b.Fakulte, b.Bolum).IncelemeSuresiHedefiGun;
     Func<EtikBasvurusu, object> basvuru = @<text>@item.ProjeBasligi<br /><span class="ipucu">@item.BasvuranAdi</span></text>;
     var tablo = KayitTablosu.Olustur("Kurul kararları", Model.Kararlar, b => b.Id, "etik",
         new KayitSutunu<EtikBasvurusu>("Başvuru", basvuru),
@@ -23,7 +23,7 @@
 <h1>Karar listesi</h1>
 <p class="giris-metni">Bölümündeki akademisyenlerin etik başvuruları için kurulun verdiği kararlar.</p>
 <p class="sart-notu" data-sart="sure">
-    İnceleme süresi hedefi: <strong>@hedef gün</strong>. Şart değerleri örnektir.
+    İnceleme süresi hedefi: <strong>@hedef gün</strong><partial name="_BolumDegeri" model="@Model.Bolum.SayfaOzel("IncelemeSuresiHedefiGun")" />. Şart değerleri örnektir.
 </p>
 
 <partial name="_SayiKartlari" model="kartlar" />

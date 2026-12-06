@@ -184,7 +184,8 @@ public sealed class BolumYonetimiTests : IDisposable
     public void Atanabilir_roller_listesi()
     {
         Assert.Equal(Sirali(Roller.Danisman, Roller.BolumSekreteri, Roller.IntibakKomisyonu, Roller.StajKomisyonu,
-                Roller.EtikKurulUyesi, Roller.MezuniyetKomisyonu, Roller.BolumKuruluUyesi, Roller.MudekKomisyonu),
+                Roller.EtikKurulUyesi, Roller.MezuniyetKomisyonu, Roller.BolumKuruluUyesi, Roller.MudekKomisyonu,
+                Roller.CapYandalKoordinatoru, Roller.IskurSorumlusu),
             Sirali([.. Roller.BolumBaskaniAtayabilir]));
         // Katalogdaki bütün komisyon ve kurul rolleri atanabilir; kullanıcı türleri değil.
         Assert.All(Roller.Katalog.Where(r => r.Katman == RolKatmani.KomisyonVeKurul),
@@ -400,8 +401,6 @@ public sealed class BolumYonetimiTests : IDisposable
     [InlineData(Roller.Ogrenci)]
     [InlineData(Roller.Akademisyen)]
     [InlineData(Roller.Personel)]
-    [InlineData(Roller.CapYandalKoordinatoru)]
-    [InlineData(Roller.IskurSorumlusu)]
     [InlineData("yonetici")]
     public async Task Listede_olmayan_rol_atanamaz_ve_kaldirilamaz(string rol)
     {
@@ -525,6 +524,27 @@ public sealed class BolumYonetimiTests : IDisposable
 
         Assert.Empty(await AtamalarAsync(factory));
         await RetAsync(factory, "kural-ihlali");
+    }
+
+    [Theory]
+    [InlineData(Roller.CapYandalKoordinatoru, Roller.Akademisyen)]
+    [InlineData(Roller.IskurSorumlusu, Roller.Personel)]
+    public async Task Cap_koordinatoru_ve_ISKUR_sorumlusu_gorevleri_baskan_tarafindan_verilir_ve_kaldirilir(string gorev, string tur)
+    {
+        var factory = Fabrika();
+        var baskan = await BaskanAsync(factory);
+        var kisi = await KisiAsync(factory, "Deneme Kisi", Bolum, tur);
+        var client = await GirisAsync(factory, baskan);
+        var token = await TokenAsync(client, kisi.Anahtar);
+
+        Assert.Contains($"value=\"{gorev}\"", await MetinAsync(client, KisiAdresi(kisi.Anahtar)));
+        await SonucAsync(client, await GonderAsync(client, "Ekle", kisi.Anahtar, gorev, token));
+        Assert.Equal(Sirali(tur, gorev), await RollerAsync(factory, kisi.KullaniciAdi));
+        await KayitAsync(factory, DenetimOlayi.BolumGorevAtandi, kisi.Id);
+
+        await SonucAsync(client, await GonderAsync(client, "Kaldir", kisi.Anahtar, gorev, token));
+        Assert.Equal([tur], await RollerAsync(factory, kisi.KullaniciAdi));
+        await KayitAsync(factory, DenetimOlayi.BolumGorevKaldirildi, kisi.Id);
     }
 
     [Fact]

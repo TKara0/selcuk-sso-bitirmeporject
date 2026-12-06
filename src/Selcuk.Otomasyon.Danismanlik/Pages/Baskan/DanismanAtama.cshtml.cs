@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 using Selcuk.Otomasyon.Danismanlik.Sozlesme;
 using Selcuk.Otomasyon.Ortak;
 
@@ -11,7 +10,7 @@ namespace Selcuk.Otomasyon.Danismanlik.Pages.Baskan;
 /// (yetki: bolum_baskani).
 /// </summary>
 public class DanismanAtamaModel(
-    IDanismanlikVeriKaynagi veri, IOptions<DanismanlikSartlari> sartlar, FakulteVeriBildirimi fakulte) : PageModel
+    IDanismanlikVeriKaynagi veri, BolumSartlari<DanismanlikSartlari> sartlar, FakulteVeriBildirimi fakulte) : PageModel
 {
     /// <summary>Yalnızca fakülte verisinde dolu: bölümün akademik personeli.</summary>
     public IReadOnlyList<DanismanAdayi>? Adaylar { get; private set; }
@@ -20,12 +19,16 @@ public class DanismanAtamaModel(
 
     public IReadOnlyList<DanismanlikOgrencisi> Ogrenciler { get; private set; } = [];
 
-    public DanismanlikSartlari Sartlar => sartlar.Value;
+    /// <summary>Başkanın bölümünün değerleri (danışman ve öğrencileri başkanın bölümündedir).</summary>
+    public DanismanlikSartlari Sartlar => sartlar.Sayfa;
+
+    public BolumSartlari<DanismanlikSartlari> Bolum => sartlar;
 
     public async Task OnGetAsync()
     {
         Ogrenciler = await veri.BolumOgrencileriAsync(HttpContext.RequestAborted);
         Adaylar = await veri.DanismanAdaylariAsync(HttpContext.RequestAborted);
+        await sartlar.YukleAsync([.. Ogrenciler.Select(o => ((string?)o.Fakulte, (string?)o.Bolum))], HttpContext.RequestAborted);
     }
 
     public IActionResult OnPost() => this.TemsiliIslemSonucu();

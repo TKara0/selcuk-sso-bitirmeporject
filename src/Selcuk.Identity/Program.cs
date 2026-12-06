@@ -141,6 +141,9 @@ builder.Services.AddScoped<KurumsalGiris>();
 // Bölüm yönetimi (/Yonetim/Bolum): görev ve komisyon atama; "BolumBaskani" politikası her istekte güncel kaynağa bakar.
 builder.Services.AddMemoryCache();
 builder.Services.AddBolumYonetimi();
+// Bölüm şart değerleri: varsayılanların aynası (SartVarsayilanlari), başkanın değiştirmesi ve otomasyonların okuma ucu.
+builder.Services.AddSingleton<SartVarsayilanlari>();
+builder.Services.AddScoped<BolumSartYonetimi>();
 
 // Var olmayan kullanıcı adı ve kullanılmış TOTP kodları için anahtarlı özet (HMAC-SHA256). Anahtar Development dışında
 // zorunludur; yoksa uygulama açılmaz (aşağıda, Build'den hemen sonra çözümlenir).
@@ -210,13 +213,16 @@ builder.Services.AddOpenIddict()
 
         // Yalnızca Authorization Code (+ PKCE) ve Refresh Token. Implicit ve password grant kapalı.
         options.AllowAuthorizationCodeFlow()
-               .AllowRefreshTokenFlow();
+               .AllowRefreshTokenFlow()
+               // Yalnızca bölüm şart değerlerini okuyan makine token'ı (TokenAsync yalnızca bolum-ayarlari.oku verir; her
+               // istemci için ayrıca grant izni gerekir: yalnızca bölüme göre şartı olan otomasyonlarda var).
+               .AllowClientCredentialsFlow();
         options.RequireProofKeyForCodeExchange();
         // Yalnızca S256: "plain" yöntemi code_verifier'ı açıkta taşıdığı için kabul edilmez.
         options.Configure(server => server.CodeChallengeMethods.Remove(CodeChallengeMethods.Plain));
 
         options.RegisterScopes(Scopes.OpenId, Scopes.Profile, Scopes.Email, Scopes.Roles, Scopes.OfflineAccess,
-            Istemciler.NotlarOkuKapsami, Istemciler.StajOkuKapsami, Istemciler.StajYazKapsami,
+            Istemciler.NotlarOkuKapsami, Istemciler.BolumAyarlariOkuKapsami, Istemciler.StajOkuKapsami, Istemciler.StajYazKapsami,
             Istemciler.IntibakOkuKapsami, Istemciler.IntibakYazKapsami, Istemciler.MezuniyetOkuKapsami,
             Istemciler.MezuniyetYazKapsami, Istemciler.CapYandalOkuKapsami, Istemciler.CapYandalYazKapsami,
             Istemciler.EtikKurulOkuKapsami, Istemciler.EtikKurulYazKapsami, Istemciler.BolumKurulOkuKapsami,
@@ -289,6 +295,12 @@ builder.Services.AddOpenIddict()
                .EnableTokenEndpointPassthrough()
                .EnableUserInfoEndpointPassthrough()
                .EnableEndSessionEndpointPassthrough();
+    })
+    // Kaynak sunucusu tarafı: bölüm şart değerlerini okuma ucu (Oidc/BolumSartOkuma) kendi access token'larını doğrular.
+    .AddValidation(options =>
+    {
+        options.UseLocalServer();
+        options.UseAspNetCore();
     });
 
 builder.Services.AddRazorPages();
@@ -300,6 +312,8 @@ var app = builder.Build();
 app.Services.GetRequiredService<AnahtarliOzet>();
 // Kurumsal hesap ayarları da açılışta doğrulanır.
 app.Services.GetRequiredService<KurumsalHesapAyarlari>();
+// Bölüm şart değerlerinin varsayılan aynası da açılışta doğrulanır (eksik veya katalog sınırı dışıysa açılış durur).
+app.Services.GetRequiredService<SartVarsayilanlari>();
 
 // İlk sırada: istek sınırı ve denetim kaydı gerçek istemci IP'sini görsün.
 app.UseForwardedHeaders();
@@ -328,6 +342,7 @@ app.UseAuthorization();
 
 app.MapRazorPages();
 app.MapOidcUcNoktalari();
+app.MapBolumSartOkuma();
 
 app.Run();
 

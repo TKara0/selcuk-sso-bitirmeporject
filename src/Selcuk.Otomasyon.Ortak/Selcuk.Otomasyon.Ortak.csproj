@@ -15,6 +15,7 @@
     <ProjectReference Include="..\Selcuk.Arayuz\Selcuk.Arayuz.csproj" />
     <ProjectReference Include="..\Selcuk.Istemci.Ortak\Selcuk.Istemci.Ortak.csproj" />
     <ProjectReference Include="..\Selcuk.Roller\Selcuk.Roller.csproj" />
+    <ProjectReference Include="..\Selcuk.Sartlar\Selcuk.Sartlar.csproj" />
   </ItemGroup>
 
 </Project>

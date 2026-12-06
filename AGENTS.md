@@ -170,6 +170,14 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
     Sayfalar `EpostaKuyrugu`'na bırakır, `EpostaGonderimHizmeti` arka planda gönderir. Şablonlar Türkçe; düz metin +
     aynı içeriğin HTML sürümü (`EpostaMesaji.HtmlGovde`, multipart/alternative, satır içi stil, harici kaynak yok).
   - **Oturum süresi**: kimlik sunucusu çerezi `Oturum:Sure` (varsayılan 8 saat, kayan).
+- `src/Selcuk.Sartlar`: bölüme göre değişen otomasyon şartlarının kataloğu (class library, `SartKatalogu`: etiket, tür, birim,
+  alt/üst sınır, adım; değiştirilemeyen şart "sabit" + gerekçe). Kimlik sunucusunun ekranı ve otomasyonların okuma tarafı
+  aynı tanımı kullanır. Bölüm başkanı `/Yonetim/Bolum/Sartlar`'da kendi bölümü için değeri değiştirir (tablo
+  `BolumSartDegerleri`, varsayılan her otomasyonun appsettings'inde, silinince varsayılana dönülür); otomasyonlar
+  `GET /api/bolum-sartlari/{uygulama}`'dan (`client_credentials`, kapsam `bolum-ayarlari.oku`, client_id ↔ uygulama
+  eşleşmesi) okur: `BolumSartlari<T>`, bölüm başına 5 dk önbellek (kimlik sunucusu ayrı süreç: en geç 5 dk gecikme),
+  ulaşılamazsa varsayılan + not, `VeriKaynagi:Mod=Mock` veya `Kimlik:ClientSecret` yoksa okuma yok; her kayıt kendi
+  bölümünün değeriyle değerlendirilir. Ayrıntı `docs/DECISIONS.md`.
 - `src/Selcuk.Roller`: rol kataloğu, tek kaynak (class library, kök ad alanı `Selcuk`: `Selcuk.Roller` sınıfı, ayrı
   ad alanı yok ki `Roller` adı gölgelenmesin). `Roller.Katalog`: her rol kimlik, Türkçe ad, katman (kullanıcı türü:
   tam olarak bir; idari görev; komisyon/kurul), açıklama, verilebileceği kullanıcı türü, kapsam (`Bolum`/`Fakulte`);

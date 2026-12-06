@@ -11,14 +11,14 @@
             new KayitSutunu<DanismanlikOgrencisi>("GNO", o => DanismanlikOtomasyonu.Gno(o.Gno), Sayi: true),
             new KayitSutunu<DanismanlikOgrencisi>("Öğrenim durumu", o => o.OgrenimDurumu),
             new KayitSutunu<DanismanlikOgrencisi>("Son görüşme", o => DanismanlikOtomasyonu.Tarih(o.SonGorusme)),
-            new KayitSutunu<DanismanlikOgrencisi>("Uyarı", o => DanismanlikOtomasyonu.GnoRozeti(o, Model.Sartlar)))
+            new KayitSutunu<DanismanlikOgrencisi>("Uyarı", o => DanismanlikOtomasyonu.GnoRozeti(o, Model.Bolum.Icin(o.Fakulte, o.Bolum))))
         : KayitTablosu.Olustur("Danışmanı olduğun öğrenciler", Model.Ogrenciler, o => o.OgrenciNo, "danismanlik",
         new KayitSutunu<DanismanlikOgrencisi>("Öğrenci", ogrenci),
         new KayitSutunu<DanismanlikOgrencisi>("Sınıf", o => o.Sinif, Sayi: true),
         new KayitSutunu<DanismanlikOgrencisi>("AKTS", o => o.ToplamAkts, Sayi: true),
         new KayitSutunu<DanismanlikOgrencisi>("GNO", o => DanismanlikOtomasyonu.Gno(o.Gno), Sayi: true),
         new KayitSutunu<DanismanlikOgrencisi>("Son görüşme", o => DanismanlikOtomasyonu.Tarih(o.SonGorusme)),
-        new KayitSutunu<DanismanlikOgrencisi>("Uyarı", o => DanismanlikOtomasyonu.GorusmeRozeti(Model.Sartlar.GorusmeGecikti(o, Model.Bugun))));
+        new KayitSutunu<DanismanlikOgrencisi>("Uyarı", o => DanismanlikOtomasyonu.GorusmeRozeti(Model.Bolum.Icin(o.Fakulte, o.Bolum).GorusmeGecikti(o, Model.Bugun))));
 }
 <h1>Öğrenci listesi</h1>
 <p class="giris-metni">
@@ -27,7 +27,7 @@
 @if (Model.FakulteVerisi)
 {
     <p class="sart-notu" data-sart="gno-uyari">
-        GNO uyarı sınırı: <strong>@DanismanlikOtomasyonu.Gno(Model.Sartlar.GnoUyariSiniri)</strong>; altında kalan öğrenci
+        GNO uyarı sınırı: <strong>@DanismanlikOtomasyonu.Gno(Model.Sartlar.GnoUyariSiniri)</strong><partial name="_BolumDegeri" model="@Model.BolumDegeriVar("GnoUyariSiniri")" />; altında kalan öğrenci
         uyarı alır. Şart değeri örnektir.
     </p>
     <p class="ipucu" data-kaynak="fakulte">Öğrenci bilgileri: fakülte API'si. Görüşme kayıtları: örnek veri.</p>
@@ -35,7 +35,7 @@
 else
 {
     <p class="sart-notu" data-sart="gorusme">
-        Görüşme aralığı hedefi: <strong>@Model.Sartlar.GorusmeAraligiHedefiGun gün</strong>; son görüşmesinin üzerinden daha
+        Görüşme aralığı hedefi: <strong>@Model.Sartlar.GorusmeAraligiHedefiGun gün</strong><partial name="_BolumDegeri" model="@Model.BolumDegeriVar("GorusmeAraligiHedefiGun")" />; son görüşmesinin üzerinden daha
         uzun süre geçen öğrenci uyarı alır. Şart değerleri örnektir.
     </p>
 }

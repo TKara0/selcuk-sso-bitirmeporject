@@ -99,7 +99,7 @@ public sealed class BaslangicVerisi(
         // Demo API kapsamı (notlar.oku -> aud demo-api) her ortamda tanımlı olmalı: authorize kaynakları buradan okur.
         // Bölüm otomasyonlarının API kapsamları (<ad>.oku, <ad>.yaz -> aud <ad>-api) da aynı şekilde.
         var scopeManager = scope.ServiceProvider.GetRequiredService<IOpenIddictScopeManager>();
-        foreach (var kapsam in (IEnumerable<OpenIddictScopeDescriptor>)[Istemciler.NotlarOku(), .. Istemciler.StajKapsamlari(), .. Istemciler.OtomasyonKapsamlari()])
+        foreach (var kapsam in (IEnumerable<OpenIddictScopeDescriptor>)[Istemciler.NotlarOku(), Istemciler.BolumAyarlari(), .. Istemciler.StajKapsamlari(), .. Istemciler.OtomasyonKapsamlari()])
         {
             if (await scopeManager.FindByNameAsync(kapsam.Name!) is { } mevcutKapsam)
             {

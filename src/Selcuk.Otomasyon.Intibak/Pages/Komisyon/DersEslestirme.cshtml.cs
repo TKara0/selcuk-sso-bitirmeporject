@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 using Selcuk.Otomasyon.Intibak.Sozlesme;
 using Selcuk.Otomasyon.Ortak;
 
@@ -10,7 +9,7 @@ namespace Selcuk.Otomasyon.Intibak.Pages.Komisyon;
 /// Ders eşleştirme: seçilen başvurunun önceki dersleri ile bölüm müfredatı yan yana; satır başına eşdeğer ders ve
 /// muafiyet kararı (gönderim temsilidir). Önerilen karar ayardaki şartlara göre (IntibakSartlari).
 /// </summary>
-public class DersEslestirmeModel(IIntibakVeriKaynagi veri, IOptions<IntibakSartlari> sartlar) : PageModel
+public class DersEslestirmeModel(IIntibakVeriKaynagi veri, BolumSartlari<IntibakSartlari> sartlar) : PageModel
 {
     public IReadOnlyList<IntibakBasvurusu> Bekleyenler { get; private set; } = [];
 
@@ -21,7 +20,13 @@ public class DersEslestirmeModel(IIntibakVeriKaynagi veri, IOptions<IntibakSartl
     /// <summary>Adreste id verildi ama bölümün bekleyen başvurularında yok.</summary>
     public bool Bulunamadi { get; private set; }
 
-    public IntibakSartlari Sartlar => sartlar.Value;
+    /// <summary>Seçili başvurunun bölümünün değerleri (yoksa komisyon üyesinin bölümü).</summary>
+    public IntibakSartlari Sartlar => Secili is { } s ? sartlar.Icin(s.Fakulte, s.Bolum) : sartlar.Sayfa;
+
+    public BolumSartlari<IntibakSartlari> Bolum => sartlar;
+
+    public bool BolumDegeri(params string[] anahtarlar) =>
+        Secili is { } s ? sartlar.Ozel(s.Fakulte, s.Bolum, anahtarlar) : sartlar.SayfaOzel(anahtarlar);
 
     public async Task OnGetAsync(string? id)
     {
@@ -29,6 +34,7 @@ public class DersEslestirmeModel(IIntibakVeriKaynagi veri, IOptions<IntibakSartl
         Mufredat = await veri.MufredatAsync(HttpContext.RequestAborted);
         Secili = id is null ? Bekleyenler.FirstOrDefault() : Bekleyenler.FirstOrDefault(b => b.Id == id);
         Bulunamadi = id is not null && Secili is null;
+        await sartlar.YukleAsync([.. Bekleyenler.Select(b => ((string?)b.Fakulte, (string?)b.Bolum))], HttpContext.RequestAborted);
     }
 
     public IActionResult OnPost() => this.TemsiliIslemSonucu();

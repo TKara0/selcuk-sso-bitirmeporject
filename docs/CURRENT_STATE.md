@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-04 (R19, bölüm yönetimi: görev ve komisyon atama).
-Son commit: bu belgeyi içeren "Bölüm başkanı yönetim ekranı: görev ve komisyon atama" (öncesi `fa39660`); hash için `git log -1`.
+Son güncelleme: 2026-12-06 (R20, bölüm başkanı: otomasyon şart değerleri).
+Son commit: bu belgeyi içeren "Bölüm başkanı yönetim ekranı: otomasyon şart değerleri" (öncesi `2a42e35`); hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -39,6 +39,16 @@ Dal `main`.
 
 ## Doğrulama durumu
 
+- R20 (2026-12-06): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje, **1231** test, başta 1169),
+  Tek Kapı `npm test` (35 + 14). Migration `20261206192325_BolumSartDegerleri` geçici bir LocalDB veritabanında
+  (`dotnet ef database update --connection …`) elle uygulandı: sütunlar, benzersiz indeks ve aynı anahtarın ikinci
+  eklemesinin reddi doğrulandı, veritabanı silindi (otomatik test yalnızca SQLite). Geliştirme veritabanına (`SelcukSSO`)
+  uygulanmadı: `dotnet ef database update --project src/Selcuk.Identity` gerekir (`start.py --kurulum` migration
+  uygulamaz). Gerçek test API'sine istek atılmadı.
+- Ekran görüntüleri: `--ekranlar yonetim-sartlar-liste,yonetim-sartlar-hata,yonetim-sartlar-otomasyon` ile 9 yeni d2
+  PNG ve tez 51; mevcut PNG'ler değişmedi.
+- Aşağıdaki maddeler önceki adımlara aittir.
+
 - R19 (2026-12-04): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje, **1169** test),
   Tek Kapı `npm test` (35 + 14). Migration geçici bir LocalDB veritabanında elle uygulandı ve veritabanı silindi
   (otomatik test yalnızca SQLite). Geliştirme veritabanına (`SelcukSSO`) uygulanmadı:
@@ -56,7 +66,19 @@ Dal `main`.
 - Kod kapsamı R17 ve R18'de yeniden ölçülmedi; geçerli ölçüm 2026-12-03 (R16): satır %93,4 (11888 / 12722), dal %79,7
   (3763 / 4722).
 
-## Bu adımın değişiklikleri (R19)
+## Bu adımın değişiklikleri (R20)
+
+- Yeni `src/Selcuk.Sartlar` (şart kataloğu: tür, birim, sınır, adım, sabit gerekçesi). Kimlik sunucusu: `BolumSartDegerleri`
+  tablosu, `Pages/Yonetim/Bolum/Sartlar` ("Görevler" / "Şart değerleri" sekmeleri), `Yonetim/BolumSartYonetimi`,
+  korumalı okuma ucu `GET /api/bolum-sartlari/{uygulama}` (`client_credentials`, `bolum-ayarlari.oku`), iki denetim olayı,
+  `Roller.BolumBaskaniAtayabilir`'e `cap_yandal_koordinatoru` ve `iskur_sorumlusu`.
+- Otomasyonlar: `BolumSartlari<T>` / `BolumSartDeposu` (5 dk önbellek, varsayılana düşme + not, Mock'ta okuma yok);
+  10 otomasyonun şart kullanan ekranları kayıt bazında değerlendirir ve "bölüm değeri" etiketi gösterir (Bölüm Kurul'un
+  değerleri sabit olduğu için değişmedi; Staj'ın şartı yok).
+- Karar ve riskler: [DECISIONS](DECISIONS.md), tehdit modeli E11-E12, R37.
+- Testler: 1169 → 1231.
+
+## Önceki adım (R19)
 
 - Kimlik sunucusu: `Yonetim/` (politika, liste ve atama, kurumsal rol birleştirme), `Pages/Yonetim/Bolum`, `auth_time`,
   `BolumGorevAtamalari` tablosu (migration `20261204105155_BolumGorevAtamalari`), üç denetim olayı, başkana görünen

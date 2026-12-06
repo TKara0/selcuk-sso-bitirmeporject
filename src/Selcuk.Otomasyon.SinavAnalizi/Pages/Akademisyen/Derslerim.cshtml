@@ -3,14 +3,15 @@
 @{
     ViewData["Title"] = "Kendi derslerim";
     var sartlar = Model.Sartlar;
-    Func<DersSonucu, object> gecme = @<partial name="_GecmeOrani" model="sartlar.GecmeOrani(item)" />;
+    SinavSartlari S(DersSonucu d) => Model.Bolum.Icin(d.Fakulte, d.Bolum);
+    Func<DersSonucu, object> gecme = @<partial name="_GecmeOrani" model="S(item).GecmeOrani(item)" />;
     var ozet = KayitTablosu.Olustur("Derslerin ve dönemler", Model.Dersler, d => d.Id, "sinav",
         new KayitSutunu<DersSonucu>("Ders", d => $"{d.DersKodu} {d.DersAdi}"),
         new KayitSutunu<DersSonucu>("Dönem", d => d.Donem),
         new KayitSutunu<DersSonucu>("Öğrenci", d => d.OgrenciSayisi, Sayi: true),
         new KayitSutunu<DersSonucu>("Ortalama", d => SinavAnaliziOtomasyonu.Sayi(SinavAnaliziOtomasyonu.Ortalama(d)), Sayi: true),
         new KayitSutunu<DersSonucu>("Geçme oranı", gecme),
-        new KayitSutunu<DersSonucu>("Hedefe göre", d => sartlar.Rozet(sartlar.GecmeOrani(d))));
+        new KayitSutunu<DersSonucu>("Hedefe göre", d => S(d).Rozet(S(d).GecmeOrani(d))));
     var sonDonemler = Model.Dersler.GroupBy(d => d.DersKodu).Select(g => g.OrderByDescending(d => d.Donem, StringComparer.Ordinal).First()).ToList();
 }
 <h1>Kendi derslerim</h1>
@@ -19,7 +20,7 @@
 </p>
 <p class="sart-notu" data-sart="gecme">
     Geçme notu: <strong>@sartlar.GecmeNotu</strong> ve üstü; başarı hedefi: geçme oranı en az
-    <strong>@SinavAnaliziOtomasyonu.Yuzde(sartlar.BasariHedefiOrani)</strong>. Şart değerleri örnektir.
+    <strong>@SinavAnaliziOtomasyonu.Yuzde(sartlar.BasariHedefiOrani)</strong><partial name="_BolumDegeri" model="@Model.Bolum.SayfaOzel("BasariHedefiOrani")" />. Şart değerleri örnektir.
 </p>
 
 <partial name="_KayitTablosu" model="ozet" />

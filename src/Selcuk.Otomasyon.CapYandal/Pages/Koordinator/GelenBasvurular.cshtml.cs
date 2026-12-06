@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 using Selcuk.Otomasyon.CapYandal.Sozlesme;
+using Selcuk.Otomasyon.Ortak;
 
 namespace Selcuk.Otomasyon.CapYandal.Pages.Koordinator;
 
@@ -8,11 +8,14 @@ namespace Selcuk.Otomasyon.CapYandal.Pages.Koordinator;
 /// Bölümün programlarına gelen, süreci devam eden başvurular; program başına GNO'ya göre sıralı ve kontenjan
 /// göstergeli (kontenjan ayardan; yetki: cap_yandal_koordinatoru).
 /// </summary>
-public class GelenBasvurularModel(ICapYandalVeriKaynagi veri, IOptions<CapYandalSartlari> sartlar) : PageModel
+public class GelenBasvurularModel(ICapYandalVeriKaynagi veri, BolumSartlari<CapYandalSartlari> sartlar) : PageModel
 {
     public IReadOnlyList<(CapProgrami Program, IReadOnlyList<CapBasvurusu> Basvurular)> Programlar { get; private set; } = [];
 
-    public CapYandalSartlari Sartlar => sartlar.Value;
+    /// <summary>Koordinatörün kendi bölümünün değerleri (sayfa başındaki not); başvurular programı açan bölümün değeriyle değerlendirilir.</summary>
+    public CapYandalSartlari Sartlar => sartlar.Sayfa;
+
+    public BolumSartlari<CapYandalSartlari> Bolum => sartlar;
 
     /// <summary>Melez modda başvuranların fakülte bilgileri; null ise yalnızca örnek veri.</summary>
     public IReadOnlyDictionary<string, FakulteOgrenciBilgisi>? Fakulte { get; private set; }
@@ -23,6 +26,7 @@ public class GelenBasvurularModel(ICapYandalVeriKaynagi veri, IOptions<CapYandal
         var basvurular = (await veri.BasvurularAsync(null, HttpContext.RequestAborted))
             .Where(b => b.Durum is CapDurumu.KoordinatorDegerlendirmesinde or CapDurumu.BaskanOnayinda or CapDurumu.KesinKayitBekliyor)
             .ToList();
+        await sartlar.YukleAsync([.. programlar.Select(p => ((string?)p.Fakulte, (string?)p.Bolum))], HttpContext.RequestAborted);
         Fakulte = await veri.BasvuranBilgileriAsync([.. basvurular.Select(b => b.OgrenciNo)], HttpContext.RequestAborted);
         // Sıralama API'de bulunan öğrencide oradaki GNO ile yapılır.
         basvurular = [.. basvurular.Select(b => FakulteGnosuyla(b, Fakulte))];

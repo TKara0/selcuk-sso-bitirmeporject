@@ -33,12 +33,18 @@ public static class OidcUcNoktalari
         IstemciErisimi istemciErisimi,
         YenilemeUstSiniri ustSinir,
         IOpenIddictApplicationManager applicationManager,
+        IOpenIddictScopeManager scopeManager,
         DenetimKaydedici denetim,
         ApplicationDbContext db,
         TimeProvider zaman)
     {
         var request = context.GetOpenIddictServerRequest()
             ?? throw new InvalidOperationException("OpenID Connect isteği alınamadı.");
+
+        if (request.IsClientCredentialsGrantType())
+        {
+            return await BolumSartOkuma.MakineTokeniAsync(request, applicationManager, scopeManager, denetim);
+        }
 
         if (!request.IsAuthorizationCodeGrantType() && !request.IsRefreshTokenGrantType())
         {
@@ -191,10 +197,10 @@ public static class OidcUcNoktalari
         return Results.Ok(claims);
     }
 
-    private static IResult Reddet(string error, string description) =>
+    internal static IResult Reddet(string error, string description) =>
         Results.Forbid(HataOzellikleri(error, description), [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
 
-    private static AuthenticationProperties HataOzellikleri(string error, string description) =>
+    internal static AuthenticationProperties HataOzellikleri(string error, string description) =>
         new(new Dictionary<string, string?>
         {
             [OpenIddictServerAspNetCoreConstants.Properties.Error] = error,

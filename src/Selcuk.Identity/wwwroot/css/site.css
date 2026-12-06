@@ -410,6 +410,51 @@ main h1::after,
     max-width: 32rem;
 }
 
+/* Bölüm yönetimi, Şart değerleri sekmesi: otomasyon başına bir kart; her satırda bilgi solda, değer formu sağda. */
+.sart-karti h2 {
+    margin-top: 0;
+}
+
+.sart-satirlari > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--a3) var(--a6);
+}
+
+.sart-bilgi {
+    flex: 1 1 280px;
+}
+
+.sart-bilgi p {
+    margin: 0 0 var(--a1);
+}
+
+.sart-islemleri {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--a3);
+    flex: 1 1 320px;
+}
+
+.sart-formu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--a2) var(--a3);
+}
+
+.sart-formu label {
+    flex: 1 1 100%;
+}
+
+.sart-formu .metin-alani {
+    flex: 0 1 10rem;
+    width: auto;
+}
+
 .yonetim-baglantisi {
     margin: 0 0 var(--a4);
 }

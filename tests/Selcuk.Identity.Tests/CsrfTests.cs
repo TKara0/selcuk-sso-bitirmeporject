@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.RazorPages.Infrastructure;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using OpenIddict.Abstractions;
 using Selcuk.Identity.Data;
@@ -51,6 +52,8 @@ public sealed class CsrfTests : IDisposable
         "Connect/Logout",
         "Yonetim/Bolum:Ekle",
         "Yonetim/Bolum:Kaldir",
+        "Yonetim/Bolum/Sartlar:Kaydet",
+        "Yonetim/Bolum/Sartlar:Varsayilan",
     ];
 
     public static IEnumerable<object[]> SenaryoVerisi => Senaryolar.Select(s => new object[] { s });
@@ -186,6 +189,8 @@ public sealed class CsrfTests : IDisposable
         "Connect/Logout" => await LogoutAsync(),
         "Yonetim/Bolum:Ekle" => await BolumGorevAsync("Ekle", Roller.StajKomisyonu),
         "Yonetim/Bolum:Kaldir" => await BolumGorevAsync("Kaldir", Roller.Danisman),
+        "Yonetim/Bolum/Sartlar:Kaydet" => await BolumSartAsync("Kaydet"),
+        "Yonetim/Bolum/Sartlar:Varsayilan" => await BolumSartAsync("Varsayilan"),
         _ => throw new InvalidOperationException($"'{anahtar}' için senaryo yok."),
     };
 
@@ -409,6 +414,46 @@ public sealed class CsrfTests : IDisposable
             new() { ["kisi"] = anahtar, ["rol"] = rol },
             async () => Assert.Equal(once, (await RollerAsync()).Order()),
             KontrolSonrasi: async () => Assert.NotEqual(once, (await RollerAsync()).Order().ToList()));
+    }
+
+    /// <summary>
+    /// Bölüm başkanı oturumu ve bölümünde Mezuniyet AKTS için kayıtlı bir değer (220); Kaydet değeri 200 yapar, Varsayilan
+    /// satırı siler. Token'sız istekte hiçbiri değişmez.
+    /// </summary>
+    private async Task<Hazir> BolumSartAsync(string isleyici)
+    {
+        var (baskan, sifre) = await _factory.KullaniciOlusturAsync(Roller.Akademisyen, "Teknoloji Fakültesi", "Bilgisayar Mühendisliği");
+        await UserManagerAsync(baskan, (m, u) => m.AddToRoleAsync(u, Roller.BolumBaskani));
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.BolumSartDegerleri.Add(new BolumSartDegeri
+            {
+                Fakulte = "Teknoloji Fakültesi", Bolum = "Bilgisayar Mühendisliği", Uygulama = "mezuniyet-otomasyonu",
+                Anahtar = "GerekenAkts", Deger = "220", DegistirenKullaniciId = "csrf-testi", DegisiklikZamaniUtc = DateTime.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var client = _factory.HttpsIstemcisi();
+        Assert.Equal(HttpStatusCode.Redirect, (await SelcukIdentityFactory.GirisYapAsync(client, baskan, sifre)).StatusCode);
+        async Task<List<string>> DegerlerAsync()
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            return await db.BolumSartDegerleri.Select(d => d.Anahtar + "=" + d.Deger).ToListAsync();
+        }
+
+        var once = await DegerlerAsync();
+        var alanlar = new Dictionary<string, string> { ["uygulama"] = "mezuniyet-otomasyonu", ["anahtar"] = "GerekenAkts" };
+        if (isleyici == "Kaydet")
+        {
+            alanlar["deger"] = "200";
+        }
+
+        return new Hazir(client, "/Yonetim/Bolum/Sartlar", $"/Yonetim/Bolum/Sartlar?handler={isleyici}", alanlar,
+            async () => Assert.Equal(once, await DegerlerAsync()),
+            KontrolSonrasi: async () => Assert.NotEqual(once, await DegerlerAsync()));
     }
 
     private async Task<Hazir> LogoutAsync()

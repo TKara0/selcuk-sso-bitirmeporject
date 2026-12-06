@@ -157,6 +157,18 @@ karşılığına bakın.
    XML yorumunda API yolu). `Mock<Ad>VeriKaynagi` (kapsamı `KullaniciKapsami` ile süzer) ve `Api<Ad>VeriKaynagi`
    (`OtomasyonApiIstemcisi`); `Ayarla`'da `secenekler.VeriKaynagi<I…, Mock…, Api…>()`. Yönetmelik şartları (GNO alt
    sınırı, AKTS, kontenjan…) `appsettings.json`'da bir bölümdür, `secenekler.Ayarlar<<Ad>Sartlari>("<Ad>Sartlari")`.
+   **Bölüme göre değişen şartlar (R20):** bölüm başkanı değerleri kendi bölümü için değiştirebilir. Değiştirilecek
+   her şartın tanımı (etiket, tür, birim, alt/üst sınır, adım) `src/Selcuk.Sartlar/SartKatalogu.cs`'e bir satırdır;
+   değiştirilmeyecek şart "sabit" gerekçesiyle yazılır. Kimlik sunucusu `appsettings.json > SartVarsayilanlari:<ad>`
+   aynasını da tutar (`BolumSartTests.Kimlik_sunucusunun_varsayilan_aynasi_otomasyonlarin_appsettingsiyle_ayni` iki
+   tarafın aynı olduğunu denetler). Sayfalar `IOptions<T>` yerine `BolumSartlari<T>` alır: `OnGet`'te
+   `YukleAsync([…(fakulte, bolum)…])` ile ekrandaki kayıtların bölümlerini yükler, her kaydı `Icin(kayıt.Fakulte,
+   kayıt.Bolum)` değeriyle değerlendirir; sayfa başındaki not `Sayfa` (kullanıcının bölümü) kullanır ve değer
+   varsayılandan farklıysa `<partial name="_BolumDegeri" model="@…Ozel(fakulte, bolum, "Anahtar")" />` "bölüm değeri"
+   etiketini yazar. "Şart değerleri örnektir." notu kalır. Okuma `VeriKaynagi:Mod=Mock` veya `Kimlik:ClientSecret`
+   yokken yapılmaz; kimlik sunucusuna ulaşılamazsa varsayılan değerler ve ortak düzendeki not görünür. Kayıt kimlik
+   sunucusunda `Istemciler.OtomasyonTanimi` ile yapılır (kataloğunda değiştirilebilir şartı varsa `client_credentials` +
+   `bolum-ayarlari.oku` izni otomatik eklenir).
    Başka bir otomasyonun verisi (ör. Mezuniyet'te staj durumu) şimdilik örnek veridir; diğer uygulama çağrılmaz,
    sözleşmeye "ileride <ad>-api'den alınacak" notu düşülür.
 9. **Mock veri.** `Veri/Ornek<Ad>Verisi.cs`: son 3 yıla yayılan 20-30 kayıt, her durum en az bir kez; öğrenciler test

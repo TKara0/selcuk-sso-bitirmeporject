@@ -27,7 +27,8 @@
 }
 @foreach (var (program, basvurular) in Model.Programlar)
 {
-    var kontenjan = Model.Sartlar.Sart(program.Tur).Kontenjan;
+    var kontenjan = Model.Bolum.Icin(program.Fakulte, program.Bolum).Sart(program.Tur).Kontenjan;
+    var kontenjanOzel = Model.Bolum.Ozel(program.Fakulte, program.Bolum, CapYandalSartlari.Anahtar(program.Tur, "Kontenjan"));
     IReadOnlyList<SayiKarti> kartlar =
     [
         new("Başvuru", basvurular.Count, "basvuru-" + program.Kod),
@@ -53,5 +54,9 @@
         }
         <partial name="_KayitTablosu" model="tablo" />
         <partial name="_SayiKartlari" model="kartlar" />
+        @if (kontenjanOzel)
+        {
+            <p class="ipucu">Kontenjan<partial name="_BolumDegeri" model="true" /></p>
+        }
     </section>
 }

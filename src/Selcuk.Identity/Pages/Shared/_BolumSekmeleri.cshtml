@@ -1,0 +1,13 @@
+@* Bölüm yönetimi sekmeleri: Görevler ve Şart değerleri. Geçerli sayfa aria-current="page". *@
+@model string
+@{
+    (string Ad, string Sayfa)[] sekmeler = [("Görevler", "/Yonetim/Bolum"), ("Şart değerleri", "/Yonetim/Bolum/Sartlar")];
+}
+<nav class="sekmeler bolum-sekmeleri" aria-label="Bölüm yönetimi">
+    <ul>
+        @foreach (var (ad, sayfa) in sekmeler)
+        {
+            <li><a asp-page="@sayfa" aria-current="@(sayfa == Model ? "page" : null)">@ad</a></li>
+        }
+    </ul>
+</nav>

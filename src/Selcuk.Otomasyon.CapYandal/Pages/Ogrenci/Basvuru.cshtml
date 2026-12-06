@@ -42,6 +42,7 @@
         }
     </dl>
     <p class="sart-notu">Şart değerleri örnektir.</p>
+    <partial name="_ProgramSartlari" model="@(new ProgramSartlariModeli(fakulteGno, bilgi, Model.Bolum, Model.Programlar))" />
 }
 else if (bilgi is null)
 {
@@ -92,6 +93,7 @@ else
         </table>
     </div>
     <p class="sart-notu">Şart değerleri örnektir.</p>
+    <partial name="_ProgramSartlari" model="@(new ProgramSartlariModeli(bilgi.Gno, bilgi, Model.Bolum, Model.Programlar))" />
 }
 
 <h2>Başvuru formu</h2>

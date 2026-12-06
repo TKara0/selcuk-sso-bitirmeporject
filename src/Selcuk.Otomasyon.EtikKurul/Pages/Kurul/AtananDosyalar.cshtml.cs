@@ -1,17 +1,24 @@
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 using Selcuk.Otomasyon.EtikKurul.Sozlesme;
+using Selcuk.Otomasyon.Ortak;
 
 namespace Selcuk.Otomasyon.EtikKurul.Pages.Kurul;
 
 /// <summary>Kurul üyesine atanan dosyalar, bildirilen görüş sayısı (şart ayardan) ve üyenin kendi görüşü (yetki: etik_kurul_uyesi).</summary>
-public class AtananDosyalarModel(IEtikKurulVeriKaynagi veri, IOptions<EtikKurulSartlari> sartlar) : PageModel
+public class AtananDosyalarModel(IEtikKurulVeriKaynagi veri, BolumSartlari<EtikKurulSartlari> sartlar) : PageModel
 {
     public IReadOnlyList<EtikBasvurusu> Dosyalar { get; private set; } = [];
 
-    public EtikKurulSartlari Sartlar => sartlar.Value;
+    /// <summary>Üyenin kendi bölümünün değerleri (sayfa başındaki not); üye bölümden bağımsız dosya görür, her dosya kendi bölümünün değeriyle değerlendirilir.</summary>
+    public EtikKurulSartlari Sartlar => sartlar.Sayfa;
 
-    public async Task OnGetAsync() => Dosyalar = await veri.AtananDosyalarimAsync(HttpContext.RequestAborted);
+    public BolumSartlari<EtikKurulSartlari> Bolum => sartlar;
+
+    public async Task OnGetAsync()
+    {
+        Dosyalar = await veri.AtananDosyalarimAsync(HttpContext.RequestAborted);
+        await sartlar.YukleAsync([.. Dosyalar.Select(b => ((string?)b.Fakulte, (string?)b.Bolum))], HttpContext.RequestAborted);
+    }
 
     public int GorusSayisi(EtikBasvurusu b) => b.Gorusler.Count(g => g.Gorus is not null);
 

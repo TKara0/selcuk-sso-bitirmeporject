@@ -11,6 +11,7 @@
 //     (45-48: kurumsal hesapla, fakülte test API'sinin kurgusal verisini gösteren ekranlar; yalnızca --sadece kurumsal)
 //
 //     (49-50: bölüm yönetimi: kişi listesi ve görev kaldırma onayı)
+//     (51: bölüm yönetimi, Şart değerleri sekmesi)
 //
 // yonetim grubu: yalnızca yerel hesaplarla (baskan.test; yetkisiz ekran için hoca.test). kurumsal grubu seçilmemişse
 // kurumsal giriş bu çalıştırmada kapatılır: kişi listesi için fakülte test API'sine istek gitmez.
@@ -243,7 +244,7 @@ const TEZ_SIRASI = ['giris', 'onay', 'uygulamalarim', 'obis-notlarim', 'obis-tok
   'uygulamalarim-gruplu-baskan', 'uygulamalarim-ogrenci', 'staj-uygulamalarim-baglantisi', 'obis-uygulamalarim-baglantisi',
   'obis-ana', 'obis-transkript', 'obis-dar-ekran', 'staj-defterim', 'staj-defterim-dar-ekran', 'hesabim',
   'kurumsal-danismanlik-ogrenci-listesi', 'kurumsal-danisman-atama', 'kurumsal-bolum-kurul-uyeleri',
-  'kurumsal-mezuniyet-adaylar', 'yonetim-liste', 'yonetim-kaldirma-onayi'];
+  'kurumsal-mezuniyet-adaylar', 'yonetim-liste', 'yonetim-kaldirma-onayi', 'yonetim-sartlar-liste'];
 
 // Dar ekran görünümü (390 × 844): d2'ye <ad>-mobil.png, tez görsellerine (varsa) 390 px genişlikte tam sayfa.
 async function darEkranCek(sayfa, ad) {
@@ -705,8 +706,17 @@ async function kurumsalCekimleri(tarayici) {
   await k.baglam.close();
 }
 
-// Bölüm yönetimi (kimlik sunucusu, yerel hesaplar): liste, görev ekleme, kaldırma onayı ve yetkisiz kullanıcının 403
-// ekranı. Görev ekleme gerçek bir POST'tur; geçici veritabanında kalır.
+// Şart değeri formunu gönderir (gerçek POST, geçici veritabanına yazılır). dogrulamayiKapat: tarayıcının min/max
+// denetimi atlanır ki sunucu tarafı doğrulama hatası görülebilsin.
+async function sartKaydet(sayfa, uygulama, anahtar, deger, dogrulamayiKapat = false) {
+  const form = sayfa.locator(`section[data-uygulama="${uygulama}"] li[data-sart="${anahtar}"] form.sart-formu`);
+  if (dogrulamayiKapat) await form.evaluate((f) => { f.noValidate = true; });
+  await form.locator('input[name=deger]').fill(deger);
+  await Promise.all([sayfa.waitForNavigation(), form.locator('button[type=submit]').click()]);
+}
+
+// Bölüm yönetimi (kimlik sunucusu, yerel hesaplar): liste, görev ekleme, kaldırma onayı, şart değerleri ve yetkisiz
+// kullanıcının 403 ekranı. Görev ekleme ve şart değişikliği gerçek POST'tur; geçici veritabanında kalır.
 async function yonetimCekimleri(tarayici) {
   if (!SECILI.includes('yonetim')) return;
   console.log('Bölüm yönetimi');
@@ -724,7 +734,33 @@ async function yonetimCekimleri(tarayici) {
   await Promise.all([baskan.sayfa.waitForNavigation(), baskan.sayfa.click('li[data-gorev="staj_komisyonu"] a')]);
   await baskan.sayfa.waitForSelector('#onay-baslik');
   await cek(baskan.sayfa, 'yonetim-kaldirma-onayi');
+
+  // Şart değerleri: iki değer değiştirilir (Mezuniyet AKTS ve GNO), liste "Bölüm değeri" etiketleriyle çekilir; sonra
+  // sınır dışı bir değer gönderilip sunucu doğrulama hatası çekilir.
+  await git(baskan.sayfa, KIMLIK + '/Yonetim/Bolum/Sartlar');
+  await baskan.sayfa.waitForSelector('.sart-karti');
+  await sartKaydet(baskan.sayfa, 'mezuniyet-otomasyonu', 'GerekenAkts', '220');
+  await baskan.sayfa.waitForSelector('.bant[role=status]');
+  await sartKaydet(baskan.sayfa, 'mezuniyet-otomasyonu', 'GnoAltSiniri', '2.50');
+  await baskan.sayfa.waitForSelector('.bant[role=status]');
+  await git(baskan.sayfa, KIMLIK + '/Yonetim/Bolum/Sartlar');
+  await baskan.sayfa.waitForSelector('section[data-uygulama="mezuniyet-otomasyonu"] li[data-sart="GerekenAkts"] [data-kaynak]');
+  await cek(baskan.sayfa, 'yonetim-sartlar-liste');
+  await sartKaydet(baskan.sayfa, 'mezuniyet-otomasyonu', 'GerekenAkts', '9999', true);
+  await baskan.sayfa.waitForSelector('.bant[role=alert]');
+  await cek(baskan.sayfa, 'yonetim-sartlar-hata');
   await baskan.baglam.close();
+
+  // Otomasyon: aynı bölümün komisyonu Mezuniyet adaylarında bölüm başkanının değerini ve "bölüm değeri" etiketini görür.
+  // (Development'ta Mezuniyet Melez moddadır: yerel kullanıcıda örnek veri, şart değerleri kimlik sunucusundan.)
+  if (seciliMi('yonetim-sartlar-otomasyon')) {
+    const komisyon = await yeniBaglam(tarayici);
+    await uygulamayaGir(komisyon.sayfa, MEZUNIYET, 'komisyon.test', SIFRELER.komisyon);
+    await git(komisyon.sayfa, MEZUNIYET + '/Komisyon/Adaylar');
+    await komisyon.sayfa.waitForSelector('[data-bolum-degeri]', { timeout: 10000 });
+    await cek(komisyon.sayfa, 'yonetim-sartlar-otomasyon');
+    await komisyon.baglam.close();
+  }
 
   const hoca = await yeniBaglam(tarayici);
   await git(hoca.sayfa, KIMLIK + '/Yonetim/Bolum');

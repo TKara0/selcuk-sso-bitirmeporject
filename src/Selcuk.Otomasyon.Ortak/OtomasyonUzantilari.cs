@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Selcuk.Istemci.Ortak;
 
@@ -42,6 +43,10 @@ public sealed class OtomasyonSecenekleri
             services.AddOptions<T>().Bind(configuration.GetSection(bolum)).ValidateOnStart();
             services.AddSingleton<IValidateOptions<T>>(new AyarDogrulayici<T>(bolum));
             services.AddSingleton<IAcilisAyarDogrulamasi>(new AcilisAyarDogrulamasi<T>());
+            // Bölüm bazında şart değerleri (R20): istek başına varsayılan + bölüm değerleri (BolumSartlari.cs).
+            services.AddScoped(sp => new BolumSartlari<T>(sp.GetRequiredService<IOptions<T>>(), bolum, configuration,
+                sp.GetRequiredService<BolumSartDeposu>(), sp.GetRequiredService<BolumSartDurumu>(),
+                sp.GetRequiredService<IHttpContextAccessor>(), sp.GetRequiredService<ILogger<BolumSartlari<T>>>()));
         });
 
     private sealed class AyarDogrulayici<T>(string bolum) : IValidateOptions<T> where T : class, IDogrulanabilirAyar
@@ -191,6 +196,19 @@ public static class OtomasyonUzantilari
         // Melez veri kaynakları için; FakulteApi:Adres boşsa kapalıdır.
         services.AddFakulteApi();
         services.AddScoped<FakulteVeriBildirimi>();
+        // Bölüm şart değerlerinin kimlik sunucusundan okunması (R20): yalnızca Mock dışı modda ve secret varsa; yönlendirme
+        // izlenmez, çerez yok, istek loglanmaz (token ve adres loga yazılmaz).
+        services.AddSingleton(sp => BolumSartAyarlari.Oku(sp.GetRequiredService<IConfiguration>(),
+            sp.GetRequiredService<IOptions<VeriKaynagiAyarlari>>().Value));
+        services.AddSingleton<BolumSartDeposu>();
+        services.AddScoped<BolumSartDurumu>();
+        services.AddHttpClient(BolumSartAyarlari.HttpIstemciAdi, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(5);
+                client.MaxResponseContentBufferSize = 64 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
         services.AddSingleton<IAcilisAyarDogrulamasi>(new AcilisAyarDogrulamasi<VeriKaynagiAyarlari>());
         services.AddScoped<OtomasyonApiIstemcisi>();
         services.AddHttpClient(OtomasyonApiIstemcisi.HttpIstemciAdi).ConfigureHttpClient(OtomasyonApiIstemcisi.Yapilandir);
@@ -219,6 +237,13 @@ public static class OtomasyonUzantilari
         }
 
         app.Services.GetRequiredService<FakulteApiAyarlari>();
+        var bolumSart = app.Services.GetRequiredService<BolumSartAyarlari>();
+        if (bolumSart.Katalog is not null && !bolumSart.Etkin
+            && !app.Services.GetRequiredService<IOptions<VeriKaynagiAyarlari>>().Value.Mod.Equals(VeriKaynagiAyarlari.MockModu, StringComparison.Ordinal))
+        {
+            app.Logger.LogWarning(
+                "Bölüm şart değerleri okunmayacak: 'Kimlik:Authority' veya 'Kimlik:ClientSecret' tanımlı değil; varsayılan değerler kullanılır.");
+        }
 
         app.UseSelcukGuvenlikBasliklari();
         app.UseExceptionHandler("/Hata");

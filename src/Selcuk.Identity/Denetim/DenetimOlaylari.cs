@@ -48,6 +48,8 @@ public static class DenetimOlaylari
             DenetimOlayi.BolumGorevAtandi => "Bölüm görevi atadın",
             DenetimOlayi.BolumGorevKaldirildi => "Bölüm görevi kaldırdın",
             DenetimOlayi.BolumYonetimReddedildi => "Bölüm yönetimi işlemi reddedildi",
+            DenetimOlayi.BolumSartDegistirildi => "Bölüm şart değeri değiştirdin",
+            DenetimOlayi.BolumSartVarsayilanaDondu => "Bölüm şart değerini varsayılana döndürdün",
             _ => olay.ToString(),
         };
     }

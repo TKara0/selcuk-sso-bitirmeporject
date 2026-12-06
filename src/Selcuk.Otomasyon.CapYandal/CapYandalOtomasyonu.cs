@@ -39,7 +39,13 @@ public sealed class CapYandalSartlari : IDogrulanabilirAyar
     public ProgramSarti Sart(ProgramTuru tur) => tur == ProgramTuru.Cap ? Cap : Yandal;
 
     public string? Hata() => Cap.Hata("Cap") ?? Yandal.Hata("Yandal");
+
+    /// <summary>Program türüne göre bölüm şartı anahtarı (<c>Cap:Kontenjan</c>, <c>Yandal:DevamGnoAltSiniri</c>).</summary>
+    public static string Anahtar(ProgramTuru tur, string ad) => (tur == ProgramTuru.Cap ? "Cap:" : "Yandal:") + ad;
 }
+
+/// <summary>Başvuru ekranındaki "Programlara göre" şart tablosunun modeli.</summary>
+public sealed record ProgramSartlariModeli(decimal Gno, AkademikBilgi? Bilgi, BolumSartlari<CapYandalSartlari> Bolum, IReadOnlyList<CapProgrami> Programlar);
 
 /// <summary>Öğrencinin bir program türünün başvuru şartlarını karşılayıp karşılamadığı.</summary>
 public sealed record SartDurumu(bool GnoTamam, bool? SiraTamam, decimal BasariYuzdesi)

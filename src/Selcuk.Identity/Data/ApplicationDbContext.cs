@@ -16,6 +16,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     public DbSet<BolumGorevAtamasi> BolumGorevAtamalari => Set<BolumGorevAtamasi>();
 
+    public DbSet<BolumSartDegeri> BolumSartDegerleri => Set<BolumSartDegeri>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -31,6 +33,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         {
             entity.ToTable("BolumGorevAtamalari");
             entity.HasIndex(a => new { a.Fakulte, a.Bolum, a.Sicil, a.Rol }).IsUnique();
+        });
+
+        builder.Entity<BolumSartDegeri>(entity =>
+        {
+            entity.ToTable("BolumSartDegerleri");
+            entity.HasIndex(d => new { d.Fakulte, d.Bolum, d.Uygulama, d.Anahtar }).IsUnique();
         });
 
         builder.Entity<DenetimKaydi>(entity =>

@@ -1,0 +1,7 @@
+@* Şart değeri bölüm başkanı tarafından o bölüm için değiştirilmişse (varsayılandan farklı) küçük "bölüm değeri" etiketi.
+   Etiket yoksa hiçbir şey (boşluk dahil) yazılmaz; varsa önüne tek boşluk gelir, çağıran yerde boşluk bırakılmaz. *@
+@model bool
+@if (Model)
+{
+    <text> </text><span class="etiket etiket-notr" data-bolum-degeri>bölüm değeri</span>
+}

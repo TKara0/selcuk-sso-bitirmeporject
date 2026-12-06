@@ -70,9 +70,12 @@ veya bunları kaldırır. Atanabilir roller tek yerde tanımlıdır (`Roller.Bol
 | `mezuniyet_komisyonu` | Akademisyen |
 | `bolum_kurulu_uyesi` | Akademisyen |
 | `mudek_komisyonu` | Akademisyen |
+| `cap_yandal_koordinatoru` | Akademisyen |
+| `iskur_sorumlusu` | Personel |
 
-Listede **olmayanlar**: `ogrenci`, `akademisyen`, `personel`, `bolum_baskani`, `fakulte_sekreteri`,
-`cap_yandal_koordinatoru`, `iskur_sorumlusu`. Genel bir yönetici rolü yoktur.
+Listede **olmayanlar**: `ogrenci`, `akademisyen`, `personel`, `bolum_baskani`, `fakulte_sekreteri`. Genel bir yönetici
+rolü yoktur. (`cap_yandal_koordinatoru` ve `iskur_sorumlusu` R20'de listeye eklendi; `RolDogrulayici` kuralları
+değişmedi.)
 
 Kurallar:
 

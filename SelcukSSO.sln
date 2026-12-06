@@ -85,6 +85,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Selcuk.Otomasyon.Mudek.Test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Selcuk.Otomasyon.SinavAnalizi.Tests", "tests\Selcuk.Otomasyon.SinavAnalizi.Tests\Selcuk.Otomasyon.SinavAnalizi.Tests.csproj", "{68FCD831-FB42-4060-9391-051753F3AA05}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Selcuk.Sartlar", "src\Selcuk.Sartlar\Selcuk.Sartlar.csproj", "{C9357312-FBFF-4E38-A31F-CCCD43F28549}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -551,6 +553,18 @@ Global
 		{68FCD831-FB42-4060-9391-051753F3AA05}.Release|x64.Build.0 = Release|Any CPU
 		{68FCD831-FB42-4060-9391-051753F3AA05}.Release|x86.ActiveCfg = Release|Any CPU
 		{68FCD831-FB42-4060-9391-051753F3AA05}.Release|x86.Build.0 = Release|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Debug|x64.Build.0 = Debug|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Debug|x86.Build.0 = Debug|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Release|x64.ActiveCfg = Release|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Release|x64.Build.0 = Release|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Release|x86.ActiveCfg = Release|Any CPU
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -594,5 +608,6 @@ Global
 		{2DF77B9E-FFA9-4D4E-ADFD-9288BE9F3133} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{FE624420-B1A0-447D-A796-EE2B01F7E572} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{68FCD831-FB42-4060-9391-051753F3AA05} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{C9357312-FBFF-4E38-A31F-CCCD43F28549} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

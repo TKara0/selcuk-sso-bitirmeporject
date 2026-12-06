@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using OpenIddict.Abstractions;
+using Selcuk.Sartlar;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace Selcuk.Identity.Data;
@@ -57,6 +58,15 @@ public static class Istemciler
         EtikKurulOtomasyonuClientId, BolumKurulOtomasyonuClientId,
         MudekOtomasyonuClientId, SinavAnaliziOtomasyonuClientId,
     ];
+
+    // Bölüm şart değerlerini okuma ucu (GET /api/bolum-sartlari/{uygulama}): otomasyonlar client_credentials ile bu kapsamda
+    // makine token'ı alır (kullanıcı yok; sub = istemci kimliği) ve yalnızca kendi şart değerlerini okur. Kapsam yalnızca
+    // bölüme göre değiştirilebilen şartı olan otomasyonlara verilir (SartKatalogu).
+    public const string BolumAyarlariApiKaynagi = "bolum-ayarlari-api";
+    public const string BolumAyarlariOkuKapsami = "bolum-ayarlari.oku";
+
+    public static OpenIddictScopeDescriptor BolumAyarlari() =>
+        new() { Name = BolumAyarlariOkuKapsami, DisplayName = "Bölüm şart değerlerini okuma", Resources = { BolumAyarlariApiKaynagi } };
 
     // Demo API (kaynak sunucusu): notlar.oku kapsamıyla verilen access token'ın aud'u demo-api olur.
     public const string DemoApiKaynagi = "demo-api";
@@ -345,6 +355,13 @@ public static class Istemciler
         var tanim = Tanim(clientId, ad, adres, aciklama, clientSecret);
         tanim.Permissions.Add(Permissions.Prefixes.Scope + okuKapsami);
         tanim.Permissions.Add(Permissions.Prefixes.Scope + yazKapsami);
+        if (SartKatalogu.Bul(clientId)?.DegistirilebilirVar == true)
+        {
+            // Yalnızca makine token'ı (client_credentials) ve yalnızca bölüm şart değerlerini okuma kapsamı.
+            tanim.Permissions.Add(Permissions.GrantTypes.ClientCredentials);
+            tanim.Permissions.Add(Permissions.Prefixes.Scope + BolumAyarlariOkuKapsami);
+        }
+
         tanim.Properties[IzinliRollerOzelligi] = JsonSerializer.SerializeToElement(izinliRoller);
         tanim.Properties[VurguOzelligi] = JsonSerializer.SerializeToElement(vurgu);
         tanim.Properties[SimgeOzelligi] = JsonSerializer.SerializeToElement(simge);

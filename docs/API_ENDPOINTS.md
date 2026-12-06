@@ -42,6 +42,29 @@ antiforgery ve istek sınırı altındadır. Kurallar: [roller.md](roller.md#bö
 
 `kisi`: `y:<kullanıcı id>` (yerel) veya `s:<sicil>` (kurumsal). İstekten bölüm alınmaz.
 
+### Bölüm şart değerleri (R20)
+
+**Ekran** `/Yonetim/Bolum/Sartlar` ("Şart değerleri" sekmesi): aynı politika ("BolumBaskani"), antiforgery ve istek sınırı
+(`HassasForm`). Bölüm başkanın kendi kaydından gelir; formda bölüm alanı yoktur.
+
+| İstek | Parametre | Yaptığı |
+|---|---|---|
+| GET | – | Otomasyon başına kart: etiket, birim, varsayılan, geçerli değer, kaynak ("Varsayılan"/"Bölüm"), sınır |
+| POST `?handler=Kaydet` | `uygulama`, `anahtar`, `deger` | Değeri katalogla doğrular (tür, alt/üst sınır, adım) ve bölüm için yazar |
+| POST `?handler=Varsayilan` | `uygulama`, `anahtar` | Bölüm değerini siler; varsayılana dönülür |
+
+**Okuma ucu** (otomasyonlar için; herkese açık değil): `GET /api/bolum-sartlari/{uygulama}?fakulte=&bolum=`.
+
+- Token: otomasyonun kendi `client_credentials` token'ı (`POST /connect/token`, `scope=bolum-ayarlari.oku`; yalnızca bu
+  tek kapsam istenebilir). Makine token'ında kullanıcı yoktur: `sub` = `client_id`; kullanıcı token'ı kabul edilmez.
+  Yalnızca `Istemciler.OtomasyonTanimi` ile kaydedilen ve kataloğunda değiştirilebilir şartı olan otomasyonlar bu
+  grant'i ve kapsamı alır (Staj'ın değiştirilebilir şartı yoktur: grant da yoktur).
+- `client_id` ↔ `{uygulama}` denetimi: başka uygulamanın değeri okunamaz (403 + `IstemciErisimiReddedildi`,
+  `uc=bolum-sart-oku`, `neden=token|baska-uygulama`). Kapsamsız istek 401/403; uygulamanın değiştirilebilir şartı yoksa 404;
+  `fakulte` veya `bolum` yoksa 400.
+- Yanıt: `{ "degerler": { "<anahtar>": "<değer>" } }`; yalnızca o fakülte+bölüm için yazılmış, geçerli ve değiştirilebilir
+  değerler (varsayılanlar otomasyonun appsettings'indedir). Kişisel veri yok; `Cache-Control: no-store`.
+
 ## Demo API (`https://localhost:5201`)
 
 | Endpoint | Method | Auth | Yanıt |

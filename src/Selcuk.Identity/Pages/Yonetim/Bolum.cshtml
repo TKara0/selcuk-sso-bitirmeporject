@@ -21,6 +21,7 @@ else if (Model.BolumYok)
 else
 {
     <h1>Bölüm yönetimi: @Model.Baskan.Bolum</h1>
+    <partial name="_BolumSekmeleri" model="@("/Yonetim/Bolum")" />
     <p class="giris-metni">Bölümündeki akademisyen ve personelin görev ve komisyon üyelikleri.</p>
 
     @if (Model.Mesaj is { } mesaj)

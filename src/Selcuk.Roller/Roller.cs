@@ -85,12 +85,12 @@ public static class Roller
     /// <summary>
     /// Bölüm başkanının kendi bölümündeki akademisyen ve personele verip alabileceği görevlerin tek listesi
     /// (kimlik sunucusu, Bölüm yönetimi). Bilerek açık listedir: kataloğa eklenen yeni rol kendiliğinden atanabilir
-    /// olmaz. Kullanıcı türleri, bolum_baskani, fakulte_sekreteri, ÇAP-Yandal koordinatörü ve İŞKUR sorumlusu yoktur.
+    /// olmaz. Kullanıcı türleri, bolum_baskani ve fakulte_sekreteri yoktur (yalnızca seed veya yapılandırma).
     /// </summary>
     public static readonly IReadOnlyList<string> BolumBaskaniAtayabilir =
     [
         Danisman, BolumSekreteri, IntibakKomisyonu, StajKomisyonu, EtikKurulUyesi, MezuniyetKomisyonu,
-        BolumKuruluUyesi, MudekKomisyonu,
+        BolumKuruluUyesi, MudekKomisyonu, CapYandalKoordinatoru, IskurSorumlusu,
     ];
 
     private static readonly Dictionary<string, RolTanimi> KimligeGore =

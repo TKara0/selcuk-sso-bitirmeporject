@@ -1,11 +1,14 @@
 @* Melez modda komisyonun aday listesi: kişi, GNO ve uygunluk fakülte API'sinden; AKTS, ders ve staj örnek veriden. *@
-@model (IReadOnlyList<FakulteAdayi> Adaylar, MezuniyetSartlari Sartlar)
+@model (IReadOnlyList<FakulteAdayi> Adaylar, BolumSartlari<MezuniyetSartlari> Bolum)
 @{
-    var (adaylar, sartlar) = Model;
+    var (adaylar, bolumSartlari) = Model;
+    var sartlar = bolumSartlari.Sayfa;
+    var fakulte = Context.User.FindFirst("fakulte")?.Value;
+    MezuniyetSartlari SartIcin(FakulteAdayi a) => bolumSartlari.Icin(fakulte, a.Bolum);
     Func<FakulteAdayi, object> ogrenci = @<text>@item.OgrenciAdi<br /><span class="mono ipucu">@item.OgrenciNo</span></text>;
     string EksikDers(FakulteAdayi a) => a.Ornek is not { } o ? "bilgi yok"
         : o.ZorunluDersler.Any(d => !d.Tamamlandi) ? string.Join(", ", o.ZorunluDersler.Where(d => !d.Tamamlandi).Select(d => d.Kod)) : "Yok";
-    string Akts(FakulteAdayi a) => a.Ornek is { } o ? $"{o.ToplamAkts} / {sartlar.GerekenAkts}" : "bilgi yok";
+    string Akts(FakulteAdayi a) => a.Ornek is { } o ? $"{o.ToplamAkts} / {SartIcin(a).GerekenAkts}" : "bilgi yok";
     Func<FakulteAdayi, object> notlar = @<ul class="kontrol-listesi">
         <li>AKTS: @Akts(item)</li>
         <li>GNO: @MezuniyetOtomasyonu.Gno(item.Gno)</li>
@@ -14,7 +17,7 @@
     Func<FakulteAdayi, object> kontrol = @<ul class="kontrol-listesi">
         <li>Eksik ders: @EksikDers(item)</li>
         <li>Staj: @if (item.Ornek is { } ornek) { <partial name="_DurumRozeti" model="MezuniyetOtomasyonu.StajRozeti(ornek.Staj)" /> } else { <text>bilgi yok</text> }</li>
-        <li>GNO şartı: <partial name="_DurumRozeti" model="MezuniyetOtomasyonu.SartRozeti(item.Gno >= sartlar.GnoAltSiniri)" /></li>
+        <li>GNO şartı: <partial name="_DurumRozeti" model="MezuniyetOtomasyonu.SartRozeti(item.Gno >= SartIcin(item).GnoAltSiniri)" /><partial name="_BolumDegeri" model="@bolumSartlari.OzelKayit(fakulte, item.Bolum, "GnoAltSiniri")" /></li>
     </ul>;
     Func<FakulteAdayi, object> islemler = @<div class="satir-islemleri">
         <form method="post" asp-page-handler="Onayla">
@@ -45,8 +48,8 @@
     Adaylar, GNO ve mezuniyet uygunluğu: fakülte API'si. AKTS, eksik ders ve staj: örnek veri (yoksa "bilgi yok").
 </p>
 <p class="sart-notu" data-sart="mezuniyet">
-    Gereken toplam AKTS: <strong>@sartlar.GerekenAkts</strong>; GNO alt sınırı:
-    <strong>@MezuniyetOtomasyonu.Gno(sartlar.GnoAltSiniri)</strong>. Şart değerleri örnektir.
+    Gereken toplam AKTS: <strong>@sartlar.GerekenAkts</strong><partial name="_BolumDegeri" model="@bolumSartlari.SayfaOzel("GerekenAkts")" />; GNO alt sınırı:
+    <strong>@MezuniyetOtomasyonu.Gno(sartlar.GnoAltSiniri)</strong><partial name="_BolumDegeri" model="@bolumSartlari.SayfaOzel("GnoAltSiniri")" />. Şart değerleri örnektir.
 </p>
 
 <partial name="_SayiKartlari" model="kartlar" />

@@ -25,14 +25,16 @@ namespace Selcuk.Otomasyon.TestOrtak;
 /// <see cref="ImzaAnahtari"/> Back-Channel Logout testinde logout_token imzalar). sahteKimlik açıkken kullanıcı
 /// istekteki başlıklardan oluşturulur (X-Test-Kullanici, virgülle ayrılmış X-Test-Rol, X-Test-Bolum, X-Test-Fakulte);
 /// oturumda accessToken bulunur. Api modunda veri kaynağı istekleri api işleyicisine gider; verilmezse API kapalıdır.
-/// ayarlar appsettings değerlerini geçersiz kılar; ortam verilirse o ortamda çalışır.
+/// ayarlar appsettings değerlerini geçersiz kılar; ortam verilirse o ortamda çalışır. bolumSartlari kimlik sunucusunun
+/// bölüm şart değerleri uç noktasının yerine geçer (verilmezse kapalı: ağa çıkılmaz).
 /// </summary>
 public partial class OtomasyonFactory<TProgram>(
     bool sahteKimlik = true,
     IReadOnlyDictionary<string, string?>? ayarlar = null,
     HttpMessageHandler? api = null,
     string accessToken = OtomasyonFactory.SahteAccessToken,
-    string ortam = "Testing") : WebApplicationFactory<TProgram> where TProgram : class
+    string ortam = "Testing",
+    HttpMessageHandler? bolumSartlari = null) : WebApplicationFactory<TProgram> where TProgram : class
 {
     private const string TestSemasi = "Test";
 
@@ -66,6 +68,9 @@ public partial class OtomasyonFactory<TProgram>(
             });
             services.AddHttpClient(OtomasyonApiIstemcisi.HttpIstemciAdi)
                 .ConfigurePrimaryHttpMessageHandler(() => api ?? new OtomasyonFactory.KapaliApi());
+            // Kimlik sunucusundaki bölüm şart değerleri: verilmezse kapalı (ağa çıkılmaz).
+            services.AddHttpClient(BolumSartAyarlari.HttpIstemciAdi)
+                .ConfigurePrimaryHttpMessageHandler(() => bolumSartlari ?? new OtomasyonFactory.KapaliApi());
 
             if (sahteKimlik)
             {

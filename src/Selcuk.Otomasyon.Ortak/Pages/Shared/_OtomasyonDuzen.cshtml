@@ -15,6 +15,7 @@
 @inject OtomasyonMenusu Menu
 @inject Microsoft.Extensions.Options.IOptions<VeriKaynagiAyarlari> VeriKaynagi
 @inject FakulteVeriBildirimi Fakulte
+@inject BolumSartDurumu SartDurumu
 @{
     Layout = "_SelcukDuzen";
     ViewData[Duzen.Ayar.UygulamaAdi] = Bilgi.Ad;
@@ -90,6 +91,13 @@
             <div class="bant bant-bilgi" role="status" data-fakulte-ulasilamiyor>
                 @Html.Raw(Simge.Bilgi)
                 <p>@FakulteVeriBildirimi.UlasilamiyorMetni</p>
+            </div>
+        }
+        @if (SartDurumu.VarsayilanaDusuldu)
+        {
+            <div class="bant bant-bilgi" role="status" data-sart-varsayilan>
+                @Html.Raw(Simge.Bilgi)
+                <p>@BolumSartDurumu.Mesaj</p>
             </div>
         }
         @govde

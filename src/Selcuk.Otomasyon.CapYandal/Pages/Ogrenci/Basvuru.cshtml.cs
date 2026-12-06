@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 using Selcuk.Otomasyon.CapYandal.Sozlesme;
 using Selcuk.Otomasyon.Ortak;
 
@@ -10,7 +9,7 @@ namespace Selcuk.Otomasyon.CapYandal.Pages.Ogrenci;
 /// ÇAP/yandal başvuru formu ve öğrencinin GNO'su ile başarı sırasına göre şart göstergesi (şartlar ayardan,
 /// CapYandalSartlari). Gönderim temsilidir.
 /// </summary>
-public class BasvuruModel(ICapYandalVeriKaynagi veri, IOptions<CapYandalSartlari> sartlar) : PageModel
+public class BasvuruModel(ICapYandalVeriKaynagi veri, BolumSartlari<CapYandalSartlari> sartlar) : PageModel
 {
     public AkademikBilgi? Bilgi { get; private set; }
 
@@ -19,7 +18,10 @@ public class BasvuruModel(ICapYandalVeriKaynagi veri, IOptions<CapYandalSartlari
 
     public IReadOnlyList<CapProgrami> Programlar { get; private set; } = [];
 
-    public CapYandalSartlari Sartlar => sartlar.Value;
+    /// <summary>Tür bazlı genel gösterge (varsayılan değerler); programa özel değerler <see cref="Bolum"/> ile okunur.</summary>
+    public CapYandalSartlari Sartlar => sartlar.Varsayilan;
+
+    public BolumSartlari<CapYandalSartlari> Bolum => sartlar;
 
     public async Task OnGetAsync()
     {
@@ -27,6 +29,7 @@ public class BasvuruModel(ICapYandalVeriKaynagi veri, IOptions<CapYandalSartlari
         FakulteGno = await veri.FakulteGnomAsync(HttpContext.RequestAborted);
         var bolum = User.FindFirst("bolum")?.Value;
         Programlar = [.. (await veri.ProgramlarAsync(HttpContext.RequestAborted)).Where(p => p.Bolum != bolum)];
+        await sartlar.YukleAsync([.. Programlar.Select(p => ((string?)p.Fakulte, (string?)p.Bolum))], HttpContext.RequestAborted);
     }
 
     public IActionResult OnPost() => this.TemsiliIslemSonucu();

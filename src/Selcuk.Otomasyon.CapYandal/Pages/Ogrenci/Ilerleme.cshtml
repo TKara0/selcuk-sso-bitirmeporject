@@ -13,7 +13,8 @@
 @foreach (var ilerleme in Model.Ilerlemeler)
 {
     var b = ilerleme.Basvuru;
-    var sart = Model.Sartlar.Sart(b.Tur);
+    var sart = Model.Bolum.Icin(b.Fakulte, b.Bolum).Sart(b.Tur);
+    var bolumDegeri = Model.Bolum.Ozel(b.Fakulte, b.Bolum, CapYandalSartlari.Anahtar(b.Tur, "DevamGnoAltSiniri"));
     IReadOnlyList<SayiKarti> kartlar =
     [
         new("Alınan ders", ilerleme.AlinanDersler.Count, "alinan"),
@@ -23,7 +24,7 @@
     <section data-cap="@b.Id" aria-labelledby="program-@b.Id">
         <h2 id="program-@b.Id">@b.ProgramAdi</h2>
         <partial name="_SayiKartlari" model="kartlar" />
-        <p class="sart-notu">Programa devam için GNO alt sınırı: <strong>@CapYandalOtomasyonu.Gno(sart.DevamGnoAltSiniri)</strong>. Şart değerleri örnektir.</p>
+        <p class="sart-notu">Programa devam için GNO alt sınırı: <strong>@CapYandalOtomasyonu.Gno(sart.DevamGnoAltSiniri)</strong><partial name="_BolumDegeri" model="bolumDegeri" />. Şart değerleri örnektir.</p>
         <partial name="_KayitTablosu" model="@(new KayitTablosu
         {
             Baslik = "Alınan dersler", Kimlik = "alinan-" + b.Id, BaslikDuzeyi = 3,

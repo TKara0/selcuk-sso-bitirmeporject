@@ -1,0 +1,29 @@
+@* Programı açan bölüm şartı değiştirdiyse, program başına o bölümün değerleriyle sonuç (yoksa hiçbir şey yazılmaz). *@
+@model Selcuk.Otomasyon.CapYandal.ProgramSartlariModeli
+@{
+    var ozeller = Model.Programlar
+        .Where(p => Model.Bolum.Ozel(p.Fakulte, p.Bolum, CapYandalSartlari.Anahtar(p.Tur, "BasvuruGnoAltSiniri"),
+            CapYandalSartlari.Anahtar(p.Tur, "BasariYuzdesiUstSiniri")))
+        .ToList();
+}
+@if (ozeller.Count > 0)
+{
+    <h3>Bölümü şartı değiştiren programlar</h3>
+    <ul class="satirlar" data-program-sartlari>
+        @foreach (var p in ozeller)
+        {
+            var sart = Model.Bolum.Icin(p.Fakulte, p.Bolum).Sart(p.Tur);
+            var gnoTamam = Model.Gno >= sart.BasvuruGnoAltSiniri;
+            bool? siraTamam = Model.Bilgi is null ? null
+                : SartDurumu.Hesapla(Model.Gno, Model.Bilgi.BasariSirasi, Model.Bilgi.SinifMevcudu, sart).SiraTamam;
+            var uygun = gnoTamam && siraTamam != false;
+            <li data-program="@p.Kod">
+                <p class="satir-baslik">@p.Ad<partial name="_BolumDegeri" model="true" /></p>
+                <p class="ipucu">
+                    GNO en az @CapYandalOtomasyonu.Gno(sart.BasvuruGnoAltSiniri)@(sart.BasariYuzdesiUstSiniri is { } ust ? $", ilk %{ust}" : "").
+                    <partial name="_DurumRozeti" model="@(uygun ? new DurumRozeti("Başvurabilirsin", DurumTuru.Olumlu) : new DurumRozeti("Şartları karşılamıyorsun", DurumTuru.Olumsuz))" />
+                </p>
+            </li>
+        }
+    </ul>
+}

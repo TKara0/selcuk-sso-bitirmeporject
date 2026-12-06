@@ -1,0 +1,112 @@
+@page
+@using Selcuk.Sartlar
+@model Selcuk.Identity.Pages.Yonetim.Bolum.SartlarModel
+@{
+    var dar = Model.Yetkisiz || Model.BolumYok;
+    ViewData["Title"] = Model.Yetkisiz ? "Erişim reddedildi" : "Şart değerleri";
+    ViewData[Duzen.Ayar.Genislik] = dar ? "dar" : "genis";
+}
+@if (Model.Yetkisiz)
+{
+    <partial name="_ErisimReddedildi" />
+}
+else if (Model.BolumYok)
+{
+    <h1>Bölüm yönetimi</h1>
+    <div class="bant bant-uyari" role="alert">
+        @Html.Raw(Simge.Bilgi)
+        <p>@Selcuk.Identity.Pages.Yonetim.BolumModel.BolumYokMesaji Şart değerleri değiştirilemez; sistem yöneticisine başvur.</p>
+    </div>
+}
+else
+{
+    <h1>Bölüm yönetimi: @Model.Baskan.Bolum</h1>
+    <partial name="_BolumSekmeleri" model="@("/Yonetim/Bolum/Sartlar")" />
+    <p class="giris-metni">
+        Bölümündeki otomasyonların şart değerleri. Değiştirdiğin değer yalnızca <strong>@Model.Baskan.Bolum</strong>
+        bölümü için geçerlidir; varsayılana dönünce otomasyonun kendi değeri kullanılır. Şart değerleri örnektir,
+        gerçek yönetmelik değildir. Otomasyonlar değerleri en geç 5 dakika içinde alır.
+    </p>
+
+    @if (Model.Mesaj is { } mesaj)
+    {
+        <div class="bant bant-bilgi" role="status">
+            @Html.Raw(Simge.Onay)
+            <p>@mesaj</p>
+        </div>
+    }
+    @if (Model.Hata is { } hata)
+    {
+        <div class="bant bant-hata" role="alert">
+            @Html.Raw(Simge.Hata)
+            <p>@hata</p>
+        </div>
+    }
+
+    @foreach (var kart in Model.Kartlar)
+    {
+        var uygulama = kart.Uygulama;
+        <section class="panel sart-karti" id="@uygulama.UygulamaKimligi" aria-labelledby="baslik-@uygulama.UygulamaKimligi" data-uygulama="@uygulama.UygulamaKimligi">
+            <h2 id="baslik-@uygulama.UygulamaKimligi">@uygulama.Ad</h2>
+            @if (kart.Satirlar.Count == 0)
+            {
+                <p class="ipucu">Bu otomasyonda bölüme göre ayarlanan bir şart değeri yok.</p>
+            }
+            else
+            {
+                <ul class="satirlar sart-satirlari">
+                    @foreach (var satir in kart.Satirlar)
+                    {
+                        var tanim = satir.Tanim;
+                        var alanId = $"{uygulama.UygulamaKimligi}-{tanim.Anahtar.Replace(':', '-')}";
+                        <li data-sart="@tanim.Anahtar">
+                            <div class="sart-bilgi">
+                                <p class="satir-baslik">@tanim.Etiket
+                                    @if (satir.BolumDegeri)
+                                    {
+                                        <span class="etiket">Bölüm değeri</span>
+                                    }
+                                </p>
+                                <p class="ipucu">
+                                    Varsayılan: <span data-varsayilan>@satir.VarsayilanGoster</span> ·
+                                    Geçerli: <strong data-gecerli>@satir.GecerliGoster</strong> ·
+                                    Kaynak: <span data-kaynak>@satir.Kaynak</span>
+                                </p>
+                                @if (!tanim.Degistirilebilir)
+                                {
+                                    <p class="ipucu" data-sabit>Değiştirilemez: @tanim.SabitGerekce</p>
+                                }
+                                else
+                                {
+                                    <p class="ipucu" id="@alanId-sinir">İzin verilen aralık: @satir.SinirMetni</p>
+                                }
+                            </div>
+                            @if (tanim.Degistirilebilir)
+                            {
+                                <div class="sart-islemleri">
+                                    <form class="sart-formu" method="post" asp-page-handler="Kaydet">
+                                        <input type="hidden" name="uygulama" value="@uygulama.UygulamaKimligi" />
+                                        <input type="hidden" name="anahtar" value="@tanim.Anahtar" />
+                                        <label for="@alanId">@tanim.Etiket (@tanim.Birim)</label>
+                                        <input id="@alanId" name="deger" class="metin-alani" type="number" inputmode="decimal" required
+                                               min="@satir.MinInput" max="@satir.MaxInput" step="@satir.AdimInput"
+                                               value="@satir.InputDegeri" aria-describedby="@alanId-sinir" />
+                                        <button type="submit" class="dugme dugme-ana">Kaydet<span class="gorunmez">: @tanim.Etiket</span></button>
+                                    </form>
+                                    @if (satir.BolumDegeri)
+                                    {
+                                        <form method="post" asp-page-handler="Varsayilan">
+                                            <input type="hidden" name="uygulama" value="@uygulama.UygulamaKimligi" />
+                                            <input type="hidden" name="anahtar" value="@tanim.Anahtar" />
+                                            <button type="submit" class="dugme dugme-ikincil">Varsayılana dön<span class="gorunmez">: @tanim.Etiket</span></button>
+                                        </form>
+                                    }
+                                </div>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+}

@@ -20,6 +20,7 @@ Kaynak: `AGENTS.md`, README, tehdit modeli. Her karar değiştirilmemesi gereken
 | Selcuk.Roller tek kaynak, ad alanı kökte (`Selcuk.Roller`) | `Roller` adı gölgelenmesin | Ayrı ad alanı → gölgeleme | Yeni rol = katalogda bir satır; doğrulayıcı geçmeli |
 | Otomasyonlar temsili ekran + Mock veri; Api modu `https` zorunlu | API'ler henüz yok | – | Ekranlar gerçek veri iddia etmez ("Temsili ekran" bandı) |
 | Otomasyon ayarları (`VeriKaynagi`, `Ayarlar<T>`) `UseSelcukOtomasyon` içinde, host başlamadan doğrulanır (`ValidateOnStart` de kalır) | `WebApplicationFactory` başlatması, giriş noktasında `Run` ile başlarken fırlayan hatanın dispose edilen host'una erişip rastgele `ObjectDisposedException` veriyordu (R21) | Testte yeniden deneme, paralelliği kapatmak, beklenen istisnayı genişletmek (reddedildi) | Geçersiz ayar Main'den aynı Türkçe `OptionsValidationException` ile durur; üretimde de aynı davranış |
+| Bölüm şart değerleri (R20): varsayılan appsettings'te, bölüm değeri `BolumSartDegerleri` tablosunda **geçersiz kılma**; silmek varsayılana döndürür; tür/sınır/adım tek katalogda (`Selcuk.Sartlar`, hem ekran hem otomasyon kullanır) | Başkan yalnızca kendi bölümünün şartını, tanımlı sınırlar içinde değiştirsin; otomasyonun kendi varsayılanı kaybolmasın | Değerleri başkanın tabloya yazdığı tek kaynak yapmak (varsayılan kaybolur); sınırsız değer | Sınırlar kodda sabit; ekran sunucuda doğrular; bölüm yalnızca başkanın kullanıcı kaydından |
 | Rol kümesi değişiminde oturum kapatma tek serviste (`RolDegisikligiIslemi`): güvenlik damgası + Back-Channel Logout + token iptali + `RolDegisti` denetimi | Rolü alınan kullanıcı eski yetkiyle devam edemesin (R19) | Rol değişikliği yollarına ayrı ayrı kod; her açılışta herkesin oturumunu kapatmak | Küme değişmiyorsa hiçbir şey yapılmaz; yeni bir rol atama yolu (panel) bu servisi çağırmalı |
 | Çerez yerine sunucu tarafı oturum bileti (`OturumBiletDeposu`): otomasyonlara ve Demo OBİS/Yemekhane'ye de uygulandı | localhost'ta çerez birikimi 431 hatası verdi; iki demo da aynı riski taşıyordu | Çerezde token → başlık sınırı aşılıyor; sınırı yükseltmek (reddedildi) | Depo `Selcuk.Istemci.Ortak`'ta, `AddSelcukSSO` seçeneği `SunucuTarafliOturum` (varsayılan kapalı; otomasyon şablonu ve iki demo açar); çerezde yalnızca anahtar |
 | Uygulamalarım'da kartlar istemci `grup` özelliğiyle gruplanır; grup başlıkları ve sırası kodda (`Istemciler.Gruplar`, `KartSirasi`) | Kart sayısı arttı (13); yönetim paneli yok | Alfabetik tek liste (önceki durum); grubu rolden türetmek | Grubu olmayan/bilinmeyen gruplu istemci "Diğer"; kartı olmayan grup gösterilmez |
@@ -79,3 +80,51 @@ başkan 15 dakika sonra bağlantıyı yitirir ve yeniden girişe yönlenemezdi.
 
 **Sonraki turlar (R20 şart değerleri, R21 uygulama erişimi).** Aynı politika, aynı `/Yonetim` klasörü, aynı
 "bölüm = başkanın kaydı" kuralı ve aynı denetim biçimi kullanılır; her biri kendi tablosunu ekler.
+
+## Bölüm şart değerleri (R20, tasarım notu)
+
+Kullanıcı onaylı temel kararlar (değiştirmek için önce sor): varsayılanlar appsettings'te kalır, bölüm değeri bir
+**geçersiz kılmadır** ve silinince varsayılana dönülür; her değerin alt/üst sınırı kodda tanımlıdır ve aşılamaz;
+"Şart değerleri örnektir" notu bütün ekranlarda kalır; yetki R19'daki "BolumBaskani" politikasıdır ve bölüm her zaman
+başkanın kendi kullanıcı kaydından gelir (istekten asla). Uygulama erişimi (`izinliRoller`) R21'dir, bu turda yapılmadı.
+
+**Tablo ve katalog.** `BolumSartDegerleri` (`Id`, `Fakulte`, `Bolum`, `Uygulama`, `Anahtar`, `Deger`,
+`DegistirenKullaniciId`, `DegisiklikZamaniUtc`; (`Fakulte`, `Bolum`, `Uygulama`, `Anahtar`) benzersiz; migration
+`BolumSartDegerleri`, yalnızca bu tabloyu ekler). Değer tanımı (etiket, tür, birim, alt/üst sınır, adım, "sabit"
+gerekçesi) tek yerde, yeni `src/Selcuk.Sartlar` sınıf kütüphanesindedir (`SartKatalogu`); kimlik sunucusunun ekranı da
+otomasyonların okuma tarafı da aynı tanımı kullanır, böylece iki taraf ayrışamaz. Yeni bir proje olması bilinçli: iki
+tarafın ortak ve bağımsız referansı yok, Selcuk.Roller'a şart koymak onu başka bir işe karıştırırdı.
+
+**Okuma yolu.** Otomasyon kimlik sunucusundan `GET /api/bolum-sartlari/{uygulama}?fakulte=&bolum=` ile okur.
+Erişim: otomasyonun kendi `client_credentials` token'ı (kapsam `bolum-ayarlari.oku`, `aud` `bolum-ayarlari-api`;
+kullanıcı yok, `sub` = `client_id`). Seçenekler: (a) otomasyonları kimlik sunucusunun veritabanına bağlamak (ortak
+veritabanı, güvenlik sınırını siler), (b) değerleri token claim'ine koymak (kullanıcı bazlı, kayıt bazlı bölüm
+değerlendirmesine yetmez), (c) korumalı okuma ucu — seçilen. Grant ve kapsam yalnızca kataloğunda değiştirilebilir şartı
+olan otomasyonlara tanımlanır; Staj'ın değiştirilebilir şartı olmadığı için almaz. `client_id` ↔ `{uygulama}` eşleşmez
+ise 403 ve denetim kaydı. OpenIddict'te `client_credentials` açılması, makine token'ını kullanıcı akışlarından ayırmak
+için `sub` = `client_id` ve tek kapsam kuralı ile sınırlandı; yeni bir `AddValidation().UseLocalServer()` ucu
+yalnızca bu yol için kullanılır, protokol uçları değişmedi.
+
+**Önbellek ve gecikme.** Otomasyonda bölüm başına 5 dakika (ulaşılamayan okuma 30 sn). Kimlik sunucusu ayrı süreç
+olduğu için otomasyon önbelleğini hemen geçersiz kılamaz: değişiklik **en geç 5 dakika** sonra görünür (bilinen risk R37).
+Aynı süreçte `BolumSartDeposu.Gecersiz(fakulte, bolum)` anında temizler (testler bunu doğrular).
+
+**Ulaşılamayınca.** Okuma hata verirse otomasyon çökmez: varsayılan (appsettings) değerler kullanılır ve ekranın
+altında "Bölüm şart değerleri alınamadı; varsayılan değerler kullanılıyor." notu çıkar. Yanıttaki her değer katalogla
+yeniden doğrulanır (sınır dışı değer yok sayılır).
+
+**Mock modu ve testler.** `VeriKaynagi:Mod=Mock` ya da `Kimlik:ClientSecret` boşsa otomasyon hiçbir okuma yapmaz
+(literal yorum: Mock "ağsız" demektir). Sonuç: Development'ta yalnızca Melez olan otomasyonlar (Danışmanlık,
+Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul Karar) bölüm değerlerini görür; Mock'ta kalan otomasyonlar
+başkanın değişikliğini yansıtmaz. Testler sahte kimlik sunucusu işleyicisi kullanır (`SahteBolumSartlari`); ağ yoktur.
+
+**Kayıt bazında değerlendirme.** Her otomasyon sayfası kullanıcının bölümünü ve ekrandaki kayıtların bölümlerini
+yükler (`BolumSartlari<T>.YukleAsync`); her kayıt kendi `Fakulte`+`Bolum` değeriyle değerlendirilir
+(`Icin(fakulte, bolum)`). Sayfa başındaki not kullanıcının kendi bölümünün değerini gösterir. Varsayılandan farklı bir
+değer küçük "bölüm değeri" etiketiyle işaretlenir. Bölüm Kurul'un yeter sayı ve karar çoğunluğu oranı, MÜDEK/İŞKUR/
+İntibak/Sınav Analizi'nin bazı değerleri ve not eşikleri değiştirilemez ("sabit": ör. İntibak muafiyet notu CC, Sınav
+geçme notu DD, İŞKUR aylık en fazla devam saati); gerekçe `SartKatalogu`'dadır ve ekranda yazar.
+
+**Denetim.** `BolumSartDegistirildi`, `BolumSartVarsayilanaDondu` (uygulama, anahtar, eski, yeni, bölüm, fakülte);
+reddedilen her işlem `BolumYonetimReddedildi` (`neden=`: bilinmeyen-uygulama, bilinmeyen-sart, sabit-sart,
+gecersiz-deger, cakisma).

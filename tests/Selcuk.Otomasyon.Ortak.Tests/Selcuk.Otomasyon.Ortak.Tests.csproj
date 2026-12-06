@@ -30,4 +30,9 @@
     <Compile Include="..\Selcuk.Otomasyon.TestOrtak\Fakulte\SahteFakulteApi.cs" Link="Fakulte\SahteFakulteApi.cs" />
   </ItemGroup>
 
+  <!-- Sahte kimlik sunucusu bölüm şart değerleri uç noktası (ağ yok). -->
+  <ItemGroup>
+    <Compile Include="..\Selcuk.Otomasyon.TestOrtak\SahteBolumSartlari.cs" Link="SahteBolumSartlari.cs" />
+  </ItemGroup>
+
 </Project>

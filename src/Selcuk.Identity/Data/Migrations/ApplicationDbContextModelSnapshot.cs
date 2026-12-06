@@ -488,6 +488,55 @@ namespace Selcuk.Identity.Data.Migrations
                     b.ToTable("BolumGorevAtamalari", (string)null);
                 });
 
+            modelBuilder.Entity("Selcuk.Identity.Data.BolumSartDegeri", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Anahtar")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Bolum")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Deger")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("DegisiklikZamaniUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DegistirenKullaniciId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Fakulte")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Uygulama")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fakulte", "Bolum", "Uygulama", "Anahtar")
+                        .IsUnique();
+
+                    b.ToTable("BolumSartDegerleri", (string)null);
+                });
+
             modelBuilder.Entity("Selcuk.Identity.Data.DenetimKaydi", b =>
                 {
                     b.Property<long>("Id")
