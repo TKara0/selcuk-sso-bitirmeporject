@@ -105,18 +105,23 @@ ise 403 ve denetim kaydı. OpenIddict'te `client_credentials` açılması, makin
 için `sub` = `client_id` ve tek kapsam kuralı ile sınırlandı; yeni bir `AddValidation().UseLocalServer()` ucu
 yalnızca bu yol için kullanılır, protokol uçları değişmedi.
 
-**Önbellek ve gecikme.** Otomasyonda bölüm başına 5 dakika (ulaşılamayan okuma 30 sn). Kimlik sunucusu ayrı süreç
-olduğu için otomasyon önbelleğini hemen geçersiz kılamaz: değişiklik **en geç 5 dakika** sonra görünür (bilinen risk R37).
+**Önbellek ve gecikme.** Otomasyonda bölüm başına `BolumSartlari:OnbellekSuresi` (ayar yoksa 5 dakika; Development
+appsettings'inde 15 saniye; sıfır veya negatif değer açılışta Türkçe hatayla reddedilir). Ulaşılamayan okuma en çok 30 sn,
+önbellek süresinden uzunsa o kadar saklanır. Kimlik sunucusu ayrı süreç olduğu için otomasyon önbelleğini hemen geçersiz
+kılamaz: değişiklik **en geç önbellek süresi** sonra görünür (bilinen risk R37). R20b'de Development'ta 15 sn seçildi:
+elle doğrulamada İntibak ekranında (Mock) değişiklik 14,7 sn sonra göründü.
 Aynı süreçte `BolumSartDeposu.Gecersiz(fakulte, bolum)` anında temizler (testler bunu doğrular).
 
 **Ulaşılamayınca.** Okuma hata verirse otomasyon çökmez: varsayılan (appsettings) değerler kullanılır ve ekranın
 altında "Bölüm şart değerleri alınamadı; varsayılan değerler kullanılıyor." notu çıkar. Yanıttaki her değer katalogla
 yeniden doğrulanır (sınır dışı değer yok sayılır).
 
-**Mock modu ve testler.** `VeriKaynagi:Mod=Mock` ya da `Kimlik:ClientSecret` boşsa otomasyon hiçbir okuma yapmaz
-(literal yorum: Mock "ağsız" demektir). Sonuç: Development'ta yalnızca Melez olan otomasyonlar (Danışmanlık,
-Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul Karar) bölüm değerlerini görür; Mock'ta kalan otomasyonlar
-başkanın değişikliğini yansıtmaz. Testler sahte kimlik sunucusu işleyicisi kullanır (`SahteBolumSartlari`); ağ yoktur.
+**Mock modu ve testler (R20b ile değişti).** R20'de `VeriKaynagi:Mod=Mock` otomasyonu "ağsız" sayıp okumayı kapatmıştı;
+bu, demoda başkanın İntibak gibi Mock otomasyonlardaki değişikliğini göstermiyordu. "Ağsız" yasağı dış ağ ve fakülte
+API'si içindi; localhost'taki kendi kimlik sunucumuzdan okumak yasağa girmez. Artık okuma veri kaynağı modundan bağımsızdır
+(Mock, Api, Melez): yalnızca `Kimlik:ClientSecret` yoksa (ve kataloğunda değiştirilebilir şartı olmayan Staj ile Bölüm
+Kurul'da) okuma yapılmaz. Mock kayıtlarının hepsinde `Fakulte` ve `Bolum` doludur; `Icin(fakulte, bolum)` onlar için de
+çalışır. Testlerde gerçek HTTP yoktur: sahte kimlik sunucusu işleyicisi (`SahteBolumSartlari`), fabrikada verilmezse kapalı.
 
 **Kayıt bazında değerlendirme.** Her otomasyon sayfası kullanıcının bölümünü ve ekrandaki kayıtların bölümlerini
 yükler (`BolumSartlari<T>.YukleAsync`); her kayıt kendi `Fakulte`+`Bolum` değeriyle değerlendirilir

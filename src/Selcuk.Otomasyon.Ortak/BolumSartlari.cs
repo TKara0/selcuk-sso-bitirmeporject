@@ -18,9 +18,10 @@ namespace Selcuk.Otomasyon.Ortak;
 /// kendi bölümü için bir değeri kimlik sunucusunda (Bölüm yönetimi &gt; Şart değerleri) değiştirebilir. Otomasyon bu
 /// değerleri kimlik sunucusunun korumalı okuma ucundan alır (client_credentials, kapsam bolum-ayarlari.oku;
 /// yalnızca kendi uygulamasının değerleri) ve kayıt bazında uygular: her kayıt kendi bölümünün değeriyle değerlendirilir.
-/// Okuma yalnızca VeriKaynagi:Mod "Mock" değilse, kimlik sunucusu adresi ve istemci secret'ı varsa yapılır; Mock modunda
-/// ve secret'sız testlerde hiç ağa çıkılmaz. Kimlik sunucusuna ulaşılamazsa varsayılan değerler kullanılır ve ekranda
-/// "varsayılan değerler kullanılıyor" notu görünür; otomasyon çökmez.
+/// Okuma VeriKaynagi modundan bağımsızdır (Mock, Api, Melez): kimlik sunucusu adresi ve istemci secret'ı varsa yapılır;
+/// secret'sız testlerde hiç ağa çıkılmaz. Mock modundaki kayıtlar da kendi bölümünün değeriyle değerlendirilir.
+/// Kimlik sunucusuna ulaşılamazsa varsayılan değerler kullanılır ve ekranda "varsayılan değerler kullanılıyor" notu
+/// görünür; otomasyon çökmez.
 /// </summary>
 public sealed class BolumSartAyarlari
 {
@@ -39,11 +40,28 @@ public sealed class BolumSartAyarlari
     /// <summary>Bu otomasyonun katalogdaki şart tanımı; bölüme göre değiştirilebilen şartı yoksa null.</summary>
     public UygulamaSartlari? Katalog { get; init; }
 
-    /// <summary>Okuma açık mı: Mock modunda değil, adres ve secret var, bölüme göre değişen şart var.</summary>
+    /// <summary>Okuma açık mı: adres ve secret var, bölüme göre değişen şart var (veri kaynağı modundan bağımsız).</summary>
     public bool Etkin { get; init; }
 
-    public static BolumSartAyarlari Oku(IConfiguration configuration, VeriKaynagiAyarlari veriKaynagi)
+    /// <summary>Ayar anahtarı: başarılı okumanın önbellekte kalma süresi (varsayılan 5 dakika; Development'ta 15 sn).</summary>
+    public const string OnbellekAyari = "BolumSartlari:OnbellekSuresi";
+
+    /// <summary>Başarılı okumanın önbellekte kalma süresi (her zaman sıfırdan büyük).</summary>
+    public TimeSpan OnbellekSuresi { get; init; } = BolumSartDeposu.Sure;
+
+    public static BolumSartAyarlari Oku(IConfiguration configuration)
     {
+        var onbellek = BolumSartDeposu.Sure;
+        if (configuration[OnbellekAyari] is { Length: > 0 } ham)
+        {
+            if (!TimeSpan.TryParse(ham, System.Globalization.CultureInfo.InvariantCulture, out onbellek) || onbellek <= TimeSpan.Zero)
+            {
+                throw new InvalidOperationException(
+                    $"'{OnbellekAyari}' sıfırdan büyük bir süre olmalı (örn. \"00:05:00\"); verilen değer geçersiz.");
+            }
+        }
+
+
         var clientId = configuration["Kimlik:ClientId"];
         var katalog = SartKatalogu.Bul(clientId) is { DegistirilebilirVar: true } k ? k : null;
         var kimlik = KimlikSunucusuBilgisi.Koku(configuration["Kimlik:Authority"]) is { } kok ? new Uri(kok) : null;
@@ -54,8 +72,8 @@ public sealed class BolumSartAyarlari
             ClientId = clientId,
             ClientSecret = secret,
             Katalog = katalog,
-            Etkin = !string.Equals(veriKaynagi.Mod, VeriKaynagiAyarlari.MockModu, StringComparison.Ordinal)
-                && katalog is not null && kimlik is not null && !string.IsNullOrEmpty(secret),
+            OnbellekSuresi = onbellek,
+            Etkin = katalog is not null && kimlik is not null && !string.IsNullOrEmpty(secret),
         };
     }
 }
@@ -69,16 +87,20 @@ public sealed record BolumSartDegerleri(IReadOnlyDictionary<string, string> Dege
 }
 
 /// <summary>
-/// Bölüm şart değerlerinin kimlik sunucusundan okunması ve önbelleği (uygulama genelinde tek örnek). Başarılı okuma 5 dakika,
-/// ulaşılamayan okuma 30 saniye saklanır (kimlik sunucusu kapalıyken her istek zaman aşımını beklemesin). Önbellek
-/// <see cref="Gecersiz"/> ile bölüm bazında hemen geçersiz kılınabilir; ayrı bir süreç olan kimlik sunucusu bunu
-/// tetikleyemediği için bir değişiklik otomasyona en geç <see cref="Sure"/> sonra ulaşır (docs/DECISIONS.md).
+/// Bölüm şart değerlerinin kimlik sunucusundan okunması ve önbelleği (uygulama genelinde tek örnek). Başarılı okuma
+/// <see cref="BolumSartAyarlari.OnbellekSuresi"/> (varsayılan <see cref="Sure"/>, 5 dakika), ulaşılamayan okuma en çok
+/// <see cref="UlasilamadiSuresi"/> (30 saniye; önbellek süresinden uzunsa o kadar) saklanır (kimlik sunucusu kapalıyken
+/// her istek zaman aşımını beklemesin). Önbellek <see cref="Gecersiz"/> ile bölüm bazında hemen geçersiz kılınabilir;
+/// ayrı bir süreç olan kimlik sunucusu bunu tetikleyemediği için bir değişiklik otomasyona en geç önbellek süresi sonra
+/// ulaşır (docs/DECISIONS.md).
 /// </summary>
 public sealed class BolumSartDeposu(
     BolumSartAyarlari ayarlar, IHttpClientFactory httpClientFactory, TimeProvider zaman, ILogger<BolumSartDeposu> logger)
 {
+    /// <summary>Varsayılan önbellek süresi (ayar yoksa).</summary>
     public static readonly TimeSpan Sure = TimeSpan.FromMinutes(5);
 
+    /// <summary>Ulaşılamayan okumanın saklanma süresinin üst sınırı.</summary>
     public static readonly TimeSpan UlasilamadiSuresi = TimeSpan.FromSeconds(30);
 
     private sealed record Kayit(BolumSartDegerleri Degerler, DateTimeOffset Bitis);
@@ -90,6 +112,12 @@ public sealed class BolumSartDeposu(
     private Belirtec? belirtec;
 
     public bool Etkin => ayarlar.Etkin;
+
+    /// <summary>Başarılı okumanın saklanma süresi (ayardan).</summary>
+    public TimeSpan OnbellekSuresi => ayarlar.OnbellekSuresi;
+
+    /// <summary>Ulaşılamayan okumanın saklanma süresi: en çok 30 sn, önbellek süresinden uzun olamaz.</summary>
+    public TimeSpan UlasilamadiSaklama => TimeSpan.FromTicks(Math.Min(UlasilamadiSuresi.Ticks, ayarlar.OnbellekSuresi.Ticks));
 
     public async Task<BolumSartDegerleri> AlAsync(string fakulte, string bolum)
     {
@@ -132,7 +160,7 @@ public sealed class BolumSartDeposu(
         }
 
         var degerler = alinan ?? BolumSartDegerleri.Ulasilamadi;
-        return new Kayit(degerler, zaman.GetUtcNow() + (degerler.Alindi ? Sure : UlasilamadiSuresi));
+        return new Kayit(degerler, zaman.GetUtcNow() + (degerler.Alindi ? OnbellekSuresi : UlasilamadiSaklama));
     }
 
     private async Task<BolumSartDegerleri?> GetirAsync(string fakulte, string bolum)

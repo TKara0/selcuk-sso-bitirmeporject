@@ -43,7 +43,7 @@ public sealed class BolumSartTests
 
         public BolumSartDeposu Depo { get; }
 
-        public Ortam(bool etkin = true)
+        public Ortam(bool etkin = true, TimeSpan? onbellek = null)
         {
             var services = new ServiceCollection();
             services.AddHttpClient(BolumSartAyarlari.HttpIstemciAdi).ConfigurePrimaryHttpMessageHandler(() => Kimlik);
@@ -54,6 +54,7 @@ public sealed class BolumSartTests
                 ClientSecret = "test-secret",
                 Katalog = Selcuk.Sartlar.SartKatalogu.Bul(Uygulama),
                 Etkin = etkin,
+                OnbellekSuresi = onbellek ?? BolumSartDeposu.Sure,
             };
             Depo = new BolumSartDeposu(ayarlar, services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>(),
                 Saat, NullLogger<BolumSartDeposu>.Instance);
@@ -209,5 +210,117 @@ public sealed class BolumSartTests
         Assert.Empty(o.Kimlik.Istekler);
         Assert.False(durum.VarsayilanaDusuldu);
         Assert.Equal(240, sartlar.Sayfa.GerekenAkts);
+    }
+
+    // ---------- R20b: Mock modunda okuma ve ayarlanabilir önbellek ----------
+
+    private static IConfiguration Ayar(params (string Anahtar, string? Deger)[] degerler) =>
+        new ConfigurationBuilder().AddInMemoryCollection(degerler.Select(d => new KeyValuePair<string, string?>(d.Anahtar, d.Deger))).Build();
+
+    private static IConfiguration KimlikAyari(string mod, string? secret, string? onbellek = null) => Ayar(
+        ("VeriKaynagi:Mod", mod), ("Kimlik:Authority", "https://localhost:5001"), ("Kimlik:ClientId", Uygulama),
+        ("Kimlik:ClientSecret", secret), (BolumSartAyarlari.OnbellekAyari, onbellek));
+
+    [Theory]
+    [InlineData("Mock")]
+    [InlineData("Api")]
+    [InlineData("Melez")]
+    public void Okuma_veri_kaynagi_modundan_bagimsiz_secret_varsa_etkindir(string mod)
+    {
+        Assert.True(BolumSartAyarlari.Oku(KimlikAyari(mod, "test-secret")).Etkin);
+    }
+
+    [Theory]
+    [InlineData("Mock", null)]
+    [InlineData("Mock", "")]
+    [InlineData("Api", null)]
+    public void Secret_yoksa_okuma_etkin_degildir(string mod, string? secret)
+    {
+        Assert.False(BolumSartAyarlari.Oku(KimlikAyari(mod, secret)).Etkin);
+    }
+
+    [Fact]
+    public async Task Mock_modundaki_kayitlar_da_kendi_bolumunun_degeriyle_degerlendirilir()
+    {
+        // Mock modunun kendi ayarı etkin okuma ayarını kapatmaz; kayıt bazında uygulama aynıdır.
+        var ayarlar = BolumSartAyarlari.Oku(KimlikAyari("Mock", "test-secret"));
+        var o = new Ortam();
+        o.Kimlik.Ayarla(Fakulte, Bilgisayar, ("GerekenAkts", "200"));
+        var sartlar = KayitBazli(o, new BolumSartDurumu());
+
+        await sartlar.YukleAsync([(Fakulte, Bilgisayar), (Fakulte, Elektrik)]);
+
+        Assert.True(ayarlar.Etkin);
+        Assert.Equal(200, sartlar.Icin(Fakulte, Bilgisayar).GerekenAkts);
+        Assert.Equal(240, sartlar.Icin(Fakulte, Elektrik).GerekenAkts);
+    }
+
+    [Fact]
+    public void Onbellek_suresi_ayar_yoksa_bes_dakikadir()
+    {
+        Assert.Equal(TimeSpan.FromMinutes(5), BolumSartAyarlari.Oku(KimlikAyari("Mock", "s")).OnbellekSuresi);
+        Assert.Equal(TimeSpan.FromMinutes(5), BolumSartAyarlari.Oku(KimlikAyari("Mock", "s", onbellek: "")).OnbellekSuresi);
+    }
+
+    [Theory]
+    [InlineData("00:00:15", 15)]
+    [InlineData("00:01:00", 60)]
+    [InlineData("00:10:00", 600)]
+    public void Onbellek_suresi_ayardan_okunur(string deger, int saniye)
+    {
+        Assert.Equal(TimeSpan.FromSeconds(saniye), BolumSartAyarlari.Oku(KimlikAyari("Mock", "s", deger)).OnbellekSuresi);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("00:00:00")]
+    [InlineData("-00:00:05")]
+    [InlineData("on beş saniye")]
+    public void Gecersiz_onbellek_suresi_anlasilir_hatayla_reddedilir(string deger)
+    {
+        var hata = Assert.Throws<InvalidOperationException>(() => BolumSartAyarlari.Oku(KimlikAyari("Mock", "s", deger)));
+        Assert.Contains(BolumSartAyarlari.OnbellekAyari, hata.Message);
+        Assert.Contains("sıfırdan büyük", hata.Message);
+    }
+
+    [Fact]
+    public async Task Depo_onbellegi_ayarlanan_sureden_sonra_yeniler()
+    {
+        var o = new Ortam(onbellek: TimeSpan.FromSeconds(15));
+        o.Kimlik.Ayarla(Fakulte, Bilgisayar, ("GerekenAkts", "200"));
+
+        await o.Depo.AlAsync(Fakulte, Bilgisayar);
+        o.Saat.Simdi += TimeSpan.FromSeconds(14);
+        await o.Depo.AlAsync(Fakulte, Bilgisayar);
+        Assert.Equal(1, o.Kimlik.OkumaSayisi);
+
+        o.Kimlik.Ayarla(Fakulte, Bilgisayar, ("GerekenAkts", "210"));
+        o.Saat.Simdi += TimeSpan.FromSeconds(2);
+        var yeni = await o.Depo.AlAsync(Fakulte, Bilgisayar);
+
+        Assert.Equal(2, o.Kimlik.OkumaSayisi);
+        Assert.Equal("210", yeni.Degerler["GerekenAkts"]);
+    }
+
+    [Theory]
+    [InlineData(300, 30)]   // varsayılan 5 dk: 30 sn
+    [InlineData(30, 30)]
+    [InlineData(15, 15)]    // önbellek süresinden uzun olamaz
+    [InlineData(5, 5)]
+    public async Task Ulasilamayan_okuma_en_cok_otuz_saniye_ve_onbellek_suresinden_uzun_saklanmaz(int onbellekSaniye, int beklenenSaniye)
+    {
+        var o = new Ortam(onbellek: TimeSpan.FromSeconds(onbellekSaniye));
+        o.Kimlik.Ulasilamaz = true;
+        Assert.Equal(TimeSpan.FromSeconds(beklenenSaniye), o.Depo.UlasilamadiSaklama);
+
+        await o.Depo.AlAsync(Fakulte, Bilgisayar);
+        var istek = o.Kimlik.Istekler.Count;
+        o.Saat.Simdi += TimeSpan.FromSeconds(beklenenSaniye - 1);
+        await o.Depo.AlAsync(Fakulte, Bilgisayar);
+        Assert.Equal(istek, o.Kimlik.Istekler.Count); // süre dolmadan yeniden denenmez
+
+        o.Saat.Simdi += TimeSpan.FromSeconds(2);
+        await o.Depo.AlAsync(Fakulte, Bilgisayar);
+        Assert.True(o.Kimlik.Istekler.Count > istek); // süre dolunca yeniden denenir
     }
 }

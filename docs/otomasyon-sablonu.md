@@ -165,8 +165,9 @@ karşılığına bakın.
    `YukleAsync([…(fakulte, bolum)…])` ile ekrandaki kayıtların bölümlerini yükler, her kaydı `Icin(kayıt.Fakulte,
    kayıt.Bolum)` değeriyle değerlendirir; sayfa başındaki not `Sayfa` (kullanıcının bölümü) kullanır ve değer
    varsayılandan farklıysa `<partial name="_BolumDegeri" model="@…Ozel(fakulte, bolum, "Anahtar")" />` "bölüm değeri"
-   etiketini yazar. "Şart değerleri örnektir." notu kalır. Okuma `VeriKaynagi:Mod=Mock` veya `Kimlik:ClientSecret`
-   yokken yapılmaz; kimlik sunucusuna ulaşılamazsa varsayılan değerler ve ortak düzendeki not görünür. Kayıt kimlik
+   etiketini yazar. "Şart değerleri örnektir." notu kalır. Okuma `VeriKaynagi:Mod`'dan bağımsızdır (Mock, Api, Melez; R20b); yalnızca `Kimlik:ClientSecret`
+   yokken yapılmaz. Önbellek süresi `BolumSartlari:OnbellekSuresi` (varsayılan 5 dk; Development appsettings'te 15 sn, sıfır
+   veya negatif değer açılışta reddedilir); kimlik sunucusuna ulaşılamazsa varsayılan değerler ve ortak düzendeki not görünür. Kayıt kimlik
    sunucusunda `Istemciler.OtomasyonTanimi` ile yapılır (kataloğunda değiştirilebilir şartı varsa `client_credentials` +
    `bolum-ayarlari.oku` izni otomatik eklenir).
    Başka bir otomasyonun verisi (ör. Mezuniyet'te staj durumu) şimdilik örnek veridir; diğer uygulama çağrılmaz,

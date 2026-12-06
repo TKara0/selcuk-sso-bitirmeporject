@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Selcuk.Otomasyon.CapYandal.Sozlesme;
 using Selcuk.Otomasyon.Ortak;
@@ -165,7 +166,8 @@ public sealed class CapYandalBolumSartTests
     }
 
     [Theory]
-    [InlineData("Mock", "test-secret")]
+    [InlineData("Mock", null)]
+    [InlineData("Mock", "")]
     [InlineData("Api", null)]
     [InlineData("Api", "")]
     public async Task Mock_modunda_veya_secret_yoksa_kimlik_sunucusuna_hic_istek_atilmaz(string mod, string? secret)
@@ -174,11 +176,111 @@ public sealed class CapYandalBolumSartTests
         kimlik.Ayarla(Fakulte, Bilgisayar, ("Cap:Kontenjan", "2"));
         using var fabrika = Fabrika(kimlik, mod, secret);
 
-        // Mock'ta örnek veri, Api'de sahte veri API'si; her iki durumda sayfa açılır, değerler varsayılandır.
+        // Mock'ta örnek veri, Api'de sahte veri API'si; secret yoksa her iki durumda sayfa açılır, değerler varsayılandır.
         var yanit = await Koordinator(fabrika).GetAsync("/Koordinator/GelenBasvurular");
 
         Assert.Equal(HttpStatusCode.OK, yanit.StatusCode);
         Assert.Empty(kimlik.Istekler);
         Assert.DoesNotContain("data-bolum-degeri", await yanit.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Mock_modunda_secret_varsa_sart_okunur_ve_kayit_bazinda_uygulanir()
+    {
+        var kimlik = new SahteBolumSartlari();
+        kimlik.Ayarla(Fakulte, Bilgisayar, ("Cap:Kontenjan", "2"));
+        using var fabrika = new OtomasyonFactory<Program>(ayarlar: new Dictionary<string, string?>
+        {
+            ["VeriKaynagi:Mod"] = "Mock",
+            ["Kimlik:ClientSecret"] = "test-secret",
+        }, bolumSartlari: kimlik);
+
+        var bilgisayar = await Html(Koordinator(fabrika), "/Koordinator/GelenBasvurular");
+        var elektrik = await Html(
+            fabrika.Istemci("koordinator.eem", Elektrik, Fakulte, Roller.Akademisyen, Roller.CapYandalKoordinatoru),
+            "/Koordinator/GelenBasvurular");
+
+        // Örnek (Mock) kayıtlar da programı açan bölümün değeriyle değerlendirilir (Icin(fakulte, bolum)):
+        // yalnızca Bilgisayar'ın değeri değişti; Elektrik-Elektronik'in programı varsayılanı (4) kullanır.
+        Assert.Contains("data-ozet=\"kontenjan-CAP-BM\">2<", bilgisayar);
+        Assert.Contains("data-bolum-degeri", bilgisayar);
+        Assert.Contains("data-ozet=\"kontenjan-CAP-EEM\">4<", elektrik);
+        Assert.DoesNotContain("data-bolum-degeri", elektrik);
+        Assert.DoesNotContain("data-sart-varsayilan", bilgisayar + elektrik);
+        Assert.NotEmpty(kimlik.Istekler);
+        Assert.All(kimlik.Istekler.Where(i => i.Yontem == HttpMethod.Get), i => Assert.Equal("Bearer makine-tokeni", i.Yetki));
+    }
+
+    [Fact]
+    public async Task Mock_modunda_kimlik_sunucusuna_ulasilamazsa_varsayilan_degerler_ve_not_gorunur()
+    {
+        using var fabrika = new OtomasyonFactory<Program>(ayarlar: new Dictionary<string, string?>
+        {
+            ["VeriKaynagi:Mod"] = "Mock",
+            ["Kimlik:ClientSecret"] = "test-secret",
+        }, bolumSartlari: new SahteBolumSartlari { Ulasilamaz = true });
+
+        var html = await Html(Koordinator(fabrika), "/Koordinator/GelenBasvurular");
+
+        Assert.Contains("data-ozet=\"kontenjan-CAP-BM\">4<", html);
+        Assert.Contains(BolumSartDurumu.Mesaj, html);
+        Assert.DoesNotContain("data-bolum-degeri", html);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("00:00:00")]
+    [InlineData("-00:00:05")]
+    [InlineData("on beş saniye")]
+    public void Gecersiz_onbellek_suresi_acilista_reddedilir(string deger)
+    {
+        using var fabrika = new OtomasyonFactory<Program>(ayarlar: new Dictionary<string, string?>
+        {
+            ["VeriKaynagi:Mod"] = "Mock",
+            [BolumSartAyarlari.OnbellekAyari] = deger,
+        });
+
+        var hata = Assert.ThrowsAny<Exception>(() => fabrika.CreateClient());
+        Assert.Contains(BolumSartAyarlari.OnbellekAyari, hata.ToString());
+    }
+
+    [Fact]
+    public void Onbellek_suresi_ayardan_okunur_ayar_yoksa_bes_dakikadir()
+    {
+        using var ayarsiz = new OtomasyonFactory<Program>(ayarlar: new Dictionary<string, string?> { ["VeriKaynagi:Mod"] = "Mock" });
+        using var ayarli = new OtomasyonFactory<Program>(ayarlar: new Dictionary<string, string?>
+        {
+            ["VeriKaynagi:Mod"] = "Mock", [BolumSartAyarlari.OnbellekAyari] = "00:00:15",
+        });
+
+        Assert.Equal(TimeSpan.FromMinutes(5), ayarsiz.Services.GetRequiredService<BolumSartDeposu>().OnbellekSuresi);
+        Assert.Equal(TimeSpan.FromSeconds(15), ayarli.Services.GetRequiredService<BolumSartDeposu>().OnbellekSuresi);
+    }
+
+    [Theory]
+    [InlineData("CapYandal")]
+    [InlineData("Danismanlik")]
+    [InlineData("EtikKurul")]
+    [InlineData("Intibak")]
+    [InlineData("Iskur")]
+    [InlineData("LisansProjeleri")]
+    [InlineData("Mezuniyet")]
+    [InlineData("Mudek")]
+    [InlineData("SinavAnalizi")]
+    public void Development_ayarinda_onbellek_suresi_on_bes_saniyedir(string otomasyon)
+    {
+        var kok = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(kok.FullName, "SelcukSSO.sln")))
+        {
+            kok = kok.Parent!;
+        }
+
+        var dosya = Path.Combine(kok.FullName, "src", "Selcuk.Otomasyon." + otomasyon, "appsettings.Development.json");
+        using var json = JsonDocument.Parse(File.ReadAllText(dosya));
+        var deger = json.RootElement.GetProperty("BolumSartlari").GetProperty("OnbellekSuresi").GetString();
+        var yapilandirma = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [BolumSartAyarlari.OnbellekAyari] = deger }).Build();
+
+        Assert.Equal(TimeSpan.FromSeconds(15), BolumSartAyarlari.Oku(yapilandirma).OnbellekSuresi);
     }
 }

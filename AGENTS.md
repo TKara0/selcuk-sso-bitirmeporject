@@ -175,8 +175,8 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   aynı tanımı kullanır. Bölüm başkanı `/Yonetim/Bolum/Sartlar`'da kendi bölümü için değeri değiştirir (tablo
   `BolumSartDegerleri`, varsayılan her otomasyonun appsettings'inde, silinince varsayılana dönülür); otomasyonlar
   `GET /api/bolum-sartlari/{uygulama}`'dan (`client_credentials`, kapsam `bolum-ayarlari.oku`, client_id ↔ uygulama
-  eşleşmesi) okur: `BolumSartlari<T>`, bölüm başına 5 dk önbellek (kimlik sunucusu ayrı süreç: en geç 5 dk gecikme),
-  ulaşılamazsa varsayılan + not, `VeriKaynagi:Mod=Mock` veya `Kimlik:ClientSecret` yoksa okuma yok; her kayıt kendi
+  eşleşmesi) okur: `BolumSartlari<T>`, bölüm başına önbellek (`BolumSartlari:OnbellekSuresi`, varsayılan 5 dk, Development'ta 15 sn; kimlik sunucusu ayrı süreç:
+  en geç o kadar gecikme), ulaşılamazsa varsayılan + not, okuma `VeriKaynagi:Mod`'dan bağımsız (Mock dahil), `Kimlik:ClientSecret` yoksa okuma yok; her kayıt kendi
   bölümünün değeriyle değerlendirilir. Ayrıntı `docs/DECISIONS.md`.
 - `src/Selcuk.Roller`: rol kataloğu, tek kaynak (class library, kök ad alanı `Selcuk`: `Selcuk.Roller` sınıfı, ayrı
   ad alanı yok ki `Roller` adı gölgelenmesin). `Roller.Katalog`: her rol kimlik, Türkçe ad, katman (kullanıcı türü:

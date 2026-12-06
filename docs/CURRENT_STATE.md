@@ -39,6 +39,12 @@ Dal `main`.
 
 ## Doğrulama durumu
 
+- R20b (2026-12-06): Mock modunda şart okuma ve ayarlanabilir önbellek. `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln`
+  (varsayılan paralel; 18 proje, **1268** test, başta 1231), Tek Kapı `npm test` (35 + 14). Elle doğrulama geçici LocalDB
+  veritabanında (kimlik sunucusu + İntibak, Mock modu, Development ayarı 15 sn): baskan.test `EnFazlaMuafAkts`'i 120'den
+  90'a çekti; İntibak ekranında (komisyon.test) yeni değer değişiklikten 14,7 sn sonra göründü ("bölüm değeri" etiketiyle,
+  varsayılan notu yok; ilk koşuda 15,0 sn). Veritabanı silindi, uygulamalar durduruldu; geliştirme veritabanına (`SelcukSSO`)
+  migration uygulanmadı. Gerçek test API'sine istek atılmadı.
 - R20 (2026-12-06): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje, **1231** test, başta 1169),
   Tek Kapı `npm test` (35 + 14). Migration `20261206192325_BolumSartDegerleri` geçici bir LocalDB veritabanında
   (`dotnet ef database update --connection …`) elle uygulandı: sütunlar, benzersiz indeks ve aynı anahtarın ikinci
@@ -72,11 +78,11 @@ Dal `main`.
   tablosu, `Pages/Yonetim/Bolum/Sartlar` ("Görevler" / "Şart değerleri" sekmeleri), `Yonetim/BolumSartYonetimi`,
   korumalı okuma ucu `GET /api/bolum-sartlari/{uygulama}` (`client_credentials`, `bolum-ayarlari.oku`), iki denetim olayı,
   `Roller.BolumBaskaniAtayabilir`'e `cap_yandal_koordinatoru` ve `iskur_sorumlusu`.
-- Otomasyonlar: `BolumSartlari<T>` / `BolumSartDeposu` (5 dk önbellek, varsayılana düşme + not, Mock'ta okuma yok);
+- Otomasyonlar: `BolumSartlari<T>` / `BolumSartDeposu` (önbellek süresi `BolumSartlari:OnbellekSuresi`: varsayılan 5 dk, Development'ta 15 sn; varsayılana düşme + not; R20b'den beri Mock modunda da okur, yalnızca secret yoksa okumaz);
   10 otomasyonun şart kullanan ekranları kayıt bazında değerlendirir ve "bölüm değeri" etiketi gösterir (Bölüm Kurul'un
   değerleri sabit olduğu için değişmedi; Staj'ın şartı yok).
 - Karar ve riskler: [DECISIONS](DECISIONS.md), tehdit modeli E11-E12, R37.
-- Testler: 1169 → 1231.
+- Testler: 1169 → 1231 (R20) → 1268 (R20b).
 
 ## Önceki adım (R19)
 

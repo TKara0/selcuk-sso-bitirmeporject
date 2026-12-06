@@ -196,10 +196,9 @@ public static class OtomasyonUzantilari
         // Melez veri kaynakları için; FakulteApi:Adres boşsa kapalıdır.
         services.AddFakulteApi();
         services.AddScoped<FakulteVeriBildirimi>();
-        // Bölüm şart değerlerinin kimlik sunucusundan okunması (R20): yalnızca Mock dışı modda ve secret varsa; yönlendirme
-        // izlenmez, çerez yok, istek loglanmaz (token ve adres loga yazılmaz).
-        services.AddSingleton(sp => BolumSartAyarlari.Oku(sp.GetRequiredService<IConfiguration>(),
-            sp.GetRequiredService<IOptions<VeriKaynagiAyarlari>>().Value));
+        // Bölüm şart değerlerinin kimlik sunucusundan okunması (R20, R20b): veri kaynağı modundan bağımsız (Mock dahil),
+        // yalnızca adres ve secret varsa; yönlendirme izlenmez, çerez yok, istek loglanmaz (token ve adres loga yazılmaz).
+        services.AddSingleton(sp => BolumSartAyarlari.Oku(sp.GetRequiredService<IConfiguration>()));
         services.AddSingleton<BolumSartDeposu>();
         services.AddScoped<BolumSartDurumu>();
         services.AddHttpClient(BolumSartAyarlari.HttpIstemciAdi, client =>
@@ -238,8 +237,7 @@ public static class OtomasyonUzantilari
 
         app.Services.GetRequiredService<FakulteApiAyarlari>();
         var bolumSart = app.Services.GetRequiredService<BolumSartAyarlari>();
-        if (bolumSart.Katalog is not null && !bolumSart.Etkin
-            && !app.Services.GetRequiredService<IOptions<VeriKaynagiAyarlari>>().Value.Mod.Equals(VeriKaynagiAyarlari.MockModu, StringComparison.Ordinal))
+        if (bolumSart.Katalog is not null && !bolumSart.Etkin)
         {
             app.Logger.LogWarning(
                 "Bölüm şart değerleri okunmayacak: 'Kimlik:Authority' veya 'Kimlik:ClientSecret' tanımlı değil; varsayılan değerler kullanılır.");
