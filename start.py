@@ -5,8 +5,10 @@ Tek Şifre Giriş Sistemi: tek komutla başlatma (Windows; yalnızca Python stan
 
     python start.py                    ön kontroller, hepsini başlat, https://localhost:5001'i aç; Ctrl+C ile kapat
     python start.py --durdur           (başka bir oturumdan) başlatılan her şeyi kapat ve kapandığını doğrula
-    python start.py --kurulum          yeni bilgisayarda eksik user-secrets değerlerini üretip yaz
+    python start.py --kurulum          yeni bilgisayarda eksik user-secrets değerlerini üretip yaz ve bekleyen
+                                       migration'ları uygula (kimlik sunucusunun --migration-uygula seçeneği; dotnet-ef gerekmez)
     python start.py --kurulum --deneme hiçbir şey yazmadan neyin üretileceğini (yalnızca anahtar adları) göster
+                                       ve hangi migration'ların uygulanacağını söyle (hiçbir şey değiştirmez)
     python start.py --sadece staj,obis yalnızca seçili uygulamaları başlat (kimlik sunucusu her zaman başlar)
     python start.py --tarayici-acma    tarayıcıyı açma
     python start.py --hesaplar         yalnızca TEST_KULLANICILARI.md'yi üret (gösterim hesapları; git'e girmez)
@@ -16,6 +18,9 @@ Tek Şifre Giriş Sistemi: tek komutla başlatma (Windows; yalnızca Python stan
 Uygulama listesi burada yinelenmez: scripts/run-all.ps1'den okunur ve uygulamalar `run-all.ps1 -ArkaPlan` ile
 başlatılır (çıktı logs/<ad>.log, PID'ler logs/run-all.pids); kapatma `scripts/durdur-hepsi.ps1` iledir. Tek Kapı
 başlatılmaz.
+
+Migration: normal başlatmada ön kontrol kimlik sunucusunun `--migration-durumu` seçeneğini çalıştırır (çıkış kodu 0
+güncel, 3 bekleyen migration var, 4 veritabanına bağlanılamadı); bekleyen varsa sistem başlatılmaz ve çözüm söylenir.
 
 Sırlar: bu betik yalnızca user-secrets ANAHTAR ADLARINA bakar ve gösterir. Değerler ekrana, loga veya başka bir dosyaya
 yazılmaz; --kurulum yeni değerleri yalnızca `dotnet user-secrets set` ile kullanıcının user-secrets deposuna yazar, var
@@ -300,11 +305,13 @@ def gerekli_anahtarlar(uygulamalar: list[dict]) -> dict[str, list[str]]:
 
 def veritabani_kontrol() -> tuple[bool, str]:
     """SelcukSSO veritabanı LocalDB'de var mı (appsettings.json'daki bağlantı dizesinden)."""
-    try:
-        ayar = json.loads((KOK / IDENTITY_PROJESI / "appsettings.json").read_text(encoding="utf-8-sig"))
-        baglanti = ayar["ConnectionStrings"]["SelcukSSO"]
-    except (OSError, KeyError, json.JSONDecodeError):
-        return False, "appsettings.json okunamadı"
+    baglanti = os.environ.get("ConnectionStrings__SelcukSSO")  # kimlik sunucusunun da okuduğu geçersiz kılma (geçici veritabanı)
+    if not baglanti:
+        try:
+            ayar = json.loads((KOK / IDENTITY_PROJESI / "appsettings.json").read_text(encoding="utf-8-sig"))
+            baglanti = ayar["ConnectionStrings"]["SelcukSSO"]
+        except (OSError, KeyError, json.JSONDecodeError):
+            return False, "appsettings.json okunamadı"
     ad = (re.search(r"Database=([^;]+)", baglanti, re.IGNORECASE) or [None, "SelcukSSO"])[1]
     master = re.sub(r"Database=[^;]+", "Database=master", baglanti, flags=re.IGNORECASE)
     betik = ("$c = New-Object System.Data.SqlClient.SqlConnection($env:SELCUK_BAGLANTI); $c.Open(); "
@@ -316,6 +323,49 @@ def veritabani_kontrol() -> tuple[bool, str]:
     if kod != 0:
         return False, ad
     return "VAR" in cikti, ad
+
+
+MIGRASYON_DURUMU = "--migration-durumu"
+MIGRASYON_UYGULA = "--migration-uygula"
+MIGRASYON_GUNCEL = 0
+MIGRASYON_BEKLIYOR = 3
+MIGRASYON_BAGLANTI_YOK = 4
+MIGRASYON_ZAMAN_ASIMI = 300
+
+
+def migration_calistir(secenek: str) -> tuple[int, list[str], str, float]:
+    """Kimlik sunucusunu migration seçeneğiyle çalıştırır (web sunucusu açılmaz).
+
+    (çıkış kodu, bekleyen/uygulanan migration adları, çıktının son satırları, süre sn). Bağlantı dizesi çıktıda yoktur."""
+    baslangic = time.perf_counter()
+    kod, cikti = komut_calistir(["dotnet", "run", "--project", IDENTITY_PROJESI, "--", secenek], MIGRASYON_ZAMAN_ASIMI)
+    sure = time.perf_counter() - baslangic
+    adlar = [satir.strip()[2:] for satir in cikti.splitlines() if satir.startswith("  - ")]
+    son = "\n".join(cikti.strip().splitlines()[-4:])
+    return kod, adlar, son, sure
+
+
+def migration_sonucunu_yaz(kod: int, adlar: list[str], son: str, sure: float, uygulandi: bool = False) -> bool:
+    """Migration komutunun sonucunu yazar; sorun yoksa True. Çözüm önerisi her durumda söylenir."""
+    if kod == MIGRASYON_GUNCEL:
+        if uygulandi and adlar:
+            tamam(f"{len(adlar)} migration uygulandı ({sure:.1f} sn): {', '.join(adlar)}")
+        else:
+            tamam(f"Veritabanı şeması güncel: bekleyen migration yok ({sure:.1f} sn)")
+        return True
+    if kod == MIGRASYON_BEKLIYOR:
+        eksik(f"Veritabanında {len(adlar)} migration uygulanmamış", "python start.py --kurulum   (veya: dotnet run --project src/Selcuk.Identity -- --migration-uygula)")
+        for ad in adlar:
+            yaz(f"      {ad}")
+        return False
+    if kod == MIGRASYON_BAGLANTI_YOK:
+        eksik("LocalDB'ye bağlanılamadı; migration durumu okunamadı",
+              "sqllocaldb start MSSQLLocalDB   (çalışıyor mu: sqllocaldb info MSSQLLocalDB); bağlantı dizesi: ConnectionStrings:SelcukSSO")
+        return False
+    eksik(f"Migration komutu başarısız (çıkış kodu {kod})", "dotnet build SelcukSSO.sln ile derleme hatası var mı bak; son çıktı aşağıda")
+    for satir in son.splitlines():
+        yaz(f"      {satir}")
+    return False
 
 
 def kurumsal_api_adresi() -> str | None:
@@ -385,8 +435,14 @@ def on_kontrol(uygulamalar: list[dict], tek_sifre: Path | None = None) -> bool:
         var, ad = veritabani_kontrol()
         if var:
             tamam(f"Veritabanı {ad} mevcut")
+            if any(port_dolu(u["port"]) for u in uygulamalar):
+                # Çalışan uygulama varken derleme dosyaları kilitli olabilir; port satırı zaten uyarır.
+                uyari("Migration durumu atlandı (portlar dolu; önce çalışan uygulamaları kapat)")
+            else:
+                if not migration_sonucunu_yaz(*migration_calistir(MIGRASYON_DURUMU)):
+                    hepsi = False
         else:
-            eksik(f"Veritabanı {ad} bulunamadı", "dotnet tool restore ; dotnet ef database update --project src/Selcuk.Identity")
+            eksik(f"Veritabanı {ad} bulunamadı", "python start.py --kurulum   (veritabanını ve tabloları oluşturur)")
             hepsi = False
     else:
         eksik("SQL Server LocalDB bulunamadı", "README.md > Kurulum bölümündeki LocalDB adımlarını uygula")
@@ -642,6 +698,21 @@ def kurulum(uygulamalar: list[dict], deneme: bool) -> int:
             basarili = False
         else:
             tamam("Var olan hiçbir değer değişmedi")
+
+    yaz()
+    yaz("Veritabanı migration'ları" + (" (DENEME: hiçbir şey uygulanmayacak)" if deneme else ""))
+    if deneme:
+        kod, adlar, son, sure = migration_calistir(MIGRASYON_DURUMU)
+        if kod == MIGRASYON_BEKLIYOR:
+            yaz(f"  Şu {len(adlar)} migration uygulanacak (deneme: uygulanmadı):")
+            for ad in adlar:
+                yaz(f"      {ad}")
+        elif not migration_sonucunu_yaz(kod, adlar, son, sure):
+            basarili = False
+    else:
+        kod, adlar, son, sure = migration_calistir(MIGRASYON_UYGULA)
+        if not migration_sonucunu_yaz(kod, adlar, son, sure, uygulandi=True):
+            basarili = False
 
     kod, _ = komut_calistir(["dotnet", "dev-certs", "https", "--check", "--trust"], 60)
     if kod != 0:

@@ -266,6 +266,41 @@ public sealed partial class StartPyTutarlilikTests
         Assert.DoesNotContain("sirlar", satir.Value);
     }
 
+    [Fact]
+    public void Start_py_migration_seceneklerini_ve_cikis_kodlarini_kodla_tutarli_isler()
+    {
+        var py = File.ReadAllText(Path.Combine(DepoKoku(), "start.py"));
+
+        // Seçenek adları ve çıkış kodları C# ile aynı.
+        Assert.Equal(MigrasyonKomutlari.DurumSecenegi, Regex.Match(py, "MIGRASYON_DURUMU = \"([^\"]+)\"").Groups[1].Value);
+        Assert.Equal(MigrasyonKomutlari.UygulaSecenegi, Regex.Match(py, "MIGRASYON_UYGULA = \"([^\"]+)\"").Groups[1].Value);
+        Assert.Equal(MigrasyonKomutlari.Tamam, int.Parse(Regex.Match(py, @"MIGRASYON_GUNCEL = (\d+)").Groups[1].Value));
+        Assert.Equal(MigrasyonKomutlari.Bekliyor, int.Parse(Regex.Match(py, @"MIGRASYON_BEKLIYOR = (\d+)").Groups[1].Value));
+        Assert.Equal(MigrasyonKomutlari.BaglanilamadiKodu, int.Parse(Regex.Match(py, @"MIGRASYON_BAGLANTI_YOK = (\d+)").Groups[1].Value));
+
+        // Ön kontrol durumu sorar; --kurulum uygular, --kurulum --deneme yalnızca durumu sorar (hiçbir şey değiştirmez).
+        var onKontrol = Regex.Match(py, @"def on_kontrol\(.*?\n(?=def )", RegexOptions.Singleline).Value;
+        Assert.Contains("migration_calistir(MIGRASYON_DURUMU)", onKontrol);
+        var kurulum = Regex.Match(py, @"def kurulum\(.*?\n(?=# -{10})", RegexOptions.Singleline).Value;
+        Assert.Contains("if deneme:", kurulum);
+        Assert.Contains("migration_calistir(MIGRASYON_UYGULA)", kurulum);
+        var denemeDali = kurulum[kurulum.IndexOf("if deneme:", kurulum.IndexOf("Veritabanı migration", StringComparison.Ordinal), StringComparison.Ordinal)..];
+        denemeDali = denemeDali[..denemeDali.IndexOf("else:", StringComparison.Ordinal)];
+        Assert.Contains("MIGRASYON_DURUMU", denemeDali);
+        Assert.DoesNotContain("MIGRASYON_UYGULA", denemeDali);
+        Assert.Contains("uygulanacak", denemeDali);
+
+        // Üç sonuç ayrı ele alınır: bekleyen (çözüm: --kurulum), bağlantı yok (ayrı mesaj), diğer hata.
+        Assert.Contains("python start.py --kurulum", py);
+        Assert.Contains("LocalDB'ye bağlanılamadı", py);
+        Assert.Contains("== MIGRASYON_BEKLIYOR", py);
+        Assert.Contains("== MIGRASYON_BAGLANTI_YOK", py);
+
+        // Dotnet-ef gerekmez: migration seçenekleri kimlik sunucusuna `dotnet run` ile verilir.
+        Assert.Contains("\"dotnet\", \"run\", \"--project\", IDENTITY_PROJESI, \"--\", secenek", py);
+        Assert.DoesNotContain("dotnet ef", py[py.IndexOf("def veritabani_kontrol", StringComparison.Ordinal)..]);
+    }
+
     private static (int Kod, string Cikti) Git(string kok, params string[] argumanlar)
     {
         var bilgi = new ProcessStartInfo("git", argumanlar) { WorkingDirectory = kok, RedirectStandardOutput = true };

@@ -2,11 +2,14 @@
 <div class="durum-sayfasi">
     @Html.Raw(KapiIsareti.Kapali)
     <h1>Erişim reddedildi</h1>
-    <p class="giris-metni">Bu sayfayı açma yetkin yok. Yetki gerekiyorsa birim yöneticine başvur.</p>
-    @* Yalnızca bölüm başkanının kapattığı erişimde (BolumKisiti); başka retlerde bu satır çıkmaz. *@
+    @* Bölüm başkanının kapattığı erişimde (BolumKisiti) yalnızca kısıt cümlesi çıkar; genel cümle ona çelişir. Diğer bütün retlerde genel cümle aynen durur. *@
     @if (ViewData["BolumKisiti"] is true)
     {
-        <p class="giris-metni" data-bolum-kisiti>Bölümünüz bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvurun.</p>
+        <p class="giris-metni" data-bolum-kisiti>Bölümün bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvur.</p>
+    }
+    else
+    {
+        <p class="giris-metni">Bu sayfayı açma yetkin yok. Yetki gerekiyorsa birim yöneticine başvur.</p>
     }
     <a class="dugme dugme-ana" href="/">Uygulamalarım'a dön</a>
 </div>

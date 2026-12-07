@@ -380,6 +380,29 @@ builder.Services.AddHostedService<TekSifreBaslangici>();
 
 var app = builder.Build();
 
+// Migration denetimi (hiçbir hosted service başlamadan, web sunucusu açılmadan önce). Komut satırı seçenekleri işini
+// yapıp çıkar (dotnet-ef gerekmez); normal açılışta yalnızca SQL Server'da bekleyen migration varsa dur.
+// Test fabrikaları SQLite + EnsureCreated kullanır: migration geçmişi yoktur, denetim onlar için çalışmaz.
+{
+    var migrasyonSecenegi = MigrasyonKomutlari.Secenek(args);
+    using var migrasyonKapsami = app.Services.CreateScope();
+    var migrasyonKaynagi = new EfMigrasyonKaynagi(migrasyonKapsami.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+    if (migrasyonSecenegi is not null)
+    {
+        return await MigrasyonKomutlari.CalistirAsync(migrasyonSecenegi, migrasyonKaynagi, Console.Out);
+    }
+
+    if (MigrasyonKomutlari.Gerekli(migrasyonKapsami.ServiceProvider.GetRequiredService<ApplicationDbContext>()))
+    {
+        var migrasyonKodu = await MigrasyonKomutlari.AcilisDenetimiAsync(migrasyonKaynagi, Console.Error);
+        if (migrasyonKodu != MigrasyonKomutlari.Tamam)
+        {
+            app.Logger.LogCritical("Açılış durduruldu: veritabanı migration denetimi başarısız (çıkış kodu {Kod}). Ayrıntı yukarıdaki mesajda.", migrasyonKodu);
+            return migrasyonKodu;
+        }
+    }
+}
+
 if (tekSifre.Value.Etkin)
 {
     app.Logger.LogWarning("TekSifre uyum modu AÇIK ({Dosya} istemci dosyası): yalnızca yerel geliştirme içindir.",
@@ -423,5 +446,6 @@ app.MapOidcUcNoktalari();
 app.MapBolumSartOkuma();
 
 app.Run();
+return 0;
 
 public partial class Program;

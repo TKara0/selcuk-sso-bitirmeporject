@@ -434,7 +434,8 @@ public sealed class BolumErisimTests : IDisposable
         var authorize = await AuthorizeAsync(komisyonIstemci);
         Assert.Equal(HttpStatusCode.Forbidden, authorize.StatusCode);
         var html = WebUtility.HtmlDecode(await authorize.Content.ReadAsStringAsync());
-        Assert.Contains("Bölümünüz bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvurun.", html);
+        Assert.Contains("Bölümün bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvur.", html);
+        Assert.DoesNotContain("Bu sayfayı açma yetkin yok", html); // genel cümle kısıt cümlesine çelişir, çıkmaz
         Assert.Contains("Erişim reddedildi", html);
 
         // Daha önce alınmış kod ve refresh token artık geçmez.
@@ -465,6 +466,35 @@ public sealed class BolumErisimTests : IDisposable
         Assert.Equal(Errors.AccessDenied, QueryHelpers.ParseQuery(yanit.Headers.Location!.Query)[Parameters.Error].ToString());
         var kayit = await KayitAsync(o.Fabrika, DenetimOlayi.IstemciErisimiReddedildi, "uc=authorize");
         Assert.DoesNotContain("bolum_kisiti", kayit.Ayrinti);
+    }
+
+    [Fact]
+    public async Task Erisim_reddedildi_ekraninda_genel_cumle_yalnizca_kisit_disi_retlerde_cikar()
+    {
+        var o = await OrtamAsync();
+        const string Genel = "Bu sayfayı açma yetkin yok. Yetki gerekiyorsa birim yöneticine başvur.";
+        const string Kisit = "Bölümün bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvur.";
+
+        // Kısıt reddi: yalnızca kısıt cümlesi, genel cümle yok.
+        var baskan = await BaskanAsync(o.Fabrika);
+        var komisyon = await KisiAsync(o.Fabrika, Bolum, [Komisyon]);
+        await KapatAsync(await GirisAsync(o.Fabrika, baskan), Intibak, Komisyon);
+        var kisitli = WebUtility.HtmlDecode(await (await AuthorizeAsync(await GirisAsync(o.Fabrika, komisyon))).Content.ReadAsStringAsync());
+        Assert.Contains(Kisit, kisitli);
+        Assert.Contains("data-bolum-kisiti", kisitli);
+        Assert.DoesNotContain(Genel, kisitli);
+
+        // Başka retler: bölüm başkanı olmayan kişi yönetim sayfasında 403 görür; genel cümle aynen çıkar, kısıt cümlesi çıkmaz.
+        var hoca = await KisiAsync(o.Fabrika, Bolum, [Roller.Akademisyen]);
+        var yonetim = WebUtility.HtmlDecode(await SayfaAsync(await GirisAsync(o.Fabrika, hoca), Sayfa, HttpStatusCode.Forbidden));
+        Assert.Contains(Genel, yonetim);
+        Assert.DoesNotContain("data-bolum-kisiti", yonetim);
+        Assert.DoesNotContain(Kisit, yonetim);
+
+        // /Account/AccessDenied (kısıt bağlamı yok): genel cümle.
+        var acik = WebUtility.HtmlDecode(await SayfaAsync(o.Fabrika.HttpsIstemcisi(), "/Account/AccessDenied"));
+        Assert.Contains(Genel, acik);
+        Assert.DoesNotContain("data-bolum-kisiti", acik);
     }
 
     [Fact]

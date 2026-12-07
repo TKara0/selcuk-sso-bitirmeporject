@@ -10,12 +10,18 @@ Ayrıntı ve kurulum komutları: [Kurulum](#kurulum). Python tarafında yalnızc
 **İlk kurulum (bir kez):**
 
 ```powershell
-python start.py --kurulum --deneme   # önce ne yapacağını göster (hiçbir şey yazmaz; yalnızca anahtar adları)
-python start.py --kurulum            # eksik user-secrets değerlerini rastgele üretip yazar
-dotnet tool restore
-dotnet ef database update --project src/Selcuk.Identity   # veritabanı
-dotnet dev-certs https --trust                            # sertifikaya güven (Windows onay penceresi açar)
+python start.py --kurulum --deneme   # önce ne yapacağını göster (hiçbir şey yazmaz/uygulamaz; anahtar adları ve uygulanacak migration'lar)
+python start.py --kurulum            # eksik user-secrets değerlerini üretip yazar ve bekleyen migration'ları uygular (veritabanı)
+dotnet dev-certs https --trust       # sertifikaya güven (Windows onay penceresi açar)
 ```
+
+Veritabanı için önerilen yol `python start.py --kurulum`'dur (dotnet-ef aracı gerekmez); `dotnet tool restore` ve
+`dotnet ef database update --project src/Selcuk.Identity` aynı işi yapan alternatiftir. **Uygulanmamış migration varken sistem
+açılmaz**: kimlik sunucusu açılışta bunu fark eder, bekleyen migration'ları adlarıyla ve çözümle birlikte yazıp
+sıfırdan farklı kodla (3) durur; `python start.py` da ön kontrolde aynı durumu gösterip hiçbir şey başlatmaz. Elle:
+`dotnet run --project src/Selcuk.Identity -- --migration-durumu` (bekleyenleri listeler; çıkış kodu 0 güncel, 3 bekleyen
+var, 4 veritabanına bağlanılamadı) ve `-- --migration-uygula` (bekleyenleri `Database.Migrate()` ile uygular; 0 tamam,
+4 bağlanılamadı, 5 uygulanamadı). İkisi de işini yapıp çıkar, web sunucusunu başlatmaz.
 
 `--kurulum` istemci sırlarını README'deki [Sırlar](#sırlar-user-secrets) kuralıyla (32 rastgele bayt, base64) üretir;
 kimlik sunucusundaki istemci sırrı ile uygulamadaki `Kimlik:ClientSecret` aynı değer olur. **Var olan hiçbir değeri
@@ -198,7 +204,7 @@ verisiyle, kurumsal hesaplarda `KurumsalHesap:EkRoller` ile ve **Bölüm yöneti
 paneli yok). Bölüm başkanı `/Yonetim/Bolum`'da kendi bölümündeki akademisyen ve personele görev ve komisyon verir veya
 kaldırır (bağlantı yalnızca başkana görünür; her istekte güncel başkanlık ve son 15 dakikada giriş şartı). Kurallar:
 [docs/roller.md](docs/roller.md#bölüm-yönetimi-başkanın-görev-ataması). Mevcut bir veritabanında önce
-`dotnet ef database update --project src/Selcuk.Identity` çalıştırılmalıdır (`BolumGorevAtamalari` tablosu; R20'den sonra ayrıca `BolumSartDegerleri`, R22'den sonra ayrıca `BolumErisimKisitlari` tablosu: **her yeni migration sonrası `dotnet ef database update` şarttır**, `start.py --kurulum` migration uygulamaz; tablo yoksa Bölüm yönetimi'nin ilgili sekmesi ve Uygulamalarım açılmaz). Bölüm başkanı **Uygulama erişimi** sekmesinde de, kendi bölümündeki kullanıcılar için hangi rolün hangi bölüm otomasyonuna girebileceğini kapatıp yeniden açar (yalnızca daraltır; kapatınca etkilenenlerin o uygulamadaki oturumu kapanır; `bolum_baskani` ve `fakulte_sekreteri` kilitli; [docs/roller.md](docs/roller.md#bölüm-yönetimi-uygulama-erişimi-r22)). Bölüm başkanı aynı yerde, **Şart değerleri** sekmesinde, kendi bölümündeki otomasyonların şart değerlerini (GNO alt sınırı, AKTS, kontenjan…) tanımlı sınırlar içinde değiştirir; varsayılan her otomasyonun appsettings'indedir, silinince geri dönülür. Otomasyonlar değeri en geç 5 dakikada alır; `VeriKaynagi:Mod=Mock` otomasyonlar okumaz ([docs/DECISIONS.md](docs/DECISIONS.md)). Tam katalog, kurallar ve 11 bölüm otomasyonu için plan matrisi:
+`python start.py --kurulum` (veya `dotnet ef database update --project src/Selcuk.Identity`) çalıştırılmalıdır (`BolumGorevAtamalari` tablosu; R20'den sonra ayrıca `BolumSartDegerleri`, R22'den sonra ayrıca `BolumErisimKisitlari` tablosu; her yeni migration sonrası aynısı gerekir: bekleyen migration varken kimlik sunucusu açılmaz ve nedenini söyler). Bölüm başkanı **Uygulama erişimi** sekmesinde de, kendi bölümündeki kullanıcılar için hangi rolün hangi bölüm otomasyonuna girebileceğini kapatıp yeniden açar (yalnızca daraltır; kapatınca etkilenenlerin o uygulamadaki oturumu kapanır; `bolum_baskani` ve `fakulte_sekreteri` kilitli; [docs/roller.md](docs/roller.md#bölüm-yönetimi-uygulama-erişimi-r22)). Bölüm başkanı aynı yerde, **Şart değerleri** sekmesinde, kendi bölümündeki otomasyonların şart değerlerini (GNO alt sınırı, AKTS, kontenjan…) tanımlı sınırlar içinde değiştirir; varsayılan her otomasyonun appsettings'indedir, silinince geri dönülür. Otomasyonlar değeri en geç 5 dakikada alır; `VeriKaynagi:Mod=Mock` otomasyonlar okumaz ([docs/DECISIONS.md](docs/DECISIONS.md)). Tam katalog, kurallar ve 11 bölüm otomasyonu için plan matrisi:
 [docs/roller.md](docs/roller.md).
 
 **Token'larda:** kullanıcının bütün rolleri `roles` kapsamıyla hem id_token'a hem access token'a `role` claim'i olarak
@@ -1579,14 +1585,15 @@ Gereksinimler (Windows):
 Proje kökünde:
 
 ```powershell
-dotnet tool restore                                          # dotnet-ef yerel aracı
-dotnet ef database update --project src/Selcuk.Identity      # veritabanını oluşturur / son migration'a getirir
+python start.py --kurulum                                    # önerilen: veritabanını oluşturur / son migration'a getirir (dotnet-ef gerekmez)
+dotnet tool restore                                          # alternatif: dotnet-ef yerel aracı
+dotnet ef database update --project src/Selcuk.Identity      # alternatif: aynı işi dotnet-ef ile yapar
 dotnet dev-certs https --trust                               # (bir kez) HTTPS geliştirme sertifikasına güven
 ```
 
 Migration'lar: `Baslangic` (Identity + OpenIddict tabloları), `IstemciOturumlari` (tek çıkış için oturum–istemci
-kayıtları), `DenetimKayitlari` (denetim kaydı), `BolumGorevAtamalari`, `BolumSartDegerleri`, `BolumErisimKisitlari` (bölüm yönetimi). Mevcut bir veritabanında yeni migration'ı uygulamak için yine
-`dotnet ef database update` yeterlidir. Şifre sıfırlama yeni tablo gerektirmez (token'lar veritabanında tutulmaz);
+kayıtları), `DenetimKayitlari` (denetim kaydı), `BolumGorevAtamalari`, `BolumSartDegerleri`, `BolumErisimKisitlari` (bölüm yönetimi). Mevcut bir veritabanında yeni migration'ı uygulamak için
+`python start.py --kurulum` (veya `dotnet ef database update`) yeterlidir; uygulanmazsa kimlik sunucusu açılmaz. Şifre sıfırlama yeni tablo gerektirmez (token'lar veritabanında tutulmaz);
 2FA anahtarı ve kurtarma kodu özetleri Identity'nin mevcut `AspNetUserTokens` tablosundadır.
 
 `dotnet dev-certs https --trust` istemciler için gereklidir: istemciler kimlik sunucusunun discovery ve JWKS
@@ -2088,6 +2095,7 @@ yakalanır.
 | `YerlesimTests` (5, Identity) | Gezinti yolu yalnızca Hesabım ve alt sayfalarında ("Uygulamalarım / Hesabım / Sayfa"), giriş, girişin ikinci adımı, onay, çıkış ve hata sayfalarında yok; koyu lacivert üst çubuk ve Test rozeti kontrastı (açık ve koyu); başlık çizgisi CSS ile, gölge yok; giriş sayfasında harici görsel, logo ve resmî site menüsü yok |
 | `UygulamalarimGorunumuTests` (10, Identity; R12) | Hesap düğmesinde görünen ad gövde yazı tipiyle, menüde altında kullanıcı adı (ikincil, Mono) ve kullanıcı türü; görünen ad boş veya boşluksa düğmede kullanıcı adı ve ad satırı yok; kart açıklamalarında "(temsili, örnek veri)" eki yok; bölüm otomasyonları notu otomasyon kartı gören kullanıcıda bir kez ve ilk otomasyon grubunun başlığının hemen üstünde, yalnızca demo kartı görenlerde yok; Demo OBİS "OB" (`obis`) ve Demo Yemekhane "YM" (`nar`) kartı; bu iki simgenin açık ve koyu tema kontrastı ≥ 4,5:1 |
 | `BolumYonetimiTests` (36, Identity; sahte API, ağ yok) | Atanabilir rol listesi; başkan olmayanda 403 ve bağlantı yok; yetkisi alınan başkanın eski çerezle 403 alması (yerel ve yapılandırma); 15 dakikalık doğrulama şartı ve geri dönüş; atanamaz roller, kendi rolü, bölüm dışı kimlik/sicil ve `RolDogrulayici` ihlalinin reddi; yerel atamada oturum kapatma ve Back-Channel Logout; kurumsal atamanın sonraki girişte token'a yansıması; salt okunur roller; API kapalıyken liste; antiforgery, istek sınırı, denetim kaydı; migration (SQLite) |
+| `MigrasyonKomutlariTests` (8, Identity; sahte kaynak, ağ ve gerçek veritabanı yok) | Bekleyen migration varken açılış denetimi 3 döner, adları ve çözümü yazar; bekleyen yokken 0 ve sessiz; bağlanılamazsa 4 ve ayrı mesaj; `--migration-durumu` 0/3/4 (hiçbir şey uygulamaz); `--migration-uygula` bekleyenleri uygular, ikinci çalıştırmada uygulamaz, hatada sıfırdan farklı; seçenek ayrıştırma; test fabrikaları (SQLite) denetimden etkilenmez |
 | `RolDegisikligiTests` (6, Identity) | Rol eklenince ve çıkarılınca: kimlik sunucusu oturumları kapanır, refresh token `invalid_grant`, her sid'e Back-Channel Logout, `RolDegisti` denetim kaydı (eski/yeni rol listesi, sır yok), yeni girişte yeni roller; küme değişmiyorsa hiçbir şey olmaz; başka kullanıcılar etkilenmez; kurallara uymayan değişiklik uygulanmaz; başlangıç verisi eksik rol eklerse oturumları kapatır, tekrar açılışta dokunmaz |
 | `TestSifresiEsitlemeTests` (6, Identity: Fact 3 + Theory ×3) | Development açılışında gösterim hesabının değişen şifresi: yeni şifreyle giriş olur, eskisi reddedilir, kimlik sunucusu oturumu, refresh token ve istemci oturumu (Back-Channel Logout) kapanır, `neden=test-sifresi-esitleme` denetim kaydı yazılır, şifre denetim tablosunda ve logda yok; aynı değerle tekrar açılışta hiçbir şey olmaz; Testing, Staging ve Production'da eşitleme çalışmaz; listede olmayan kullanıcı, ölçüm kullanıcısı ve gösterim dışı test kullanıcıları etkilenmez; eksik veya politikaya uymayan değer hiçbir şeyi değiştirmez; 2FA açık kalır |
 | `Start_py_gosterim_hesaplari_koddakiyle_ayni`, `Hesap_listesi_dosyasi_gitignore_da_ve_izlenen_dosyalar_arasinda_yok` (StartPyTutarlilikTests) | start.py `GOSTERIM_HESAPLARI` ile `BaslangicVerisi.GosterimHesaplari` ve görünen adlar aynı, önerilen iki hesap en üstte; `TEST_KULLANICILARI.md` `.gitignore`'da, git yok sayıyor, hiçbir klasörde izlenen kopyası yok, start.py yazmadan önce `git check-ignore` çalıştırıyor |

@@ -231,11 +231,32 @@ otomasyonların menü yetkilendirmesi değişmez.
   oturumları, onay kaydı ve kimlik sunucusu oturumu **açık kalır**. Erişim yeniden açıldığında hiçbir oturum kapatılmaz.
   Karar her authorize/token/refresh isteğinde yeniden verildiği için BCL ulaşmasa bile bir sonraki token yenilemesi
   (`invalid_grant`) ve yeni giriş reddedilir.
-- **Reddin gösterimi.** Bölüm kısıtı yüzünden reddedilen kişi mevcut "Erişim reddedildi" ekranını **403** ile görür ve ek
-  satırı okur: "Bölümünüz bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvurun." Kısıtsız retlerde
-  (rol yok vb.) davranış aynıdır (`error=access_denied`, satır yok). Denetim: mevcut `IstemciErisimiReddedildi`, ayrıntıda
+- **Reddin gösterimi.** Bölüm kısıtı yüzünden reddedilen kişi mevcut "Erişim reddedildi" ekranını **403** ile görür ve yalnızca
+  şu cümleyi okur (R23'te düzeltildi: sitenin "sen" hitabıyla; genel "Bu sayfayı açma yetkin yok" cümlesi çıkmaz, ikisi çelişirdi): "Bölümün bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvur." Kısıtsız retlerde
+  (rol yok vb.) davranış ve metin aynıdır (`error=access_denied`, kısıt cümlesi yok). Denetim: mevcut `IstemciErisimiReddedildi`, ayrıntıda
   `neden=bolum_kisiti`.
 - **Menü yetkisi değişmez.** Kişi birden çok role sahipse ve en az biri açıksa uygulamaya girer; otomasyonun içindeki menü
   kendi (tüm) rollerine göre görünür: kısıt giriş kapısıdır, menüyü daraltmaz.
 - **Denetim.** Yeni olaylar `BolumErisimKapatildi`, `BolumErisimAcildi` (ayrıntı: `client_id`, `rol`, `bolum`, `fakulte`,
   kapatılan oturum sayısı, etkilenen kişi); retler `BolumYonetimReddedildi` + `neden`.
+
+## Açılışta migration denetimi (R23, tasarım notu)
+
+- **Sorun.** Veritabanında uygulanmamış migration varken kimlik sunucusu açılıyor, tablo yok hatası ilk ilgili istekte veya arka plan
+  hizmetinde (ör. denetim yazımı) çıkıyordu; sistem "çalışıyor" görünüp bozuktu.
+- **Karar.** Kimlik sunucusu `builder.Build()`'den hemen sonra, hiçbir hosted service başlamadan, bekleyen migration'lara bakar
+  (`GetPendingMigrationsAsync`); varsa adlarıyla ve çözümle (`python start.py --kurulum` veya `dotnet run --project src/Selcuk.Identity
+  -- --migration-uygula`) Türkçe mesaj yazar, `LogCritical` kaydı düşer ve 3 koduyla çıkar. Bağlanılamazsa 4. `dotnet-ef` gerekmez
+  (dotnet-ef araçları `Build()` sonrası kodu çalıştırmaz, bu yüzden denetim araç komutlarını etkilemez).
+- **Testlerden ayrım.** Denetim `Database.IsSqlServer()` iken çalışır. Test fabrikaları SQLite + `EnsureCreated` kullanır; migration geçmişi
+  tablosu olmadığından hepsi "bekleyen" görünürdü. Ayrı bir ayar değil sağlayıcı ayrımı seçildi: yanlış açılma/unutulma riski yok, üretimde
+  kapatılamaz. Test (`MigrasyonKomutlariTests`) fabrikanın `Gerekli` = false olduğunu ve denetim çalışsaydı bekleyen göreceğini sabitler.
+- **Komut satırı.** `--migration-durumu` (0 güncel, 3 bekleyen var, 4 bağlanılamadı), `--migration-uygula` (`Database.Migrate()`; 0, 4, 5),
+  ikisi birlikte 2. İşini yapıp çıkar, web sunucusu başlamaz. Mantık `IMigrasyonKaynagi` arkasındadır: testler sahte kaynakla kodları
+  denetler, gerçek LocalDB doğrulaması elle yapılır (CURRENT_STATE).
+- **start.py.** Ön kontrol `--migration-durumu`nu çalıştırır; bekleyen varsa sistem başlatılmaz. `--kurulum` bekleyenleri uygular,
+  `--kurulum --deneme` yalnızca durumu sorar ve "uygulanacak" der (veritabanını değiştirmez). 4 kodu ayrı mesajdır (LocalDB). Diğer
+  seçeneklerin davranışı değişmedi. `veritabani_kontrol` kimlik sunucusunun okuduğu `ConnectionStrings__SelcukSSO` ortam değişkenini de
+  dikkate alır (geçici veritabanı doğrulaması için).
+- **Erişim reddi metni.** Site "sen" hitaplıdır ("yetkin yok", "başvur"). Bölüm kısıtı reddinde genel cümle çıkmaz (kısıtla çelişirdi);
+  yalnızca "Bölümün bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvur." çıkar. Diğer retlerde metin aynıdır.

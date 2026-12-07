@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-07 (R22, bölüm uygulama erişimi).
-Son commit: bu belgeyi içeren "Bölüm başkanı yönetim ekranı: uygulama erişimi" (öncesi `e87f167`); hash için `git log -1`.
+Son güncelleme: 2026-12-07 (R23, açılışta migration denetimi ve erişim reddi metni).
+Son commit: bu belgeyi içeren "Açılışta migration denetimi ve erişim reddi metni" (öncesi `076a771`); hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -44,6 +44,15 @@ Dal `main`.
 
 ## Doğrulama durumu
 
+- R23 (2026-12-07, migration denetimi ve ret metni): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje,
+  **1402** test, başta 1392; yalnızca Identity 582 → 592, hepsi geçti), Tek Kapı `npm test` 35 + 14. Geçici LocalDB veritabanıyla
+  (`ConnectionStrings__SelcukSSO` ortam değişkeniyle; geliştirme veritabanına dokunulmadı, iş sonunda silindi) elle 4/4:
+  (a) boş veritabanıyla kimlik sunucusu 3 koduyla durdu (6 bekleyen migration adıyla ve çözümle), `python start.py` hiçbir uygulama başlatmadı;
+  (b) `--kurulum --deneme` 6 migration'ı "uygulanacak" diye listeledi, veritabanında 0 tablo kaldı; (c) `--kurulum` 6 migration'ı uyguladı
+  (17 tablo, geçmişte 6 kayıt), ikinci çalıştırma "güncel" dedi; (d) normal başlatma açıldı (discovery 200). Ön kontrolün migration
+  adımı ölçülen ~7 sn (6,8-7,6 sn; `dotnet run` ile). Yenilenen görüntü: `docs/tasarim/d2/yonetim-erisim-kisiti-403-acik.png` ve `-koyu.png`
+  (mobil sürümü yok: o ekran `mobil: false` ile çekilir). Fakülte API'sine bu işte yeni bir istek eklenmedi (start.py'nin mevcut GET /health
+  ön kontrolü dışında).
 - R22 (2026-12-07, bölüm uygulama erişimi): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje,
   **1392** test, başta 1367; Identity 557 → 582, hepsi geçti), Tek Kapı `npm test` 35 + 14. Geçici LocalDB veritabanında
   (geliştirme veritabanına dokunulmadı; migration `BolumErisimKisitlari` uygulandı, iş sonunda veritabanı silindi) elle
@@ -91,7 +100,14 @@ Dal `main`.
 - Kod kapsamı R17 ve R18'de yeniden ölçülmedi; geçerli ölçüm 2026-12-03 (R16): satır %93,4 (11888 / 12722), dal %79,7
   (3763 / 4722).
 
-## Bu adımın değişiklikleri (R22)
+## Bu adımın değişiklikleri (R23)
+
+- `Data/MigrasyonKomutlari.cs` (`IMigrasyonKaynagi`, `EfMigrasyonKaynagi`, çıkış kodları 0/2/3/4/5), `Program.cs`: `builder.Build()`'den
+  hemen sonra (hiçbir hosted service başlamadan) `--migration-durumu` / `--migration-uygula` seçenekleri ve yalnızca SQL Server'da
+  çalışan açılış denetimi; `start.py`: ön kontrol, `--kurulum` ve `--kurulum --deneme` migration adımı; `_ErisimReddedildi.cshtml`: kısıt
+  reddinde yalnızca kısıt cümlesi, "sen" hitabıyla. Karar: [DECISIONS](DECISIONS.md), sınırlar: R41. Testler: 1392 → 1402.
+
+## Önceki adım (R22)
 
 - Tablo `BolumErisimKisitlari` (migration `20261206234254_BolumErisimKisitlari`), `Yonetim/BolumErisimi` (tek erişim kararı),
   `Yonetim/BolumErisimYonetimi`, `Pages/Yonetim/Bolum/Erisim`, `IstemciErisimi.KararAsync` (`ErisimKarari`), Uygulamalarım

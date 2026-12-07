@@ -47,7 +47,7 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
     (kampüs uygulamaları, Demo API ve TekSifre istemcileri kapsam dışı), kilitli roller `bolum_baskani` ve
     `fakulte_sekreteri`. Karar tek yerde (`Yonetim/BolumErisimi`): genel listede olan ve bölüm için kapatılmamış en az
     bir rolü olan girer; `IstemciErisimi` (authorize, token, refresh), Uygulamalarım kartları ve ekran sayımı bunu
-    kullanır. Kısıt yüzünden reddedilen 403 ekranı + ek satır görür (`neden=bolum_kisiti`). Kapatınca yalnızca etkilenen
+    kullanır. Kısıt yüzünden reddedilen 403 ekranında genel "yetkin yok" cümlesi yerine yalnızca kısıt cümlesini görür (`neden=bolum_kisiti`). Kapatınca yalnızca etkilenen
     kişilerin o uygulamadaki oturumu/token'ları kapanır (Back-Channel Logout); açınca hiçbir oturum kapanmaz. Denetim:
     `BolumErisimKapatildi`, `BolumErisimAcildi`. Otomasyonların menü yetkisi değişmez.
   - **TekSifre uyum modu** (isteğe bağlı, yalnızca Development/Testing; `TekSifreUyum:Etkin`, varsayılan kapalı): fakülte
@@ -435,7 +435,7 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   yalnızca tez 45-48). Tez görselleri
   01-50 (42-44: R11 yerleşimi, Staj defterim masaüstü ve 390 px, Hesabım; 49-50: Bölüm yönetimi, `yonetim` grubu).
 - `start.py` (depo kökü, Python standart kütüphanesi): tek komutla başlatma, `--durdur`, `--kurulum [--deneme]`
-  (eksik user-secrets'ı rastgele üretir; depoda şifre yoktur) ve `--hesaplar`. Development'ta kurumsal giriş açıksa ön
+  (eksik user-secrets'ı rastgele üretir, bekleyen migration'ları uygular; `--deneme` yalnızca "uygulanacak" der; depoda şifre yoktur) ve `--hesaplar`. Kimlik sunucusu bekleyen migration varsa açılmaz (çıkış kodu 3; 4 bağlanılamadı) ve `--migration-durumu` / `--migration-uygula` seçeneklerini taşır (`Data/MigrasyonKomutlari.cs`; yalnızca SQL Server'da denetler, test fabrikaları etkilenmez); start.py ön kontrolü `--migration-durumu`nu çalıştırır. Development'ta kurumsal giriş açıksa ön
   kontrolde fakülte test API'si satırı (ulaşılamazsa yalnızca uyarı) ve `TEST_KULLANICILARI.md`'de kurumsal örnek hesap. Her başlatmada ve `--hesaplar` ile
   `TEST_KULLANICILARI.md`'yi üretir (yalnızca `GOSTERIM_HESAPLARI`; şifreler user-secrets'tan; `git check-ignore`
   doğrulanmadan yazılmaz; konsola şifre yazılmaz).

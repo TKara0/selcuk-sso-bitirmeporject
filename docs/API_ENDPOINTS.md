@@ -96,7 +96,7 @@ Kurallar: [roller.md](roller.md#bölüm-yönetimi-uygulama-erişimi-r22).
 | POST `?handler=Ac` | `uygulama`, `rol` | Kapalılık kaydını siler; hiçbir oturumu kapatmaz |
 
 `/connect/authorize` bölüm kısıtı yüzünden reddedildiğinde istemciye `access_denied` dönmek yerine 403 "Erişim reddedildi"
-sayfası ve "Bölümünüz bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvurun." satırı gösterir; token ve
+sayfası ve yalnızca "Bölümün bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvur." cümlesini (genel "yetkin yok" cümlesi çıkmaz) gösterir; token ve
 refresh token isteği `invalid_grant` verir. Denetim: `BolumErisimKapatildi`, `BolumErisimAcildi`,
 `IstemciErisimiReddedildi` (`neden=bolum_kisiti`).
 

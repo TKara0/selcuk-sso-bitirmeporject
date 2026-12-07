@@ -137,9 +137,9 @@ Kurallar:
 8. **Onay adımı.** "Kapat" önce sayfa içi bir onay gösterir ("Bu işlem X kişinin bu uygulamadaki açık oturumunu
    kapatır."; X, o rolün kapanmasıyla erişimini tamamen kaybedecek kişi sayısı, başka açık rolüyle girmeye devam
    edenler sayılmaz). GET hiçbir şey değiştirmez; kapatma yalnızca onay formunun POST'uyla olur. "Aç" onaysızdır.
-9. **Reddedilen kişi** kimlik sunucusunun "Erişim reddedildi" ekranını 403 ile görür ve şu satırı okur: "Bölümünüz bu
-   uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvurun." Kısıtın nedeni olmadığı retlerde (rol yok)
-   davranış değişmez.
+9. **Reddedilen kişi** kimlik sunucusunun "Erişim reddedildi" ekranını 403 ile görür ve yalnızca şu cümleyi okur: "Bölümün bu
+   uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvur." (genel "Bu sayfayı açma yetkin yok" cümlesi bu durumda çıkmaz; ikisi çelişir). Kısıtın nedeni olmadığı retlerde (rol yok)
+   davranış ve metin değişmez.
 10. **Denetim:** `BolumErisimKapatildi`, `BolumErisimAcildi` (client_id, rol, bölüm, fakülte, etkilenen kişi, kapatılan
     oturum), reddedilen işlemler `BolumYonetimReddedildi` + neden, kısıt yüzünden reddedilen girişler
     `IstemciErisimiReddedildi` (`neden=bolum_kisiti`).
