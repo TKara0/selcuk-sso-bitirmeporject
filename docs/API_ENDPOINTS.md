@@ -81,6 +81,25 @@ antiforgery ve istek sınırı altındadır. Kurallar: [roller.md](roller.md#bö
 - Yanıt: `{ "degerler": { "<anahtar>": "<değer>" } }`; yalnızca o fakülte+bölüm için yazılmış, geçerli ve değiştirilebilir
   değerler (varsayılanlar otomasyonun appsettings'indedir). Kişisel veri yok; `Cache-Control: no-store`.
 
+### Bölüm uygulama erişimi (R22)
+
+**Ekran** `/Yonetim/Bolum/Erisim` ("Uygulama erişimi" sekmesi): aynı politika ("BolumBaskani"), antiforgery ve istek sınırı
+(`HassasForm`). Fakülte ve bölüm başkanın kendi kaydından gelir; formda yalnızca uygulama kimliği ve rol vardır, ikisi de
+sunucuda doğrulanır (11 otomasyondan biri; rol o uygulamanın genel `izinliRoller` listesinde; kilitli rol değil).
+Kurallar: [roller.md](roller.md#bölüm-yönetimi-uygulama-erişimi-r22).
+
+| İstek | Parametre | Yaptığı |
+|---|---|---|
+| GET | – | Otomasyon başına kart; her genel izinli rol bir satır (durum "Açık" / "Bölüm için kapalı" / "Kilitli", bölümdeki kişi sayısı) |
+| GET | `onayUygulama`, `onayRol` | Aynı sayfa + o satır için kapatma onayı ("Bu işlem X kişinin bu uygulamadaki açık oturumunu kapatır."); hiçbir şey değiştirmez |
+| POST `?handler=Kapat` | `uygulama`, `rol` | Erişimi kapatır; erişimini tamamen kaybedenlerin o uygulamadaki oturumlarını ve token'larını sonlandırır |
+| POST `?handler=Ac` | `uygulama`, `rol` | Kapalılık kaydını siler; hiçbir oturumu kapatmaz |
+
+`/connect/authorize` bölüm kısıtı yüzünden reddedildiğinde istemciye `access_denied` dönmek yerine 403 "Erişim reddedildi"
+sayfası ve "Bölümünüz bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvurun." satırı gösterir; token ve
+refresh token isteği `invalid_grant` verir. Denetim: `BolumErisimKapatildi`, `BolumErisimAcildi`,
+`IstemciErisimiReddedildi` (`neden=bolum_kisiti`).
+
 ## Demo API (`https://localhost:5201`)
 
 | Endpoint | Method | Auth | Yanıt |

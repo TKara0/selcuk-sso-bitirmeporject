@@ -50,6 +50,8 @@ public static class DenetimOlaylari
             DenetimOlayi.BolumYonetimReddedildi => "Bölüm yönetimi işlemi reddedildi",
             DenetimOlayi.BolumSartDegistirildi => "Bölüm şart değeri değiştirdin",
             DenetimOlayi.BolumSartVarsayilanaDondu => "Bölüm şart değerini varsayılana döndürdün",
+            DenetimOlayi.BolumErisimKapatildi => "Bölüm için uygulama erişimini kapattın",
+            DenetimOlayi.BolumErisimAcildi => "Bölüm için uygulama erişimini yeniden açtın",
             _ => olay.ToString(),
         };
     }

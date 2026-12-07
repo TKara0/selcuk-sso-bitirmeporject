@@ -74,6 +74,8 @@ public enum DenetimOlayi
     BolumYonetimReddedildi,
     BolumSartDegistirildi,
     BolumSartVarsayilanaDondu,
+    BolumErisimKapatildi,
+    BolumErisimAcildi,
 }
 
 public enum DenetimSonucu

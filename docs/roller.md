@@ -100,6 +100,50 @@ Kurallar:
 Development seed'i, seed kullanıcılarında eksik rolleri açılışta geri ekler: ekrandan kaldırılan bir seed rolü yeniden
 başlatmada geri gelir ([KNOWN_ISSUES](KNOWN_ISSUES.md) R35).
 
+## Bölüm yönetimi: uygulama erişimi (R22)
+
+Kimlik sunucusunda `/Yonetim/Bolum/Erisim` ("Uygulama erişimi" sekmesi). Bölüm başkanı, **kendi bölümündeki**
+kullanıcılar için hangi rolün hangi bölüm otomasyonuna girebileceğini kapatır ve yeniden açar. Genel `izinliRoller`
+listeleri ve rol kataloğu değişmez; başkan erişimi yalnızca **daraltır**.
+
+Kurallar:
+
+1. **Daraltma.** Bir rol bir otomasyonda ancak o otomasyonun genel `izinliRoller` listesindeyse ekranda görünür; listede
+   olmayan rol ne kapatılır ne açılır (sunucu reddeder). Açmak, kapalılık kaydını silmektir.
+2. **Kapsam.** Yalnızca 11 bölüm otomasyonu. Kampüs uygulamaları (Demo OBİS, Demo Yemekhane), Demo API, Tek Kapı ve
+   TekSifre uyum modunda kaydedilen istemciler ekranda görünmez, POST ile istense de reddedilir ve karar kuralı onlara
+   uygulanmaz.
+3. **Kimlere uygulanır.** Yalnızca kullanıcı kaydındaki fakülte ve bölümü başkanınkiyle birebir aynı olanlara; bölümü
+   olmayan ve başka bölümdeki kullanıcılar etkilenmez. Fakülte ve bölüm istekten alınmaz.
+4. **Erişim kararı** (`Yonetim/BolumErisimi`, tek yer): kişinin, otomasyonun genel listesinde olan ve kendi bölümü için
+   kapatılmamış **en az bir rolü** varsa girer; yoksa girmez. Karar authorize, token ve refresh token isteğinde,
+   Uygulamalarım kartlarında ve ekrandaki "etkilenen kişi" sayımında aynıdır.
+5. **Menü yetkisi değişmez.** Kısıt giriş kapısıdır: birden çok rolü olan ve rollerinden biri açık olan kişi
+   uygulamaya girer; uygulama içi menü yine kişinin **bütün** rollerine göre görünür (ör. `intibak_komisyonu` kapalıyken
+   `bolum_sekreteri` rolüyle giren, aynı kişi olarak komisyon ekranlarını da görür). Menüyü daraltmak ayrı bir iştir.
+6. **Kilitli roller (kapatılamaz): `bolum_baskani` ve `fakulte_sekreteri`.**
+   - `bolum_baskani`: başkanın kendi bölümündeki otomasyonlardaki yeri bu rolle gelir (ör. özet ekranları); kapatılabilseydi
+     başkan, bölümünü yönetirken yanlışlıkla kendi erişimini keser ve başkansız bir bölüm için başkasının
+     müdahalesi gerekirdi. Başkan her zaman en az bir açık rolle (başkanlık) girebilir.
+   - `fakulte_sekreteri`: fakülte kapsamlı bir görevdir; bölüm başkanının yetkisi bölümle sınırlıdır.
+   Diğer roller (öğrenci, akademisyen, komisyon/kurul üyeleri, danışman, sekreter, koordinatör, İŞKUR sorumlusu,
+   MÜDEK) kilitli değildir: hiçbir otomasyonun işleyişi tek bir role bağlı değildir ve her otomasyonda başkan açık kalır
+   (İŞKUR'un genel listesinde başkan yoktur; bölüm o uygulamayı kullanmıyorsa listedeki rolleri kapatabilir). Kilit
+   ekranda gri "Kilitli" etiketi ve gerekçeyle görünür, sunucu da kapatma isteğini reddeder.
+7. **Açık oturumlar.** Kapatınca, rolün kapanmasıyla o uygulamaya erişimini **tamamen** kaybeden kişilerin (başka açık
+   rolü kalmayanların) yalnızca o uygulamadaki açık oturumları Back-Channel Logout ile kapanır ve o uygulamaya bağlı
+   token'ları (refresh dahil) iptal edilir. Kişinin başka uygulamalardaki oturumları ve kimlik sunucusu oturumu açık
+   kalır. Yeniden açmak hiçbir oturumu kapatmaz.
+8. **Onay adımı.** "Kapat" önce sayfa içi bir onay gösterir ("Bu işlem X kişinin bu uygulamadaki açık oturumunu
+   kapatır."; X, o rolün kapanmasıyla erişimini tamamen kaybedecek kişi sayısı, başka açık rolüyle girmeye devam
+   edenler sayılmaz). GET hiçbir şey değiştirmez; kapatma yalnızca onay formunun POST'uyla olur. "Aç" onaysızdır.
+9. **Reddedilen kişi** kimlik sunucusunun "Erişim reddedildi" ekranını 403 ile görür ve şu satırı okur: "Bölümünüz bu
+   uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvurun." Kısıtın nedeni olmadığı retlerde (rol yok)
+   davranış değişmez.
+10. **Denetim:** `BolumErisimKapatildi`, `BolumErisimAcildi` (client_id, rol, bölüm, fakülte, etkilenen kişi, kapatılan
+    oturum), reddedilen işlemler `BolumYonetimReddedildi` + neden, kısıt yüzünden reddedilen girişler
+    `IstemciErisimiReddedildi` (`neden=bolum_kisiti`).
+
 ## Yeni rol eklemek
 
 `Roller.Katalog`'a bir satır eklenir: kimlik, Türkçe ad, katman, kısa açıklama, (görev rolüyse) verilebileceği

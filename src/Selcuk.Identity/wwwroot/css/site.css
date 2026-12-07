@@ -455,6 +455,19 @@ main h1::after,
     width: auto;
 }
 
+/* Uygulama erişimi sekmesi: kapatma onayı satırın altında tam genişlikte, düğmeler yan yana. */
+.erisim-onay {
+    flex: 1 1 100%;
+    margin: 0;
+}
+
+.erisim-onay form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--a2) var(--a3);
+    margin-top: var(--a3);
+}
+
 .yonetim-baglantisi {
     margin: 0 0 var(--a4);
 }

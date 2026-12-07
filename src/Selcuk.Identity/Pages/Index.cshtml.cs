@@ -26,6 +26,7 @@ public class IndexModel(
     IOpenIddictApplicationManager applicationManager,
     UserManager<ApplicationUser> userManager,
     BolumBaskanligi baskanlik,
+    BolumErisimi bolumErisimi,
     IOptionsMonitor<OpenIddictServerOptions> serverAyarlari) : PageModel
 {
     /// <param name="Vurgu">Simgenin vurgu rengi adı (site.css'te .uygulama-simge-&lt;ad&gt;); yoksa firuze.</param>
@@ -84,6 +85,8 @@ public class IndexModel(
         var tekSifreRolleri = TekSifreRolleri.Hesapla(roller, await userManager.GetClaimsAsync(user));
         BolumBaskani = await baskanlik.GuncelBaskanMiAsync(user);
         Ad = string.IsNullOrWhiteSpace(user.AdSoyad) ? user.UserName ?? string.Empty : user.AdSoyad;
+        // Bölüm başkanının kapattığı erişimler (kullanıcının bölümü için, bir kez okunur).
+        var kapaliRoller = await bolumErisimi.KapaliRollerAsync(user.Fakulte, user.Bolum, HttpContext.RequestAborted);
 
         foreach (var uygulama in uygulamalar)
         {
@@ -92,6 +95,12 @@ public class IndexModel(
                 || !(TekSifreBaslangici.TekSifreIstemcisi(ozellikler)
                     ? IstemciErisimi.TekSifreIzinli(ozellikler, tekSifreRolleri)
                     : IstemciErisimi.Izinli(ozellikler, user.UserName, roller)))
+            {
+                continue;
+            }
+
+            var istemciKimligi = await applicationManager.GetClientIdAsync(uygulama, HttpContext.RequestAborted);
+            if (BolumErisimi.EngelliMi(kapaliRoller, istemciKimligi, ozellikler, user, roller))
             {
                 continue;
             }
@@ -110,7 +119,6 @@ public class IndexModel(
             var simge = ozellikler.TryGetValue(Istemciler.SimgeOzelligi, out var s) && s.ValueKind == System.Text.Json.JsonValueKind.String
                 ? GecerliSimge(s.GetString()) : null;
 
-            var istemciKimligi = await applicationManager.GetClientIdAsync(uygulama, HttpContext.RequestAborted);
             var grup = ozellikler.TryGetValue(Istemciler.GrupOzelligi, out var g) && g.ValueKind == System.Text.Json.JsonValueKind.String
                 ? GecerliGrup(g.GetString()) : null;
 

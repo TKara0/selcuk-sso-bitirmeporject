@@ -1,0 +1,120 @@
+@page
+@model Selcuk.Identity.Pages.Yonetim.Bolum.ErisimModel
+@{
+    var dar = Model.Yetkisiz || Model.BolumYok;
+    ViewData["Title"] = Model.Yetkisiz ? "Erişim reddedildi" : "Uygulama erişimi";
+    ViewData[Duzen.Ayar.Genislik] = dar ? "dar" : "genis";
+}
+@if (Model.Yetkisiz)
+{
+    <partial name="_ErisimReddedildi" />
+}
+else if (Model.BolumYok)
+{
+    <h1>Bölüm yönetimi</h1>
+    <div class="bant bant-uyari" role="alert">
+        @Html.Raw(Simge.Bilgi)
+        <p>@Selcuk.Identity.Pages.Yonetim.BolumModel.BolumYokMesaji Uygulama erişimi değiştirilemez; sistem yöneticisine başvur.</p>
+    </div>
+}
+else
+{
+    <h1>Bölüm yönetimi: @Model.Baskan.Bolum</h1>
+    <partial name="_BolumSekmeleri" model="@("/Yonetim/Bolum/Erisim")" />
+    <p class="giris-metni">
+        Bölümündeki kullanıcıların hangi rolle hangi otomasyona girebileceğini kapatıp yeniden açabilirsin. Kapattığın erişim
+        yalnızca <strong>@Model.Baskan.Bolum</strong> bölümü için geçerlidir; bir kişi başka bir açık rolüyle girmeye devam eder.
+        Yeni rol ekleyemezsin: otomasyonun genel izinli rolleri dışında erişim verilemez.
+        Kapatınca etkilenen kişilerin yalnızca o uygulamadaki açık oturumu kapanır; diğer uygulamalardaki oturumları ve
+        kimlik sunucusu oturumu açık kalır. Yeniden açınca hiçbir oturum kapanmaz.
+    </p>
+
+    @if (Model.Mesaj is { } mesaj)
+    {
+        <div class="bant bant-bilgi" role="status">
+            @Html.Raw(Simge.Onay)
+            <p>@mesaj</p>
+        </div>
+    }
+    @if (Model.Hata is { } hata)
+    {
+        <div class="bant bant-hata" role="alert">
+            @Html.Raw(Simge.Hata)
+            <p>@hata</p>
+        </div>
+    }
+
+    @foreach (var kart in Model.Kartlar)
+    {
+        <section class="panel sart-karti" id="@kart.UygulamaKimligi" aria-labelledby="baslik-@kart.UygulamaKimligi" data-uygulama="@kart.UygulamaKimligi">
+            <h2 id="baslik-@kart.UygulamaKimligi">@kart.Ad</h2>
+            <ul class="satirlar sart-satirlari">
+                @foreach (var satir in kart.Roller)
+                {
+                    var onayda = Model.OnayKarti == kart && Model.OnaySatiri == satir;
+                    <li data-rol="@satir.Rol" data-durum="@(satir.Kilitli ? "kilitli" : satir.Kapali ? "kapali" : "acik")">
+                        <div class="sart-bilgi">
+                            <p class="satir-baslik">@satir.RolAdi
+                                @if (satir.Kilitli)
+                                {
+                                    <span class="etiket etiket-notr">Kilitli</span>
+                                }
+                                else if (satir.Kapali)
+                                {
+                                    <span class="etiket etiket-tehlike">Bölüm için kapalı</span>
+                                }
+                                else
+                                {
+                                    <span class="etiket">Açık</span>
+                                }
+                            </p>
+                            <p class="ipucu">Bölümünde bu role sahip kişi: <strong data-kisi>@satir.KisiSayisi</strong></p>
+                            @if (satir.Kilitli)
+                            {
+                                <p class="ipucu" data-kilit-gerekce>
+                                    @(satir.Rol == "bolum_baskani"
+                                        ? "Bölüm başkanlığı erişimi kapatılamaz: kendi bölümünü yönetme ve otomasyonlardaki yerin korunur."
+                                        : "Fakülte sekreterliği fakülte kapsamlı bir görevdir; bölüm başkanı bu rolün erişimini kapatamaz.")
+                                </p>
+                            }
+                        </div>
+                        @if (!satir.Kilitli)
+                        {
+                            <div class="sart-islemleri">
+                                @if (satir.Kapali)
+                                {
+                                    <form method="post" asp-page-handler="Ac">
+                                        <input type="hidden" name="uygulama" value="@kart.UygulamaKimligi" />
+                                        <input type="hidden" name="rol" value="@satir.Rol" />
+                                        <button type="submit" class="dugme dugme-ana">Aç<span class="gorunmez">: @kart.Ad, @satir.RolAdi</span></button>
+                                    </form>
+                                }
+                                else if (!onayda)
+                                {
+                                    <a class="dugme dugme-ikincil" asp-page="/Yonetim/Bolum/Erisim"
+                                       asp-route-onayUygulama="@kart.UygulamaKimligi" asp-route-onayRol="@satir.Rol"
+                                       asp-fragment="@kart.UygulamaKimligi">Kapat<span class="gorunmez">: @kart.Ad, @satir.RolAdi</span></a>
+                                }
+                            </div>
+                        }
+                        @if (onayda)
+                        {
+                            <div class="bant bant-uyari erisim-onay" role="alert" data-onay>
+                                @Html.Raw(Simge.Bilgi)
+                                <div>
+                                    <p>@kart.Ad: @satir.RolAdi için erişimi kapatıyorsun. Bu işlem <strong>@satir.KaybedecekSayisi</strong> kişinin bu uygulamadaki açık oturumunu kapatır.</p>
+                                    <form method="post" asp-page-handler="Kapat">
+                                        <input type="hidden" name="uygulama" value="@kart.UygulamaKimligi" />
+                                        <input type="hidden" name="rol" value="@satir.Rol" />
+                                        <button type="submit" class="dugme dugme-ana">Erişimi kapat<span class="gorunmez">: @kart.Ad, @satir.RolAdi</span></button>
+                                        <a class="dugme dugme-ikincil" asp-page="/Yonetim/Bolum/Erisim" asp-fragment="@kart.UygulamaKimligi">Vazgeç</a>
+                                    </form>
+                                </div>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}

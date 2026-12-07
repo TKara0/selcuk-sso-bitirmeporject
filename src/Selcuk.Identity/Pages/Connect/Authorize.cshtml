@@ -16,6 +16,7 @@
 @if (Model.ErisimYok)
 {
     ViewData["Title"] = "Erişim reddedildi";
+    ViewData["BolumKisiti"] = Model.BolumKisiti;
     <partial name="_ErisimReddedildi" />
     return;
 }

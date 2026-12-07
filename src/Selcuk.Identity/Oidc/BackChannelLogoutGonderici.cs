@@ -79,6 +79,37 @@ public sealed class BackChannelLogoutGonderici(
         }
     }
 
+    /// <summary>
+    /// Kullanıcının yalnızca bir istemcideki açık oturumlarını kapatır: o istemcinin backchannel_logout_uri adresine
+    /// her oturum (sid) için logout_token gider ve kayıt kapanır. Kimlik sunucusu oturumu ve başka istemcilerdeki
+    /// oturumlar açık kalır. Kapatılan oturum sayısını döndürür.
+    /// </summary>
+    public async Task<int> KullaniciIstemciOturumlariniKapatAsync(string kullaniciId, string clientId,
+        CancellationToken cancellationToken = default)
+    {
+        var kayitlar = await db.IstemciOturumlari
+            .Where(o => o.KullaniciId == kullaniciId && o.ClientId == clientId && o.KapanmaZamani == null)
+            .ToListAsync(cancellationToken);
+        if (kayitlar.Count == 0)
+        {
+            return 0;
+        }
+
+        if (await BackChannelAdresiAsync(clientId, cancellationToken) is { } adres)
+        {
+            await Task.WhenAll(kayitlar.Select(k => BildirAsync(k, adres, cancellationToken)));
+        }
+
+        var simdi = zaman.GetUtcNow();
+        foreach (var kayit in kayitlar)
+        {
+            kayit.KapanmaZamani = simdi;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return kayitlar.Count;
+    }
+
     private async Task<Uri?> BackChannelAdresiAsync(string clientId, CancellationToken cancellationToken)
     {
         var uygulama = await applicationManager.FindByClientIdAsync(clientId, cancellationToken);

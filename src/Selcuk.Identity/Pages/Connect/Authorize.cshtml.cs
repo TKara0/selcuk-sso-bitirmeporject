@@ -44,6 +44,9 @@ public class AuthorizeModel(
     /// </summary>
     public bool ErisimYok { get; private set; }
 
+    /// <summary>403 ekranındaki ek satır: ret genel izinsizlikten değil, bölüm başkanının kapattığı erişimden.</summary>
+    public bool BolumKisiti { get; private set; }
+
     public IReadOnlyList<string> Kapsamlar { get; private set; } = [];
 
     public static (string Baslik, string Aciklama) KapsamBilgisi(string kapsam) => kapsam switch
@@ -88,9 +91,9 @@ public class AuthorizeModel(
 
         // İstemci bazlı erişim izni: izinsiz kullanıcı onay ekranı veya 2FA kurulumu görmeden istemciye döner.
         var application = await UygulamaAsync(request);
-        if (!await istemciErisimi.IzinliMiAsync(application, user, "authorize"))
+        if (await istemciErisimi.KararAsync(application, user, "authorize") is var erisim and not ErisimKarari.Izinli)
         {
-            return await IzinsizAsync(application);
+            return await IzinsizAsync(application, erisim);
         }
 
         // Rolü iki aşamalı doğrulama gerektiren kullanıcı kurulumu bitirmeden kod alamaz; kurulumdan sonra bu isteğe döner.
@@ -154,9 +157,9 @@ public class AuthorizeModel(
 
         // Onay formu doğrudan gönderilse de izinsiz kullanıcı kod alamaz.
         var application = await UygulamaAsync(request);
-        if (!await istemciErisimi.IzinliMiAsync(application, user, "authorize"))
+        if (await istemciErisimi.KararAsync(application, user, "authorize") is var erisim and not ErisimKarari.Izinli)
         {
-            return await IzinsizAsync(application);
+            return await IzinsizAsync(application, erisim);
         }
 
         // Kurulumu bitmemiş zorunlu 2FA kullanıcısı onay formunu doğrudan gönderse de kod alamaz.
@@ -232,9 +235,11 @@ public class AuthorizeModel(
     }
 
     /// <summary>İzinsiz kullanıcı: TekSifre istemcisinde 403 sayfası, diğerlerinde istemciye access_denied.</summary>
-    private async Task<IActionResult> IzinsizAsync(object application)
+    private async Task<IActionResult> IzinsizAsync(object application, ErisimKarari karar)
     {
-        if (TekSifreBaslangici.TekSifreIstemcisi(await applicationManager.GetPropertiesAsync(application)))
+        // Bölüm başkanının kapattığı erişim: istemciye dönmek yerine kimlik sunucusunun 403 ekranı ve açıklama satırı.
+        BolumKisiti = karar == ErisimKarari.BolumKisiti;
+        if (BolumKisiti || TekSifreBaslangici.TekSifreIstemcisi(await applicationManager.GetPropertiesAsync(application)))
         {
             ErisimYok = true;
             Response.StatusCode = StatusCodes.Status403Forbidden;

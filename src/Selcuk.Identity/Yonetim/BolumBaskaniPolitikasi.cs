@@ -24,6 +24,8 @@ public static class BolumBaskaniPolitikasi
         services.AddScoped<BolumBaskanligi>();
         services.AddScoped<KurumsalRolleri>();
         services.AddScoped<BolumYonetimi>();
+        services.AddScoped<BolumErisimi>();
+        services.AddScoped<BolumErisimYonetimi>();
         services.AddScoped<IAuthorizationHandler, BolumBaskaniDenetleyici>();
         services.AddAuthorizationBuilder().AddPolicy(Ad, politika => politika
             .RequireAuthenticatedUser()

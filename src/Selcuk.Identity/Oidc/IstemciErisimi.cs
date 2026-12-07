@@ -6,6 +6,7 @@ using OpenIddict.Abstractions;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Denetim;
 using Selcuk.Identity.TekSifre;
+using Selcuk.Identity.Yonetim;
 
 namespace Selcuk.Identity.Oidc;
 
@@ -19,9 +20,17 @@ namespace Selcuk.Identity.Oidc;
 public sealed class IstemciErisimi(
     IOpenIddictApplicationManager applicationManager,
     UserManager<ApplicationUser> userManager,
-    DenetimKaydedici denetim)
+    DenetimKaydedici denetim,
+    BolumErisimi bolumErisimi)
 {
-    public async Task<bool> IzinliMiAsync(object uygulama, ApplicationUser user, CancellationToken cancellationToken = default)
+    public async Task<bool> IzinliMiAsync(object uygulama, ApplicationUser user, CancellationToken cancellationToken = default) =>
+        await KararAsync(uygulama, user, cancellationToken) == ErisimKarari.Izinli;
+
+    /// <summary>
+    /// Genel izin (izinliRoller, izinliKullaniciAdlari) ve ardından bölüm başkanının daralttığı erişim
+    /// (<see cref="BolumErisimi"/>). Bölüm kısıtı yalnızca genel izni olan kullanıcıyı ayrı bir sonuçla reddeder.
+    /// </summary>
+    public async Task<ErisimKarari> KararAsync(object uygulama, ApplicationUser user, CancellationToken cancellationToken = default)
     {
         var ozellikler = await applicationManager.GetPropertiesAsync(uygulama, cancellationToken);
         if (TekSifreBaslangici.TekSifreIstemcisi(ozellikler))
@@ -29,10 +38,36 @@ public sealed class IstemciErisimi(
             // TekSifre istemcisinde izinliRoller TekSifre rol adlarıdır (Ogrenci, BolumBaskani, ...); kataloğumuzdaki
             // komisyon/kurul rolleri sayılmaz.
             return TekSifreIzinli(ozellikler, TekSifreRolleri.Hesapla(
-                await userManager.GetRolesAsync(user), await userManager.GetClaimsAsync(user)));
+                await userManager.GetRolesAsync(user), await userManager.GetClaimsAsync(user)))
+                ? ErisimKarari.Izinli
+                : ErisimKarari.RolYok;
         }
 
-        return Izinli(ozellikler, user.UserName, await userManager.GetRolesAsync(user));
+        var roller = await userManager.GetRolesAsync(user);
+        if (!Izinli(ozellikler, user.UserName, roller))
+        {
+            return ErisimKarari.RolYok;
+        }
+
+        return await bolumErisimi.EngelliMiAsync(
+            await applicationManager.GetClientIdAsync(uygulama, cancellationToken), ozellikler, user, roller, cancellationToken)
+            ? ErisimKarari.BolumKisiti
+            : ErisimKarari.Izinli;
+    }
+
+    /// <summary>Authorize ve token uç noktası: izin yoksa denetim kaydına yazar; bölüm kısıtında neden=bolum_kisiti.</summary>
+    public async Task<ErisimKarari> KararAsync(object uygulama, ApplicationUser user, string uc,
+        CancellationToken cancellationToken = default)
+    {
+        var karar = await KararAsync(uygulama, user, cancellationToken);
+        if (karar != ErisimKarari.Izinli)
+        {
+            denetim.Ekle(DenetimOlayi.IstemciErisimiReddedildi, DenetimSonucu.Basarisiz, user.Id,
+                await applicationManager.GetClientIdAsync(uygulama, cancellationToken),
+                karar == ErisimKarari.BolumKisiti ? $"uc={uc}; neden=bolum_kisiti" : $"uc={uc}");
+        }
+
+        return karar;
     }
 
     /// <summary>TekSifre istemcisi için: izinliRoller boşsa herkes, doluysa TekSifre rollerinden en az biri listede (harf duyarsız).</summary>
@@ -44,17 +79,8 @@ public sealed class IstemciErisimi(
 
     /// <summary>İzin yoksa denetim kaydına "İstemciye erişim reddedildi" yazar (client_id ile).</summary>
     public async Task<bool> IzinliMiAsync(object uygulama, ApplicationUser user, string uc,
-        CancellationToken cancellationToken = default)
-    {
-        if (await IzinliMiAsync(uygulama, user, cancellationToken))
-        {
-            return true;
-        }
-
-        denetim.Ekle(DenetimOlayi.IstemciErisimiReddedildi, DenetimSonucu.Basarisiz, user.Id,
-            await applicationManager.GetClientIdAsync(uygulama, cancellationToken), $"uc={uc}");
-        return false;
-    }
+        CancellationToken cancellationToken = default) =>
+        await KararAsync(uygulama, user, uc, cancellationToken) == ErisimKarari.Izinli;
 
     public async Task<bool> MfaZorunluMuAsync(object uygulama, CancellationToken cancellationToken = default) =>
         MfaZorunlu(await applicationManager.GetPropertiesAsync(uygulama, cancellationToken));
@@ -96,7 +122,7 @@ public sealed class IstemciErisimi(
     }
 
     /// <summary>Ayar yoksa boş küme, dizi ise içindeki adlar, başka bir türdeyse null.</summary>
-    private static HashSet<string>? Liste(ImmutableDictionary<string, JsonElement> ozellikler, string ad)
+    internal static HashSet<string>? Liste(ImmutableDictionary<string, JsonElement> ozellikler, string ad)
     {
         if (!ozellikler.TryGetValue(ad, out var deger) || deger.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
         {
@@ -110,4 +136,12 @@ public sealed class IstemciErisimi(
                 .ToHashSet(StringComparer.OrdinalIgnoreCase)
             : null;
     }
+}
+
+/// <summary>İstemci erişim kararı: izinli, genel izin yok, ya da genel izin var ama bölüm başkanı kapatmış.</summary>
+public enum ErisimKarari
+{
+    Izinli,
+    RolYok,
+    BolumKisiti,
 }

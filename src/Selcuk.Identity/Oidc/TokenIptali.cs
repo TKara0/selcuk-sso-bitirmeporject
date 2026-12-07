@@ -48,7 +48,15 @@ public sealed class TokenIptali(
     public Task<int> KullaniciyiIptalEtAsync(string kullaniciId, string? haricSid, CancellationToken cancellationToken = default) =>
         IptalEtAsync(kullaniciId, s => haricSid is null || s != haricSid, cancellationToken);
 
-    private async Task<int> IptalEtAsync(string kullaniciId, Func<string?, bool> secilsin, CancellationToken cancellationToken)
+    /// <summary>
+    /// Bir kullanıcının yalnızca bir istemcideki (uygulama kimliği) oturum yetkilendirmeleri ve token'ları (refresh dahil):
+    /// bölüm erişim kısıtı kapatıldığında kullanılır. Başka istemcilerin yetkilendirmeleri ve kalıcı onay etkilenmez.
+    /// </summary>
+    public Task<int> KullaniciIstemciyiIptalEtAsync(string kullaniciId, string uygulamaId, CancellationToken cancellationToken = default) =>
+        IptalEtAsync(kullaniciId, _ => true, cancellationToken, uygulamaId);
+
+    private async Task<int> IptalEtAsync(string kullaniciId, Func<string?, bool> secilsin, CancellationToken cancellationToken,
+        string? uygulamaId = null)
     {
         // Önce listelenir, sonra iptal edilir (aynı DbContext'te açık okuyucu varken yazılmasın).
         var yetkiler = await authorizationManager.FindBySubjectAsync(kullaniciId, cancellationToken).ToListAsync(cancellationToken);
@@ -57,6 +65,12 @@ public sealed class TokenIptali(
         {
             if (!await authorizationManager.HasTypeAsync(yetki, AuthorizationTypes.AdHoc, cancellationToken)
                 || !await authorizationManager.HasStatusAsync(yetki, Statuses.Valid, cancellationToken))
+            {
+                continue;
+            }
+
+            if (uygulamaId is not null
+                && !string.Equals(await authorizationManager.GetApplicationIdAsync(yetki, cancellationToken), uygulamaId, StringComparison.Ordinal))
             {
                 continue;
             }

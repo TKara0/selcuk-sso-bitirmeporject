@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-07 (R21, TekSifre uyum modu).
-Son commit: bu belgeyi içeren "TekSifre uyum modu" (öncesi `34bf338`); hash için `git log -1`.
+Son güncelleme: 2026-12-07 (R22, bölüm uygulama erişimi).
+Son commit: bu belgeyi içeren "Bölüm başkanı yönetim ekranı: uygulama erişimi" (öncesi `e87f167`); hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -28,19 +28,29 @@ Dal `main`.
   ölçümleri (`sso-olcumler-2026-11-24-*`, `derleme-karsilastirmasi-2026-11-24.md`).
 
 - Bölüm yönetimi (`/Yonetim/Bolum`): bölüm başkanı kendi bölümünde görev ve komisyon verir/kaldırır; kurumsal atamalar
-  `BolumGorevAtamalari` tablosunda.
+  `BolumGorevAtamalari` tablosunda. R22: "Uygulama erişimi" sekmesi (`/Yonetim/Bolum/Erisim`, tablo `BolumErisimKisitlari`):
+  başkan kendi bölümündeki bir rolün bir bölüm otomasyonuna girişini kapatır/açar (yalnızca daraltır; `bolum_baskani` ve
+  `fakulte_sekreteri` kilitli); kapatınca etkilenenlerin yalnızca o uygulamadaki oturumu ve token'ları kapanır.
 - TekSifre uyum modu (R21; varsayılan kapalı, yalnızca Development): TekSifre kitiyle yazılmış fakülte otomasyonları
   yalnızca Authority'yi değiştirerek bağlanır (`/giris`, `/hesabim`, `/cikis`, `kurum` kapsamı, TekSifre claim ve rolleri,
   `teksifre-istemci.json` kaydı, demo kullanıcılar). `run-all.ps1 -TekSifreIstemci`, `start.py --teksifre`.
 
 ## Çalışmayan / eksik
 
-- Genel yönetim paneli yok; otomasyon şart değerleri (R20) ve uygulama erişimi (R22) yönetimi yapılmadı. Production sertifika/anahtar yönetimi yok (Development/Testing dışında açılış bilerek durur).
+- Genel yönetim paneli yok (bölüm başkanının görev, şart değeri ve uygulama erişimi yönetimi R19-R22'de yapıldı). Production sertifika/anahtar yönetimi yok (Development/Testing dışında açılış bilerek durur).
 - Otomasyon API'leri yok (`VeriKaynagi:Mod=Api` yalnızca istemci tarafı + sözleşme).
 - Elle ölçümler, Tek Kapı ölçüm kayıtları ve SUS yanıtları "henüz ölçülmedi".
 - Eksik otomasyon yok: planlı 11 otomasyonun hepsi hazır (temsili ekran, Mock veri; `mimari.md`).
 
 ## Doğrulama durumu
+
+- R22 (2026-12-07, bölüm uygulama erişimi): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje,
+  **1392** test, başta 1367; Identity 557 → 582, hepsi geçti), Tek Kapı `npm test` 35 + 14. Geçici LocalDB veritabanında
+  (geliştirme veritabanına dokunulmadı; migration `BolumErisimKisitlari` uygulandı, iş sonunda veritabanı silindi) elle
+  14/14: komisyon.test İntibak'a girmişken baskan.test `intibak_komisyonu` erişimini kapattı; İntibak oturumu ~0,5 sn
+  içinde kapandı, yeniden girişte 403 + ek satır, Uygulamalarım'da İntibak kartı gizlendi, Mezuniyet oturumu ve kimlik
+  sunucusu oturumu açık kaldı; yeniden açınca giriş çalıştı ve hiçbir oturum kapanmadı. Yeni görüntüler: `docs/tasarim/d2/yonetim-erisim-*`,
+  tez 52.
 
 - R21 (2026-12-07, TekSifre uyum modu): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje,
   **1367** test, başta 1268; Identity 458 → 557). Kit doğrulama aracı örnek istemciye (`ornekler/teksifre-ornek-istemci`,
@@ -81,7 +91,15 @@ Dal `main`.
 - Kod kapsamı R17 ve R18'de yeniden ölçülmedi; geçerli ölçüm 2026-12-03 (R16): satır %93,4 (11888 / 12722), dal %79,7
   (3763 / 4722).
 
-## Bu adımın değişiklikleri (R20)
+## Bu adımın değişiklikleri (R22)
+
+- Tablo `BolumErisimKisitlari` (migration `20261206234254_BolumErisimKisitlari`), `Yonetim/BolumErisimi` (tek erişim kararı),
+  `Yonetim/BolumErisimYonetimi`, `Pages/Yonetim/Bolum/Erisim`, `IstemciErisimi.KararAsync` (`ErisimKarari`), Uygulamalarım
+  süzmesi, Authorize 403 + ek satır, `BackChannelLogoutGonderici.KullaniciIstemciOturumlariniKapatAsync`,
+  `TokenIptali.KullaniciIstemciyiIptalEtAsync`, iki denetim olayı. Karar ve riskler: [DECISIONS](DECISIONS.md), tehdit modeli
+  E14-E15, R40. Testler: 1367 → 1392.
+
+## Önceki adım (R20)
 
 - Yeni `src/Selcuk.Sartlar` (şart kataloğu: tür, birim, sınır, adım, sabit gerekçesi). Kimlik sunucusu: `BolumSartDegerleri`
   tablosu, `Pages/Yonetim/Bolum/Sartlar` ("Görevler" / "Şart değerleri" sekmeleri), `Yonetim/BolumSartYonetimi`,

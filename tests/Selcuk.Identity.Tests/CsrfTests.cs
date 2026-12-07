@@ -52,6 +52,8 @@ public sealed class CsrfTests : IDisposable
         "Connect/Logout",
         "Yonetim/Bolum:Ekle",
         "Yonetim/Bolum:Kaldir",
+        "Yonetim/Bolum/Erisim:Ac",
+        "Yonetim/Bolum/Erisim:Kapat",
         "Yonetim/Bolum/Sartlar:Kaydet",
         "Yonetim/Bolum/Sartlar:Varsayilan",
     ];
@@ -189,6 +191,8 @@ public sealed class CsrfTests : IDisposable
         "Connect/Logout" => await LogoutAsync(),
         "Yonetim/Bolum:Ekle" => await BolumGorevAsync("Ekle", Roller.StajKomisyonu),
         "Yonetim/Bolum:Kaldir" => await BolumGorevAsync("Kaldir", Roller.Danisman),
+        "Yonetim/Bolum/Erisim:Ac" => await BolumErisimAsync("Ac"),
+        "Yonetim/Bolum/Erisim:Kapat" => await BolumErisimAsync("Kapat"),
         "Yonetim/Bolum/Sartlar:Kaydet" => await BolumSartAsync("Kaydet"),
         "Yonetim/Bolum/Sartlar:Varsayilan" => await BolumSartAsync("Varsayilan"),
         _ => throw new InvalidOperationException($"'{anahtar}' için senaryo yok."),
@@ -454,6 +458,48 @@ public sealed class CsrfTests : IDisposable
         return new Hazir(client, "/Yonetim/Bolum/Sartlar", $"/Yonetim/Bolum/Sartlar?handler={isleyici}", alanlar,
             async () => Assert.Equal(once, await DegerlerAsync()),
             KontrolSonrasi: async () => Assert.NotEqual(once, await DegerlerAsync()));
+    }
+
+    /// <summary>
+    /// Bölüm başkanı oturumu ve kayıtlı İntibak istemcisi; Kapat (intibak_komisyonu) bir kapalılık kaydı ekler, Ac önceden
+    /// kapatılmış kaydı siler. Token'sız istekte kayıtlar değişmez. Antiforgery token'ı onay adımındaki formdan alınır.
+    /// </summary>
+    private async Task<Hazir> BolumErisimAsync(string isleyici)
+    {
+        var (baskan, sifre) = await _factory.KullaniciOlusturAsync(Roller.Akademisyen, "Teknoloji Fakültesi", "Bilgisayar Mühendisliği");
+        await UserManagerAsync(baskan, (m, u) => m.AddToRoleAsync(u, Roller.BolumBaskani));
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var tanim = Istemciler.IntibakOtomasyonu("csrf-testi-gizli");
+            Istemciler.AdresleriDogrula(tanim);
+            await scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>().CreateAsync(tanim);
+            if (isleyici == "Ac")
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                db.BolumErisimKisitlari.Add(new BolumErisimKisiti
+                {
+                    Fakulte = "Teknoloji Fakültesi", Bolum = "Bilgisayar Mühendisliği", ClientId = "intibak-otomasyonu",
+                    Rol = Roller.IntibakKomisyonu, KapatanKullaniciId = "csrf-testi", KapatmaZamaniUtc = DateTime.UtcNow,
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+
+        var client = _factory.HttpsIstemcisi();
+        Assert.Equal(HttpStatusCode.Redirect, (await SelcukIdentityFactory.GirisYapAsync(client, baskan, sifre)).StatusCode);
+        async Task<List<string>> KisitlarAsync()
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            return await db.BolumErisimKisitlari.Select(k => k.ClientId + ":" + k.Rol).ToListAsync();
+        }
+
+        var once = await KisitlarAsync();
+        var onaySayfasi = $"/Yonetim/Bolum/Erisim?onayUygulama=intibak-otomasyonu&onayRol={Roller.IntibakKomisyonu}";
+        return new Hazir(client, onaySayfasi, $"/Yonetim/Bolum/Erisim?handler={isleyici}",
+            new() { ["uygulama"] = "intibak-otomasyonu", ["rol"] = Roller.IntibakKomisyonu },
+            async () => Assert.Equal(once, await KisitlarAsync()),
+            KontrolSonrasi: async () => Assert.NotEqual(once, await KisitlarAsync()));
     }
 
     private async Task<Hazir> LogoutAsync()

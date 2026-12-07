@@ -12,6 +12,7 @@
 //
 //     (49-50: bölüm yönetimi: kişi listesi ve görev kaldırma onayı)
 //     (51: bölüm yönetimi, Şart değerleri sekmesi)
+//     (52: bölüm yönetimi, Uygulama erişimi sekmesi; kapatma onayı ve kısıt yüzünden çıkan 403 yalnızca d2'de)
 //
 // yonetim grubu: yalnızca yerel hesaplarla (baskan.test; yetkisiz ekran için hoca.test). kurumsal grubu seçilmemişse
 // kurumsal giriş bu çalıştırmada kapatılır: kişi listesi için fakülte test API'sine istek gitmez.
@@ -244,7 +245,7 @@ const TEZ_SIRASI = ['giris', 'onay', 'uygulamalarim', 'obis-notlarim', 'obis-tok
   'uygulamalarim-gruplu-baskan', 'uygulamalarim-ogrenci', 'staj-uygulamalarim-baglantisi', 'obis-uygulamalarim-baglantisi',
   'obis-ana', 'obis-transkript', 'obis-dar-ekran', 'staj-defterim', 'staj-defterim-dar-ekran', 'hesabim',
   'kurumsal-danismanlik-ogrenci-listesi', 'kurumsal-danisman-atama', 'kurumsal-bolum-kurul-uyeleri',
-  'kurumsal-mezuniyet-adaylar', 'yonetim-liste', 'yonetim-kaldirma-onayi', 'yonetim-sartlar-liste'];
+  'kurumsal-mezuniyet-adaylar', 'yonetim-liste', 'yonetim-kaldirma-onayi', 'yonetim-sartlar-liste', 'yonetim-erisim-liste'];
 
 // Dar ekran görünümü (390 × 844): d2'ye <ad>-mobil.png, tez görsellerine (varsa) 390 px genişlikte tam sayfa.
 async function darEkranCek(sayfa, ad) {
@@ -749,6 +750,28 @@ async function yonetimCekimleri(tarayici) {
   await sartKaydet(baskan.sayfa, 'mezuniyet-otomasyonu', 'GerekenAkts', '9999', true);
   await baskan.sayfa.waitForSelector('.bant[role=alert]');
   await cek(baskan.sayfa, 'yonetim-sartlar-hata');
+
+  // Uygulama erişimi: komisyon.test İntibak'a girmiş olur; başkan İntibak için intibak_komisyonu erişimini kapatır
+  // (onay adımı, sonra liste), komisyon.test yeniden girmeye çalışınca kısıt yüzünden 403 ekranını görür. En sonda
+  // erişim yeniden açılır (geçici veritabanı, sonraki çekimler etkilenmesin).
+  const komisyonErisim = await yeniBaglam(tarayici);
+  await uygulamayaGir(komisyonErisim.sayfa, INTIBAK, 'komisyon.test', SIFRELER.komisyon);
+  const intibakSatiri = 'section[data-uygulama="intibak-otomasyonu"] li[data-rol="intibak_komisyonu"]';
+  await git(baskan.sayfa, KIMLIK + '/Yonetim/Bolum/Erisim');
+  await baskan.sayfa.waitForSelector('section[data-uygulama="intibak-otomasyonu"]');
+  await Promise.all([baskan.sayfa.waitForNavigation(), baskan.sayfa.click(intibakSatiri + ' a:has-text("Kapat")')]);
+  await baskan.sayfa.waitForSelector('[data-onay]');
+  await cek(baskan.sayfa, 'yonetim-erisim-kapatma-onayi');
+  await Promise.all([baskan.sayfa.waitForNavigation(), baskan.sayfa.click('[data-onay] button[type=submit]')]);
+  await baskan.sayfa.waitForSelector('.bant[role=status]');
+  await baskan.sayfa.waitForSelector(intibakSatiri + '[data-durum="kapali"]');
+  await cek(baskan.sayfa, 'yonetim-erisim-liste');
+  await git(komisyonErisim.sayfa, INTIBAK + '/Giris');
+  await komisyonErisim.sayfa.waitForSelector('[data-bolum-kisiti]');
+  await cek(komisyonErisim.sayfa, 'yonetim-erisim-kisiti-403', { mobil: false });
+  await komisyonErisim.baglam.close();
+  await Promise.all([baskan.sayfa.waitForNavigation(), baskan.sayfa.click(intibakSatiri + ' button[type=submit]')]);
+  await baskan.sayfa.waitForSelector('.bant[role=status]');
   await baskan.baglam.close();
 
   // Otomasyon: aynı bölümün komisyonu Mezuniyet adaylarında bölüm başkanının değerini ve "bölüm değeri" etiketini görür.

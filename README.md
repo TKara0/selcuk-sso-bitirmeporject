@@ -198,7 +198,7 @@ verisiyle, kurumsal hesaplarda `KurumsalHesap:EkRoller` ile ve **Bölüm yöneti
 paneli yok). Bölüm başkanı `/Yonetim/Bolum`'da kendi bölümündeki akademisyen ve personele görev ve komisyon verir veya
 kaldırır (bağlantı yalnızca başkana görünür; her istekte güncel başkanlık ve son 15 dakikada giriş şartı). Kurallar:
 [docs/roller.md](docs/roller.md#bölüm-yönetimi-başkanın-görev-ataması). Mevcut bir veritabanında önce
-`dotnet ef database update --project src/Selcuk.Identity` çalıştırılmalıdır (`BolumGorevAtamalari` tablosu; R20'den sonra ayrıca `BolumSartDegerleri` tablosu: **migration sonrası `dotnet ef database update` şarttır**, `start.py --kurulum` migration uygulamaz). Bölüm başkanı aynı yerde, **Şart değerleri** sekmesinde, kendi bölümündeki otomasyonların şart değerlerini (GNO alt sınırı, AKTS, kontenjan…) tanımlı sınırlar içinde değiştirir; varsayılan her otomasyonun appsettings'indedir, silinince geri dönülür. Otomasyonlar değeri en geç 5 dakikada alır; `VeriKaynagi:Mod=Mock` otomasyonlar okumaz ([docs/DECISIONS.md](docs/DECISIONS.md)). Tam katalog, kurallar ve 11 bölüm otomasyonu için plan matrisi:
+`dotnet ef database update --project src/Selcuk.Identity` çalıştırılmalıdır (`BolumGorevAtamalari` tablosu; R20'den sonra ayrıca `BolumSartDegerleri`, R22'den sonra ayrıca `BolumErisimKisitlari` tablosu: **her yeni migration sonrası `dotnet ef database update` şarttır**, `start.py --kurulum` migration uygulamaz; tablo yoksa Bölüm yönetimi'nin ilgili sekmesi ve Uygulamalarım açılmaz). Bölüm başkanı **Uygulama erişimi** sekmesinde de, kendi bölümündeki kullanıcılar için hangi rolün hangi bölüm otomasyonuna girebileceğini kapatıp yeniden açar (yalnızca daraltır; kapatınca etkilenenlerin o uygulamadaki oturumu kapanır; `bolum_baskani` ve `fakulte_sekreteri` kilitli; [docs/roller.md](docs/roller.md#bölüm-yönetimi-uygulama-erişimi-r22)). Bölüm başkanı aynı yerde, **Şart değerleri** sekmesinde, kendi bölümündeki otomasyonların şart değerlerini (GNO alt sınırı, AKTS, kontenjan…) tanımlı sınırlar içinde değiştirir; varsayılan her otomasyonun appsettings'indedir, silinince geri dönülür. Otomasyonlar değeri en geç 5 dakikada alır; `VeriKaynagi:Mod=Mock` otomasyonlar okumaz ([docs/DECISIONS.md](docs/DECISIONS.md)). Tam katalog, kurallar ve 11 bölüm otomasyonu için plan matrisi:
 [docs/roller.md](docs/roller.md).
 
 **Token'larda:** kullanıcının bütün rolleri `roles` kapsamıyla hem id_token'a hem access token'a `role` claim'i olarak
@@ -1585,7 +1585,7 @@ dotnet dev-certs https --trust                               # (bir kez) HTTPS g
 ```
 
 Migration'lar: `Baslangic` (Identity + OpenIddict tabloları), `IstemciOturumlari` (tek çıkış için oturum–istemci
-kayıtları), `DenetimKayitlari` (denetim kaydı). Mevcut bir veritabanında yeni migration'ı uygulamak için yine
+kayıtları), `DenetimKayitlari` (denetim kaydı), `BolumGorevAtamalari`, `BolumSartDegerleri`, `BolumErisimKisitlari` (bölüm yönetimi). Mevcut bir veritabanında yeni migration'ı uygulamak için yine
 `dotnet ef database update` yeterlidir. Şifre sıfırlama yeni tablo gerektirmez (token'lar veritabanında tutulmaz);
 2FA anahtarı ve kurtarma kodu özetleri Identity'nin mevcut `AspNetUserTokens` tablosundadır.
 

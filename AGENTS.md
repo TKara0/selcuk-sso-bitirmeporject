@@ -41,7 +41,21 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
     sicille `BolumGorevAtamalari` tablosunda, her girişte hesaplanan roller + `EkRoller` + atamalar. Fakülte sistemi ve
     yapılandırma rolleri salt okunur; başkan kendi rollerini değiştiremez. Denetim: `BolumGorevAtandi`,
     `BolumGorevKaldirildi`, `BolumYonetimReddedildi`. Bağlantı yalnızca başkana (hesap menüsü, Uygulamalarım). Genel bir
-    yönetici rolü yoktur.
+    yönetici rolü yoktur. **Uygulama erişimi** sekmesi (`Pages/Yonetim/Bolum/Erisim`, tablo `BolumErisimKisitlari`):
+    başkan kendi bölümündeki kullanıcılar için hangi rolün hangi bölüm otomasyonuna girebileceğini kapatır ve yeniden
+    açar; yalnızca daraltır (rol, uygulamanın genel `izinliRoller` listesinde olmalı), yalnızca 11 bölüm otomasyonu
+    (kampüs uygulamaları, Demo API ve TekSifre istemcileri kapsam dışı), kilitli roller `bolum_baskani` ve
+    `fakulte_sekreteri`. Karar tek yerde (`Yonetim/BolumErisimi`): genel listede olan ve bölüm için kapatılmamış en az
+    bir rolü olan girer; `IstemciErisimi` (authorize, token, refresh), Uygulamalarım kartları ve ekran sayımı bunu
+    kullanır. Kısıt yüzünden reddedilen 403 ekranı + ek satır görür (`neden=bolum_kisiti`). Kapatınca yalnızca etkilenen
+    kişilerin o uygulamadaki oturumu/token'ları kapanır (Back-Channel Logout); açınca hiçbir oturum kapanmaz. Denetim:
+    `BolumErisimKapatildi`, `BolumErisimAcildi`. Otomasyonların menü yetkisi değişmez.
+  - **TekSifre uyum modu** (isteğe bağlı, yalnızca Development/Testing; `TekSifreUyum:Etkin`, varsayılan kapalı): fakülte
+    grubunun TekSifre kitiyle yazdığı otomasyonlar yalnızca Authority'yi bu kimlik sunucusuna çevirerek bağlanabilir
+    (`/giris`, `/giris/dogrulama`, `/hesabim`, `/cikis`, `kurum` kapsamı, `form_post`). `teksifre-istemci.json` dosyaları
+    açılışta OpenIddict'e `kaynak=teksifre-istemci` işaretiyle kaydedilir; demo parolası yalnızca user-secrets'ta
+    (`TekSifreUyum:DemoParola`). `scripts/run-all.ps1 -TekSifreIstemci <dosya>` ile açılır; kitin hiçbir dosyası depoda
+    yoktur. Kapalıyken hiçbir davranış değişmez. Ayrıntı: [docs/teksifre-uyumu.md](docs/teksifre-uyumu.md).
   - **OpenIddict Server**: authorize, token, userinfo, end-session, revocation (`/connect/revoke`, RFC 7009) ve
     discovery uç noktaları. Authorization Code + PKCE (zorunlu, yalnızca S256) ve Refresh Token akışları.
     `profile` kapsamıyla `name`, `fakulte`, `bolum`; `roles` kapsamıyla `role` claim'leri verilir (bütün roller, id_token

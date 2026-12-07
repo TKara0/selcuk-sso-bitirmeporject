@@ -194,3 +194,48 @@ dosyası depoya alınmadı (kit "tüm hakları saklıdır" lisanslı). Aşağıd
   yapıldı); çıkış işlemi `OturumKapatici`'ya çıkarıldı ve `/connect/logout` ile `/cikis` paylaşır (davranış aynı).
   (7) `email_verified` JSON boolean'dır; yetkilendirme kodundaki kimlik bu claim'i zaten taşıdığı için token anında
   önce silinip yeniden yazılır (aksi hâlde iki değer dizi olurdu). Belge: [teksifre-uyumu.md](teksifre-uyumu.md).
+
+## Bölüm yönetimi: uygulama erişimi (R22, tasarım notu)
+
+Amaç: bölüm başkanı, **kendi bölümündeki** kullanıcılar için hangi rolün hangi bölüm otomasyonuna girebileceğini
+kapatıp yeniden açabilir. Başkan erişimi yalnızca **daraltır**; genel `izinliRoller` listeleri, rol kataloğu ve
+otomasyonların menü yetkilendirmesi değişmez.
+
+- **Tablo `BolumErisimKisitlari`** (migration `BolumErisimKisitlari`, tek yeni migration): `Id`, `Fakulte`, `Bolum`,
+  `ClientId`, `Rol`, `KapatanKullaniciId`, `KapatmaZamaniUtc`; `Fakulte + Bolum + ClientId + Rol` benzersiz. Yalnızca
+  **kapatılmış** erişimler tutulur; "açmak" satırı silmektir (açık erişim için satır yoktur, yani tablo boşken bugünkü
+  davranış aynıdır). Yabancı anahtar yok (hesap silinse de kayıt kalır; `BolumSartDegerleri` ile aynı). Bölüm ve
+  fakülte karşılaştırması veritabanında harf duyarsız olabileceği için bellekte birebir yeniden süzülür.
+- **Kapsam.** Yalnızca bizim 11 bölüm otomasyonu (`Istemciler.BolumOtomasyonKimlikleri`; `-otomasyonu` ile biten ve
+  TekSifre işaretli olmayan istemci). Demo OBİS/Yemekhane, Demo API, Tek Kapı ve TekSifre istemcileri ekranda görünmez,
+  POST ile istense bile reddedilir ve kural onlara uygulanmaz (tabloya elle satır yazılsa bile).
+- **Tek karar noktası: `BolumErisimi` servisi.** Kural: kişinin, istemcinin genel `izinliRoller` listesinde olan ve kendi
+  bölümü için kapatılmamış en az bir rolü varsa girer; yoksa girmez. Kullanıcının bölümü kendi kaydındaki `Fakulte` ve
+  `Bolum` alanlarıdır (boşsa kural uygulanmaz). `izinliKullaniciAdlari` listesinde adı geçen kişi kısıttan etkilenmez
+  (otomasyonların bu listesi boştur; mevcut kuralın aynısı korunur). Servis üç yerde kullanılır: (a) `IstemciErisimi`:
+  authorize (`GET` ve onay `POST`), token ve refresh token isteği; (b) Uygulamalarım kartları (erişimi olmayan kart
+  gizlenir); (c) yönetim ekranındaki "etkilenen kişi" sayımı (aynı `Gecerli` işlevi).
+- **Yetki.** Ekran `BolumYonetimSayfasi` tabanındadır: "BolumBaskani" politikası her GET ve POST'ta (güncel başkanlık,
+  kullanıcı kaydında bölüm, 15 dk `auth_time`). İstekten yalnızca `client_id` ve `rol` gelir; fakülte ve bölüm başkanın
+  kendi kaydından alınır; her ikisi de sunucuda doğrulanır.
+- **Kilitli roller (kapatılamaz): `bolum_baskani` ve `fakulte_sekreteri`.** `bolum_baskani`: başkanın kendi bölümünün
+  yönetimini ve ilgili otomasyonları kaybetmesini önler (ve başkan her zaman en az bir açık rolle kalır).
+  `fakulte_sekreteri`: fakülte kapsamlı bir görevdir; bölüm başkanının yetkisi bölümle sınırlıdır. Başka bir rol kilitlenmedi:
+  hiçbir otomasyonun işleyişi belirli bir tek role bağlı değildir (menü yetkisi otomasyonda kalır) ve her otomasyonda
+  başkan veya fakülte sekreteri açık kalır (İŞKUR hariç; orada başkan zaten yoktur, bölüm kullanmıyorsa tümünü kapatabilir).
+  Kilit sunucuda da uygulanır (kapatma isteği reddedilir; kural işlevi kilitli rolleri hiçbir zaman kapalı saymaz).
+- **Açık oturumlar.** Kapatma anında, rolün kapanmasıyla o otomasyona erişimini **tamamen** kaybeden kişilerin (başka açık
+  rolü kalmayanların) o istemcideki açık oturumları `IstemciOturumlari` üzerinden kapatılır: o istemcinin
+  `backchannel_logout_uri` adresine kişinin her açık oturumu (sid) için `logout_token` gider, kayıt kapatılır; o
+  istemciye bağlı ad-hoc yetkilendirmeler ve token'lar (refresh dahil) iptal edilir. Kişinin başka uygulamalardaki
+  oturumları, onay kaydı ve kimlik sunucusu oturumu **açık kalır**. Erişim yeniden açıldığında hiçbir oturum kapatılmaz.
+  Karar her authorize/token/refresh isteğinde yeniden verildiği için BCL ulaşmasa bile bir sonraki token yenilemesi
+  (`invalid_grant`) ve yeni giriş reddedilir.
+- **Reddin gösterimi.** Bölüm kısıtı yüzünden reddedilen kişi mevcut "Erişim reddedildi" ekranını **403** ile görür ve ek
+  satırı okur: "Bölümünüz bu uygulamaya erişimi kapattı. Bilgi için bölüm başkanlığına başvurun." Kısıtsız retlerde
+  (rol yok vb.) davranış aynıdır (`error=access_denied`, satır yok). Denetim: mevcut `IstemciErisimiReddedildi`, ayrıntıda
+  `neden=bolum_kisiti`.
+- **Menü yetkisi değişmez.** Kişi birden çok role sahipse ve en az biri açıksa uygulamaya girer; otomasyonun içindeki menü
+  kendi (tüm) rollerine göre görünür: kısıt giriş kapısıdır, menüyü daraltmaz.
+- **Denetim.** Yeni olaylar `BolumErisimKapatildi`, `BolumErisimAcildi` (ayrıntı: `client_id`, `rol`, `bolum`, `fakulte`,
+  kapatılan oturum sayısı, etkilenen kişi); retler `BolumYonetimReddedildi` + `neden`.
