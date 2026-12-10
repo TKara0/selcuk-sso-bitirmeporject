@@ -2,24 +2,41 @@ namespace Selcuk.Identity.TekSifre;
 
 /// <summary>
 /// TekSifre uyum modu ayarları (bölüm <c>TekSifreUyum</c>). Mod, fakülte grubundaki otomasyonların TekSifre kitiyle
-/// yazılmış istemcilerinin bu kimlik sunucusuna yalnızca Authority'yi değiştirerek bağlanabilmesini sağlar (belge:
-/// docs/teksifre-uyumu.md). Varsayılan kapalıdır; kapalıyken hiçbir uç, kapsam veya claim eklenmez. Yalnızca
-/// Development ve Testing ortamlarında açılabilir (KurumsalHesap TestApi kuralıyla aynı); başka
-/// ortamda uygulama açılışta durur. Demo kullanıcı parolası (<see cref="DemoParolaAyari"/>) yalnızca user-secrets'tan
-/// okunur, hiçbir dosyada yer almaz.
+/// yazılmış istemcilerinin bu kimlik sunucusuna hiçbir ayarlarını değiştirmeden (yerel TekSifre yerine) bağlanabilmesini
+/// sağlar (belge: docs/teksifre-uyumu.md). Varsayılan kapalıdır; kapalıyken hiçbir uç, kapsam, claim, adres veya çerez
+/// ayarı değişmez. Yalnızca Development ve Testing ortamlarında açılabilir (KurumsalHesap TestApi kuralıyla aynı); başka
+/// ortamda uygulama açılışta durur. Sunucu bu modda yalnızca <see cref="Adres"/>'te (varsayılan yerel TekSifre'nin adresi
+/// http://localhost:5000) dinler; adres yalnızca yerel makineye (loopback) ait olabilir. Demo kullanıcı parolası
+/// (<see cref="DemoParolaAyari"/>) yalnızca user-secrets'tan veya ortam değişkeninden okunur, hiçbir dosyada yer almaz.
 /// </summary>
 public sealed class TekSifreAyarlari
 {
     public const string Bolum = "TekSifreUyum";
     public const string DemoParolaAyari = Bolum + ":DemoParola";
 
-    /// <summary>Komut satırı seçeneği: <c>--istemci &lt;yol&gt;</c> (tekrarlanabilir); verilmesi modu açar.</summary>
+    /// <summary>Yerel TekSifre'nin adresi (kitin bütün paketlerinin ve test aracının varsayılan issuer'ı).</summary>
+    public const string VarsayilanAdres = "http://localhost:5000";
+
+    /// <summary>Klasör verildiğinde aranan dosya adı (klasörün kendisinde ve bir alt düzeyinde).</summary>
+    public const string IstemciDosyaAdi = "teksifre-istemci.json";
+
+    /// <summary>Komut satırı seçeneği: <c>--istemci &lt;dosya veya klasör&gt;</c> (tekrarlanabilir); verilmesi modu açar.</summary>
     public const string KomutSatiriSecenegi = "--istemci";
 
     public bool Etkin { get; init; }
 
-    /// <summary>Tam yolları verilmiş <c>teksifre-istemci.json</c> dosyaları (ayar listesi + komut satırı).</summary>
+    /// <summary>Tam yolları verilmiş <c>teksifre-istemci.json</c> dosyaları (ayar listesi + komut satırı, klasörler açılmış).</summary>
     public IReadOnlyList<string> IstemciDosyalari { get; init; } = [];
+
+    /// <summary>Sunucunun bu modda dinlediği adres ve issuer'ın kaynağı (kök adres, loopback).</summary>
+    public Uri Adres { get; init; } = new(VarsayilanAdres);
+
+    /// <summary>
+    /// Keşif belgesinde ve token'larda yayınlanan issuer: yerel TekSifre'deki gibi kök adres, sonunda "/" olmadan
+    /// (ör. <c>http://localhost:5000</c>). OpenIddict kök adresi daima "/" ile yazar; uyum modunda yayınlanan değer
+    /// <c>TekSifreIssuer</c> işleyicileriyle bu biçime getirilir (gelen token doğrulaması iki biçimi de zaten kabul eder).
+    /// </summary>
+    public string Issuer => Adres.GetLeftPart(UriPartial.Authority);
 
     /// <summary>Kapalı mod: hiçbir şey yapılmaz.</summary>
     public static TekSifreAyarlari Kapali { get; } = new();
@@ -27,12 +44,12 @@ public sealed class TekSifreAyarlari
     /// <param name="komutSatiri">Programın <c>args</c> dizisi (<c>--istemci</c> değerleri buradan okunur).</param>
     public static TekSifreAyarlari Oku(IConfiguration configuration, IHostEnvironment environment, string[] komutSatiri)
     {
-        var dosyalar = new List<string>();
+        var yollar = new List<string>();
         foreach (var yol in configuration.GetSection(Bolum + ":IstemciDosyalari").Get<string[]>() ?? [])
         {
             if (!string.IsNullOrWhiteSpace(yol))
             {
-                dosyalar.Add(YolCoz(yol.Trim()));
+                yollar.Add(yol.Trim());
             }
         }
 
@@ -45,7 +62,7 @@ public sealed class TekSifreAyarlari
                 deger = i + 1 < komutSatiri.Length ? komutSatiri[++i] : null;
                 if (string.IsNullOrWhiteSpace(deger) || deger.StartsWith("--", StringComparison.Ordinal))
                 {
-                    throw new InvalidOperationException($"{KomutSatiriSecenegi} için dosya yolu verilmedi.");
+                    throw new InvalidOperationException($"{KomutSatiriSecenegi} için dosya veya klasör yolu verilmedi.");
                 }
             }
             else if (komutSatiri[i].StartsWith(KomutSatiriSecenegi + "=", StringComparison.Ordinal))
@@ -56,7 +73,7 @@ public sealed class TekSifreAyarlari
             if (deger is not null)
             {
                 komutSatirindan = true;
-                dosyalar.Add(YolCoz(deger.Trim()));
+                yollar.Add(deger.Trim());
             }
         }
 
@@ -73,7 +90,68 @@ public sealed class TekSifreAyarlari
                 "TekSifre uyum modu yerel geliştirme içindir; demo kullanıcılar ve yerel istemci dosyaları üretimde bulunmaz.");
         }
 
-        return new TekSifreAyarlari { Etkin = true, IstemciDosyalari = dosyalar.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() };
+        return new TekSifreAyarlari
+        {
+            Etkin = true,
+            Adres = AdresiDogrula(configuration[Bolum + ":Adres"]),
+            IstemciDosyalari = yollar.SelectMany(DosyalariBul).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+        };
+    }
+
+    /// <summary>
+    /// Adres yalnızca yerel makineye (localhost, 127.0.0.1, [::1]) ait bir kök adres olabilir: http burada ve yalnızca
+    /// burada kabul edilir. Yol, sorgu, parça veya kullanıcı bilgisi içeren adres reddedilir.
+    /// </summary>
+    internal static Uri AdresiDogrula(string? deger)
+    {
+        var metin = string.IsNullOrWhiteSpace(deger) ? VarsayilanAdres : deger.Trim();
+        if (!Uri.TryCreate(metin, UriKind.Absolute, out var adres)
+            || adres.Scheme is not ("http" or "https")
+            || !adres.IsLoopback
+            || adres.AbsolutePath != "/" || !string.IsNullOrEmpty(adres.Query) || !string.IsNullOrEmpty(adres.Fragment)
+            || !string.IsNullOrEmpty(adres.UserInfo))
+        {
+            throw new InvalidOperationException(
+                $"'{Bolum}:Adres' ('{metin}') yerel makineye ait bir kök adres olmalı (ör. {VarsayilanAdres}; localhost, " +
+                "127.0.0.1 veya [::1]). Uyum modunda http yalnızca loopback adreste kabul edilir.");
+        }
+
+        return adres;
+    }
+
+    /// <summary>
+    /// Yol bir dosyaysa kendisi; klasörse klasörün kendisindeki ve bir alt düzeyindeki <see cref="IstemciDosyaAdi"/>
+    /// dosyaları (ad sırasıyla). Klasörde hiç dosya yoksa veya yol bulunamazsa açılış durur.
+    /// </summary>
+    internal static IEnumerable<string> DosyalariBul(string yol)
+    {
+        var tam = YolCoz(yol);
+        if (!Directory.Exists(tam))
+        {
+            // Dosya yoksa hatayı okuyucu verir (dosya yolunu yazarak).
+            return [tam];
+        }
+
+        var bulunan = new List<string>();
+        var kendisi = Path.Combine(tam, IstemciDosyaAdi);
+        if (File.Exists(kendisi))
+        {
+            bulunan.Add(kendisi);
+        }
+
+        foreach (var alt in Directory.GetDirectories(tam).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            var aday = Path.Combine(alt, IstemciDosyaAdi);
+            if (File.Exists(aday))
+            {
+                bulunan.Add(aday);
+            }
+        }
+
+        return bulunan.Count > 0
+            ? bulunan
+            : throw new InvalidOperationException(
+                $"TekSifre istemci klasöründe '{IstemciDosyaAdi}' bulunamadı (klasörün kendisi ve bir alt düzeyi arandı): {tam}");
     }
 
     /// <summary>
@@ -92,7 +170,7 @@ public sealed class TekSifreAyarlari
         for (var i = 0; klasor is not null && i < 6; i++, klasor = klasor.Parent)
         {
             var aday = Path.GetFullPath(Path.Combine(klasor.FullName, yol));
-            if (File.Exists(aday))
+            if (File.Exists(aday) || Directory.Exists(aday))
             {
                 return aday;
             }

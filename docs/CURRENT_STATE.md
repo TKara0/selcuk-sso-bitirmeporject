@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-07 (R23, açılışta migration denetimi ve erişim reddi metni).
-Son commit: bu belgeyi içeren "Açılışta migration denetimi ve erişim reddi metni" (öncesi `076a771`); hash için `git log -1`.
+Son güncelleme: 2026-12-11 (R24, TekSifre uyumu: yerel TekSifre yerine geçebilir).
+Son commit: bu belgeyi içeren "TekSifre uyumu: yerel TekSifre yerine geçebilir" (öncesi `67eb980`); hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -34,6 +34,8 @@ Dal `main`.
 - TekSifre uyum modu (R21; varsayılan kapalı, yalnızca Development): TekSifre kitiyle yazılmış fakülte otomasyonları
   yalnızca Authority'yi değiştirerek bağlanır (`/giris`, `/hesabim`, `/cikis`, `kurum` kapsamı, TekSifre claim ve rolleri,
   `teksifre-istemci.json` kaydı, demo kullanıcılar). `run-all.ps1 -TekSifreIstemci`, `start.py --teksifre`.
+  R24: kit istemcileri hiçbir ayarı değiştirmeden bağlanır; sunucu bu modda `http://localhost:5000`'de (yalnızca loopback),
+  issuer sonda `/` olmadan; aynı client_id'li dosya 11 otomasyondan birini devralır; `RolAtamalari`; dosya veya klasör.
 
 ## Çalışmayan / eksik
 
@@ -60,6 +62,13 @@ Dal `main`.
   içinde kapandı, yeniden girişte 403 + ek satır, Uygulamalarım'da İntibak kartı gizlendi, Mezuniyet oturumu ve kimlik
   sunucusu oturumu açık kaldı; yeniden açınca giriş çalıştı ve hiçbir oturum kapanmadı. Yeni görüntüler: `docs/tasarim/d2/yonetim-erisim-*`,
   tez 52.
+
+- R24 (2026-12-11, TekSifre yerine geçme): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje,
+  **1459** test, başta 1402; Identity 592 → 641, Istemci.Ortak 31 → 39), Tek Kapı `npm test` 35 + 14. Kitin .NET ve Node örnekleri
+  ve kit doğrulama aracı önce yerel TekSifre'ye, sonra hiçbir ayarı değiştirilmeden bizim sunucumuza karşı **9/9** (ikisi de);
+  Node örneğiyle girişten sonra Demo OBİS parola sorulmadan açıldı, Node'dan çıkınca OBİS oturumu kapandı. Klasörle açılışta
+  devralma, mod kapanınca geri dönüş ve R22 ekranı elle doğrulandı. Geçici LocalDB veritabanı silindi, uygulamalar durduruldu;
+  fakülte API'sine yalnızca start.py ön kontrolü (GET), `POST /hesap/dogrula` 0. Ayrıntı [teksifre-uyumu.md](teksifre-uyumu.md).
 
 - R21 (2026-12-07, TekSifre uyum modu): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje,
   **1367** test, başta 1268; Identity 458 → 557). Kit doğrulama aracı örnek istemciye (`ornekler/teksifre-ornek-istemci`,

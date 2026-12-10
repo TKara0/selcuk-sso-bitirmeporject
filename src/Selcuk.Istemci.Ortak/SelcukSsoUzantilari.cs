@@ -89,6 +89,9 @@ public static class SelcukSsoUzantilari
             .AddOpenIdConnect(options =>
             {
                 options.Authority = kimlik["Authority"];
+                // https şartı yalnızca kimlik sunucusu yerel makinede http çalışıyorsa (TekSifre uyum modu,
+                // http://localhost:5000) kalkar; diğer her Authority'de discovery ve JWKS https'ten okunur.
+                options.RequireHttpsMetadata = !HttpLoopbackMi(options.Authority);
                 options.ClientId = clientId;
                 // Gizli istemci: secret user-secrets'tan (Development) veya ortam değişkeninden okunur.
                 options.ClientSecret = kimlik["ClientSecret"];
@@ -184,6 +187,14 @@ public static class SelcukSsoUzantilari
             .AllowAnonymous()
             // Çerez kullanmayan sunucudan sunucuya çağrı; koruma imzalı logout_token doğrulamasıyla sağlanır.
             .DisableAntiforgery();
+
+    /// <summary>
+    /// Authority yerel makinede http mi (localhost, 127.0.0.1, [::1]): yalnızca o zaman metadata için https şartı kalkar
+    /// (kimlik sunucusu TekSifre uyum modunda http://localhost:5000'de çalışır). Başka her değerde false.
+    /// </summary>
+    public static bool HttpLoopbackMi(string? authority) =>
+        Uri.TryCreate(authority, UriKind.Absolute, out var adres) && adres.Scheme == Uri.UriSchemeHttp && adres.IsLoopback
+        && string.IsNullOrEmpty(adres.UserInfo);
 }
 
 public static class GuvenlikBasliklari

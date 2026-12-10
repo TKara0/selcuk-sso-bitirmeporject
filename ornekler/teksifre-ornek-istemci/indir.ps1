@@ -52,8 +52,8 @@ if (-not (Test-Path $yerel)) {
 
 Write-Host ''
 Write-Host 'Sonraki adımlar:'
-Write-Host '  1) Kimlik sunucusunu uyum modunda başlat (TekSifreUyum:DemoParola user-secrets''ta olmalı):'
-Write-Host '     dotnet run --project src/Selcuk.Identity -- --istemci ornekler/teksifre-ornek-istemci/teksifre-istemci.json'
+Write-Host '  1) Kimlik sunucusunu uyum modunda başlat (http://localhost:5000; belge: docs/teksifre-uyumu.md):'
+Write-Host '     python start.py --teksifre ornekler/teksifre-ornek-istemci/teksifre-istemci.json'
 Write-Host '  2) Örnek uygulamayı başlat:  dotnet run --project ornekler/teksifre-ornek-istemci   (http://localhost:5401)'
-Write-Host '  3) Test aracı (kimlik sunucusunun geliştirme sertifikasına güvenmesi için sistem sertifika deposu):'
-Write-Host '     node --use-system-ca ornekler/teksifre-ornek-istemci/indirilenler/teksifre-dogrula.mjs ornekler/teksifre-ornek-istemci/teksifre-istemci.json --teksifre https://localhost:5001 --parola <TekSifreUyum:DemoParola>'
+Write-Host '  3) Test aracı (varsayılan argümanlarla):'
+Write-Host '     node ornekler/teksifre-ornek-istemci/indirilenler/teksifre-dogrula.mjs ornekler/teksifre-ornek-istemci/teksifre-istemci.json'

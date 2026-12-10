@@ -3,9 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
-using OpenIddict.Server;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Oidc;
 using Selcuk.Identity.TekSifre;
@@ -27,7 +25,7 @@ public class IndexModel(
     UserManager<ApplicationUser> userManager,
     BolumBaskanligi baskanlik,
     BolumErisimi bolumErisimi,
-    IOptionsMonitor<OpenIddictServerOptions> serverAyarlari) : PageModel
+    YayinlananIssuer issuer) : PageModel
 {
     /// <param name="Vurgu">Simgenin vurgu rengi adı (site.css'te .uygulama-simge-&lt;ad&gt;); yoksa firuze.</param>
     /// <param name="Simge">İstemci kaydındaki simge harfleri; yoksa addan üretilir (<see cref="BasHarfler"/>).</param>
@@ -106,7 +104,7 @@ public class IndexModel(
             }
 
             var girisAdresi = ozellikler.TryGetValue(Istemciler.InitiateLoginUriOzelligi, out var giris)
-                ? QueryHelpers.AddQueryString(giris.GetString()!, "iss", serverAyarlari.CurrentValue.Issuer!.AbsoluteUri)
+                ? QueryHelpers.AddQueryString(giris.GetString()!, "iss", issuer.Deger)
                 : anaSayfa.GetString()!;
             var aciklama = ozellikler.TryGetValue(Istemciler.AciklamaOzelligi, out var a) ? a.GetString()! : string.Empty;
             var ad = await applicationManager.GetLocalizedDisplayNameAsync(uygulama, HttpContext.RequestAborted)

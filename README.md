@@ -1422,20 +1422,24 @@ grafik kütüphanesi ve satır içi stil yok.
 
 ## TekSifre uyum modu (isteğe bağlı, yalnızca Development)
 
-Fakülte grubundaki otomasyonlar TekSifre kitiyle yazıldıysa bu kimlik sunucusuna yalnızca Authority'yi
-`https://localhost:5001` yaparak bağlanabilir. Mod varsayılan olarak kapalıdır (kapalıyken hiçbir şey değişmez) ve yalnızca
-Development'ta açılır:
+Fakülte grubundaki otomasyonlar TekSifre kitiyle yazıldıysa bu kimlik sunucusu yerel TekSifre'nin yerine geçer: uyum
+modunda `http://localhost:5000`'de çalışır; kitin paketleri, örnekleri ve test aracı hiçbir ayarı değiştirmeden bağlanır.
+Mod varsayılan olarak kapalıdır (kapalıyken sunucu `https://localhost:5001`'dedir ve hiçbir şey değişmez); yalnızca
+Development'ta ve yalnızca yerel makine adresinde açılır:
 
 ```powershell
-dotnet user-secrets set "TekSifreUyum:DemoParola" "<parola>" --project src/Selcuk.Identity   # isteğe bağlı: demo kullanıcılar
-powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -TekSifreIstemci C:\yol\teksifre-istemci.json
-# veya: python start.py --teksifre C:\yol\teksifre-istemci.json
+dotnet user-secrets set "TekSifreUyum:DemoParola" "<kitin arac/README.md dosyasındaki demo parolası>" --project src/Selcuk.Identity
+python start.py --teksifre C:\yol\teksifre-istemci.json            # dosya veya klasör; tekrarlanabilir
+python start.py --teksifre C:\yol\uygulamalar --sadece staj         # klasör: kendisi + bir alt düzey
+# veya: powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -TekSifreIstemci 'C:\yol\a.json,C:\yol\uygulamalar'
 # veya: dotnet run --project src/Selcuk.Identity -- --istemci C:\yol\teksifre-istemci.json
 ```
 
-Neyin uyumlu olduğu, rol eşlemesi, istemci dosyası kuralları ve port çakışması: [docs/teksifre-uyumu.md](docs/teksifre-uyumu.md).
-Kitin hiçbir dosyası bu depoda yoktur; örnek istemci `ornekler/teksifre-ornek-istemci` (çözüm dışı) paketi kendi
-`indir.ps1`'iyle indirir.
+Varsayılan olarak yalnızca kimlik sunucusu (5000) ve Demo OBİS başlar; portu dosyalardaki bir adresle çakışan uygulamamız
+atlanır. Neyin uyumlu olduğu, yerel TekSifre ile farklar, devralma, rol atamaları ve portlar:
+[docs/teksifre-uyumu.md](docs/teksifre-uyumu.md). Kitin ve yerel TekSifre'nin hiçbir dosyası bu depoda yoktur; iki örnek
+istemci (`ornekler/teksifre-ornek-istemci`, .NET; `ornekler/teksifre-ornek-node`, Node) çözüm dışıdır ve kitin paketlerini
+kendi betikleriyle (`indir.ps1`, `kur.ps1`) git dışı klasöre indirir.
 
 ## Yeni bir uygulamayı sisteme bağlamak
 

@@ -301,6 +301,61 @@ public sealed partial class StartPyTutarlilikTests
         Assert.DoesNotContain("dotnet ef", py[py.IndexOf("def veritabani_kontrol", StringComparison.Ordinal)..]);
     }
 
+    /// <summary>
+    /// R24: --teksifre dosya veya klasör alır (klasörün kendisi ve bir alt düzeyi), varsayılan olarak yalnızca kimlik
+    /// sunucusunu (port 5000) ve Demo OBİS'i başlatır, portu dosyalardaki bir adresle çakışan uygulamamızı atlar. Kurallar
+    /// start.py'nin saf işlevlerindedir; burada sabitleri C# ile karşılaştırılır ve öz testi (geçici klasörde, ağsız)
+    /// çalıştırılır. Bu test Python 3 ister (start.py'nin kendisi gibi).
+    /// </summary>
+    [Fact]
+    public void Start_py_TekSifre_klasor_varsayilan_liste_ve_port_cakismasi_kurallari()
+    {
+        var kok = DepoKoku();
+        var py = File.ReadAllText(Path.Combine(kok, "start.py"));
+
+        Assert.Equal(TekSifre.TekSifreAyarlari.VarsayilanAdres, Regex.Match(py, "TEKSIFRE_ADRESI = \"([^\"]+)\"").Groups[1].Value);
+        Assert.Equal(new Uri(TekSifre.TekSifreAyarlari.VarsayilanAdres).Port,
+            int.Parse(Regex.Match(py, @"TEKSIFRE_KIMLIK_PORTU = (\d+)").Groups[1].Value));
+        Assert.Equal(TekSifre.TekSifreAyarlari.IstemciDosyaAdi, Regex.Match(py, "TEKSIFRE_DOSYA_ADI = \"([^\"]+)\"").Groups[1].Value);
+        Assert.Equal(["obis"], Liste(Regex.Match(py, @"TEKSIFRE_VARSAYILAN_UYGULAMALAR = \(([^)]*)\)").Groups[1].Value));
+        Assert.Contains("action=\"append\"", Regex.Match(py, "\"--teksifre\"[^\\n]*").Value);
+
+        // run-all.ps1 de aynı kuralları uygular: varsayılan Demo OBİS, çakışan port atlanır, kimlik sunucusu 5000'de.
+        var runAll = File.ReadAllText(Path.Combine(kok, "scripts", "run-all.ps1"));
+        Assert.Contains("Get-TekSifrePortlari", runAll);
+        Assert.Contains("Port = 5000", runAll);
+        Assert.Contains("Kimlik__Authority", runAll);
+
+        var bilgi = new ProcessStartInfo("python", ["-I", "start.py", "--oz-test"])
+        {
+            WorkingDirectory = kok,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+            Environment = { ["PYTHONIOENCODING"] = "utf-8" },
+        };
+        Process islem;
+        try
+        {
+            islem = Process.Start(bilgi)!;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            Assert.Fail("Bu test Python 3 ister ('python' bulunamadı); start.py de Python 3 ile çalışır.");
+            return;
+        }
+
+        using (islem)
+        {
+            var cikti = islem.StandardOutput.ReadToEnd();
+            var hata = islem.StandardError.ReadToEnd();
+            Assert.True(islem.WaitForExit(60_000), "start.py --oz-test zaman aşımına uğradı.");
+            Assert.True(islem.ExitCode == 0, $"start.py --oz-test başarısız (kod {islem.ExitCode}): {hata}");
+            Assert.Contains("kuralları geçti", cikti);
+        }
+    }
+
     private static (int Kod, string Cikti) Git(string kok, params string[] argumanlar)
     {
         var bilgi = new ProcessStartInfo("git", argumanlar) { WorkingDirectory = kok, RedirectStandardOutput = true };

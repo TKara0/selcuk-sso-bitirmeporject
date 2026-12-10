@@ -1,0 +1,18 @@
+{
+  "name": "teksifre-ornek-node",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TekSifre kitinin Node paketiyle yazılmış örnek istemci (elle doğrulama). Ana çözümün parçası değildir.",
+  "type": "module",
+  "main": "sunucu.mjs",
+  "scripts": {
+    "start": "node sunucu.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@teksifre/client": "file:indirilenler/teksifre-client-0.1.0.tgz",
+    "express": "4.22.3"
+  }
+}

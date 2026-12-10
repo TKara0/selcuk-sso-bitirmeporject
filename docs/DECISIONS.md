@@ -169,7 +169,8 @@ dosyası depoya alınmadı (kit "tüm hakları saklıdır" lisanslı). Aşağıd
   `/hesabim`, `/cikis` 404 döner (Razor sayfa yolları seçicilerden çıkarılır), `kurum` kapsamı kayıtlı değildir, mevcut
   istemcilerin token içeriği aynıdır. `Etkin=true` yalnızca Development ve Testing ortamlarında kabul edilir; başka
   ortamda uygulama açılışta Türkçe hatayla durur (KurumsalHesap `TestApi` kuralıyla aynı).
-- **Adres ve çerez gevşemez.** Kimlik sunucusu adresi, https ve `Secure` çerez aynı kalır. Tek gevşetme: uyum modunda
+- **Adres ve çerez gevşemez.** (R24'te uyum modu için değişti: aşağıdaki "TekSifre yerine geçme" bölümü; mod kapalıyken
+  bu madde aynen geçerlidir.) Kimlik sunucusu adresi, https ve `Secure` çerez aynı kalır. Tek gevşetme: uyum modunda
   istemci dönüş ve Back-Channel adresleri için `http://localhost` (ve 127.0.0.1) kabul edilir; kitin örnek dosyaları
   `http://localhost:<port>` kullanır ve "yalnızca Authority değişsin" hedefi buna bağlıdır. Adres yalnızca yerel makineye
   gider ve dosyada tek tek kayıtlıdır (redirect_uri birebir eşleşir); localhost dışı adresler okuyucuda reddedilir.
@@ -194,6 +195,88 @@ dosyası depoya alınmadı (kit "tüm hakları saklıdır" lisanslı). Aşağıd
   yapıldı); çıkış işlemi `OturumKapatici`'ya çıkarıldı ve `/connect/logout` ile `/cikis` paylaşır (davranış aynı).
   (7) `email_verified` JSON boolean'dır; yetkilendirme kodundaki kimlik bu claim'i zaten taşıdığı için token anında
   önce silinip yeniden yazılır (aksi hâlde iki değer dizi olurdu). Belge: [teksifre-uyumu.md](teksifre-uyumu.md).
+
+## TekSifre yerine geçme (R24, tasarım notu)
+
+Amaç: kitle yazılmış her uygulama (.NET paketi, Node paketi, kitin test aracı) **hiçbir ayarı değiştirilmeden** yerel
+TekSifre yerine bu sunucuyla çalışsın. R21'de Authority'nin `https://localhost:5001` yapılması gerekiyordu; Node paketi
+issuer'ı sonda `/` olmadan birebir karşılaştırdığı için R21 sunucusuyla hiç çalışamıyordu.
+
+### HTTP kararı ve sınırları
+
+Kullanıcı kararı: uyum modunda sunucu yerel TekSifre gibi `http://localhost:5000`'de çalışır. **HTTP yalnızca üç koşul
+birlikte sağlanınca** kabul edilir: uyum modu açık, ortam Development (testlerde Testing), adres loopback
+(`TekSifreAyarlari.AdresiDogrula`; başka her durumda açılış durur). Bu koşullarda değişenler ve yalnızca onlar:
+- Kestrel yalnızca `TekSifreUyum:Adres`'i dinler; `UseHttpsRedirection` çalışmaz.
+- OpenIddict sunucusunda `DisableTransportSecurityRequirement` (adres http ise).
+- Oturum, antiforgery ve `CookiePolicy` çerezlerinde `Secure` ilkesi `Always` yerine `SameAsRequest`.
+- Bizim uygulamalarımızda `RequireHttpsMetadata` yalnızca Authority loopback http ise kapalıdır. Authority, start.py ve
+  run-all'ın verdiği `Kimlik__Authority` ortam değişkeninden gelir; appsettings değişmez.
+
+Değişmeyenler: CSP, istek sınırları, kilit, token doğrulaması, PKCE, `form_post` kapalılığı ve mod kapalıyken bütün
+davranış. Gerekçe: yalnızca yerel makinedeki geliştirme trafiği; ağdan erişilemez (Kestrel `ListenLocalhost`), üretimde
+açılamaz.
+
+### Issuer
+
+Yerel TekSifre'nin issuer'ı `http://localhost:5000`'dir (sonda `/` yok; ölçüldü). OpenIddict ise kök issuer'ı her zaman
+`/` ile yazar. Uyum modunda OpenIddict'in genel işleyici modeliyle yalnızca **yayınlanan** değer değiştirilir
+(`TekSifre/TekSifreIssuer.cs`): üç `Custom` işleyici, OpenIddict'in kendi adımlarından hemen sonra çalışır.
+- Keşif: `AttachIssuer`'dan sonra.
+- Token: `AttachTokenMetadata` ile imzalama arasında.
+- Yetkilendirme yanıtının `iss`'i: `Authentication.AttachIssuer`'dan sonra.
+
+Back-Channel Logout ve initiate_login aynı değeri `YayinlananIssuer`'dan alır.
+
+Gelen token doğrulamasına dokunulmadı: OpenIddict (sunucu ve doğrulama) kök issuer'da `/`'lı ve `/`'suz biçimi zaten eş
+sayar (RFC 3986 §6.2.3). Refresh, `id_token_hint`, userinfo ve şart okuma ucunun makine token'ı testlerle doğrulandı.
+Mod kapalıyken işleyiciler hiçbir şey yapmaz; issuer `https://localhost:5001/` kalır (mevcut test değişmedi).
+
+### Devralma ve rol atamaları
+
+- **Devralma:** kitin 11 `client_id`'sinden beşi bizimkilerle aynıdır (`iskur-otomasyonu`, `intibak-otomasyonu`,
+  `staj-otomasyonu`, `mezuniyet-otomasyonu`, `mudek-otomasyonu`). Uyum modunda dosya kazanır: bizim tanımımız o
+  açılışta kaydedilmez ve tek satır uyarı yazılır. Devralınan istemci `client_credentials` ve şart kapsamı almaz, R22
+  ekranında görünmez. Mod kapalı veya dosyasız ilk açılışta tanım koddaki hâline birebir eşitlenir (`BaslangicVerisi`
+  her açılışta zaten tam günceller).
+  - **Bilinçli daraltma:** yalnızca 11 bölüm otomasyonu devralınabilir. Demo OBİS, Demo Yemekhane, Tek Kapı ve Demo API
+    için R21'deki "açılış durur" kuralı (ve onu sabitleyen test) aynen kalır.
+- **`TekSifreUyum:RolAtamalari`:** kitin yönetici rollerini (kodda tutulan liste), dosyaların `yeniRoller`'ini ve
+  `SistemYoneticisi`'ni gerçek kullanıcılara kullanıcı adı veya sicille verir. Katalog ve kullanıcı türü rolleri
+  verilemez, bilinmeyen rol açılışı durdurur. Her girişte `teksifre_rol` olarak eşitlenir. Rol kataloğu (15 rol)
+  değişmedi ve bu roller bizim istemcilerimize gitmez.
+
+### Yerel TekSifre ile bizim aramızdaki farklar
+
+2026-12-11'de yerel TekSifre (v0.3.2) ve uyum modundaki bu sunucu aynı istemcilerle ve aynı demo kullanıcılarla ölçüldü.
+- **Kullanıcılar:** akademik1, baskan1, 231101001, idari1.
+- **Karşılaştırılan:** keşif belgesi, id_token ve access token başlıkları ile claim'leri, userinfo, logout_token.
+- **Kaydedilen:** yalnızca yapı, claim adları ve değer türleri; token ve sır kaydedilmedi.
+
+"Kapandı": R24 ile aynı hâle geldi. "Bilerek farklı": kitin paketleri ve test aracı etkilenmez (uçları keşiften okurlar;
+access token'ı yalnızca userinfo için kullanırlar).
+
+| Konu | Yerel TekSifre | Bu sunucu (uyum modu) | Durum |
+|---|---|---|---|
+| Adres | `http://localhost:5000` | `http://localhost:5000` | Kapandı (R24) |
+| `issuer` (keşif, id_token, access token, kod yanıtı `iss`, logout_token) | `http://localhost:5000` (sonda `/` yok) | Aynı | Kapandı (R24; önceden `https://localhost:5001/`) |
+| İmza | RS256, `kid`; id_token `typ` JWT, access token `at+jwt`, logout_token `logout+jwt` | Aynı; başlıkta ek olarak `x5t` | Kapandı (fazlası zararsız) |
+| Giriş akışı | authorize → `/giris` (form) → authorize → dönüş (`code`, `state`, `iss`) | Aynı adımlar | Aynı (R21) |
+| Giriş formu alanları | `ReturnUrl`, `Reauthenticate`, `UserName`, `Password`, antiforgery | `Reauthenticate` yok | Bilerek farklı (yeniden kimlik doğrulama `prompt=login` ile) |
+| Token yanıtı | `access_token`, `expires_in`, `id_token`, `scope`, `token_type` | Aynı | Aynı |
+| id_token claim'leri | `sub`, `aud`, `exp`, `iat`, `auth_time`, `nonce`, `sid`, `amr` (dizi), `at_hash`, profil, `email_verified` (boolean), `role` (dizi), `user_type`, `title`, `student_no`/`personnel_no`, `department` | Aynı küme; `auth_time` yok; ek olarak `azp` ve OpenIddict'in `oi_*` claim'leri | Bilerek farklı (`auth_time`'ı kit kullanmıyor; eklenince bizim istemcilerimizin token'ı da değişirdi) |
+| userinfo | Profil + `role` dizisi + `kurum` claim'leri | Aynı | Aynı |
+| Access token | `iss`, `sub`, `aud` (= client_id), `client_id`, `scope`, `sid`, `jti`, `iat`, `exp` | `aud` yok (kaynak sunucusu yok), ek `role` ve `oi_*` | Bilerek farklı (kit access token'ı doğrulamaz; bizde access token kaynak sunucusu için) |
+| logout_token | `iss`, `aud`, `iat`, `exp`, `jti`, `sub`, `sid`, `events`; form gövdesi | Aynı + `nbf` | Kapandı (fazlası zararsız) |
+| Uç adları | `/connect/endsession`, `/connect/revocation`, `/.well-known/jwks.json`, `/connect/introspect` | `/connect/logout`, `/connect/revoke`, `/.well-known/jwks`, introspection yok | Bilerek farklı (keşifte ilan edilir; kit keşiften okur) |
+| `response_modes_supported` | `query`, `form_post` | `query`, `fragment` | Bilerek farklı (form_post CSP'yi gevşetmeyi gerektirir) |
+| `token_endpoint_auth_methods_supported` | `client_secret_basic`, `client_secret_post`, `none` | `client_secret_post`, `client_secret_basic`, `private_key_jwt` | Bilerek farklı (açık istemci sırsız çalışır; liste OpenIddict'in) |
+| `grant_types_supported`, `scopes_supported` | code, refresh; 6 kapsam | + `client_credentials`; + bizim API kapsamlarımız | Bilerek farklı (bizim otomasyonlarımız için) |
+| `prompt_values_supported`, `ui_locales_supported` | `none login consent`; `tr` | + `select_account`; `ui_locales` ilan edilmez | Bilerek farklı (arayüz zaten Türkçe) |
+| Demo verisi | akademik1'de `title` yok; idari1'de `department` (birim adı) var | akademik1'de `title` var; idari1'de `department` yok (bölümü yok) | Bilerek farklı (örnek veri; claim türleri aynı) |
+| Birden çok istemci dosyası | `--istemci "a;b"`, `istemciler` klasörü | Tekrarlanabilir `--istemci`/`--teksifre`, klasör (kendisi + bir alt düzey) | Kapandı (R24; biçim farklı, işlev aynı) |
+| Yönetim paneli | `/yonetim` (`yonetici`) | Yok (`yonetici` yalnızca `SistemYoneticisi` rolü) | Bilerek farklı |
+| Kitin test aracı, varsayılan argümanlar | 9/9 (iki örnek) | 9/9 (iki örnek) | Kapandı (R24) |
 
 ## Bölüm yönetimi: uygulama erişimi (R22, tasarım notu)
 

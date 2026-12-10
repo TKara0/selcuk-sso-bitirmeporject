@@ -1,0 +1,25 @@
+{
+  "istemci": {
+    "clientId": "ornek-node-uygulamasi",
+    "ad": "Örnek Node Uygulaması",
+    "aciklama": "TekSifre kitinin Node paketiyle yazılmış örnek istemci; elle doğrulama içindir.",
+    "ikon": "clipboard-check",
+    "tur": "gizli",
+    "sir": "YER-TUTUCU-kur-ps1-gercek-sirri-uretir",
+    "anaSayfa": "http://localhost:5403",
+    "girisDonusAdresleri": ["http://localhost:5403/api/auth/callback"],
+    "cikisDonusAdresleri": ["http://localhost:5403/"],
+    "backchannelAdresi": "http://localhost:5403/api/auth/backchannel-logout",
+    "kapsamlar": "openid profile email roles kurum",
+    "izinliRoller": ["AkademikPersonel"]
+  },
+  "yeniRoller": [],
+  "demoKullanicilar": [],
+  "test": {
+    "girisAdresi": "http://localhost:5403/api/auth/login?returnTo=%2Fapi%2Fauth%2Fme",
+    "oturumAdresi": "http://localhost:5403/api/auth/me",
+    "cikis": { "adres": "http://localhost:5403/api/auth/logout", "yontem": "POST" },
+    "kullanici": "akademik1",
+    "izinsizKullanici": "231101001"
+  }
+}

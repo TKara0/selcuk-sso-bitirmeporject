@@ -16,6 +16,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     {
         // Discovery ve JWKS kimlik sunucusundan alınır; imza anahtarı oradan doğrulanır.
         options.Authority = kimlik["Authority"];
+        // Metadata için https şartı yalnızca yerel makinedeki http kimlik sunucusunda (TekSifre uyum modu) kalkar.
+        options.RequireHttpsMetadata = !(Uri.TryCreate(options.Authority, UriKind.Absolute, out var authority)
+            && authority.Scheme == Uri.UriSchemeHttp && authority.IsLoopback);
         options.Audience = kimlik["Audience"] ?? "demo-api";
         options.MapInboundClaims = false;
         // 401 yanıtındaki WWW-Authenticate başlığına hata ayrıntısı (imza, süre vb.) yazılmaz.

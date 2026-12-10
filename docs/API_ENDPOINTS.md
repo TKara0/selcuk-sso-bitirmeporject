@@ -31,6 +31,11 @@ eder; e-posta yalnızca `KurumsalHesap:Mod=TestApi` iken kurumsal yola gider.
 
 Kapalıyken hepsi 404. Ayrıntı [teksifre-uyumu.md](teksifre-uyumu.md).
 
+R24: bu modda sunucu yerel TekSifre'nin yerine yalnızca `TekSifreUyum:Adres`'te (varsayılan `http://localhost:5000`, yalnızca
+loopback) dinler; discovery'deki `issuer` sonda `/` olmadan (`http://localhost:5000`). Uç adları bizimkidir ve discovery'den
+okunur: `/connect/endsession` yerine `/connect/logout`, `/connect/revocation` yerine `/connect/revoke`, JWKS
+`/.well-known/jwks`; introspection yok (kit kullanmaz). Mod kapalıyken https://localhost:5001 ve issuer `https://localhost:5001/`.
+
 | Uç | Method | Amaç | Notlar |
 |---|---|---|---|
 | `/giris` | GET/POST | TekSifre giriş formu (`girisFormu`; `UserName`, `Password`, antiforgery) | Başarıda 3xx; mevcut `LoginModel` mantığı (kurumsal giriş, kilit, istek sınırı 10/dk, denetim); 2FA açıksa `/giris/dogrulama` |

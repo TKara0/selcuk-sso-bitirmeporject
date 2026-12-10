@@ -12,8 +12,13 @@ Tek Şifre Giriş Sistemi: tek komutla başlatma (Windows; yalnızca Python stan
     python start.py --sadece staj,obis yalnızca seçili uygulamaları başlat (kimlik sunucusu her zaman başlar)
     python start.py --tarayici-acma    tarayıcıyı açma
     python start.py --hesaplar         yalnızca TEST_KULLANICILARI.md'yi üret (gösterim hesapları; git'e girmez)
-    python start.py --teksifre <yol>   kimlik sunucusunu TekSifre uyum modunda başlat (yalnızca Development;
-                                       <yol> bir teksifre-istemci.json dosyası, docs/teksifre-uyumu.md)
+    python start.py --teksifre <yol>   kimlik sunucusunu TekSifre uyum modunda, yerel TekSifre'nin yerine
+                                       http://localhost:5000'de başlat (yalnızca Development; docs/teksifre-uyumu.md).
+                                       <yol> bir teksifre-istemci.json dosyası veya bir klasör (kendisi ve bir alt
+                                       düzeyindeki teksifre-istemci.json dosyalarının hepsi); tekrarlanabilir. Varsayılan
+                                       olarak yalnızca kimlik sunucusu ve Demo OBİS başlar (--sadece ile eklenir); portu
+                                       dosyalardaki bir adresle çakışan uygulamamız başlatılmaz.
+    python start.py --oz-test          TekSifre klasör, seçim ve port çakışması kurallarının kendi kendine denemesi
 
 Uygulama listesi burada yinelenmez: scripts/run-all.ps1'den okunur ve uygulamalar `run-all.ps1 -ArkaPlan` ile
 başlatılır (çıktı logs/<ad>.log, PID'ler logs/run-all.pids); kapatma `scripts/durdur-hepsi.ps1` iledir. Tek Kapı
@@ -68,6 +73,13 @@ KIMLIK_ADRESI = "https://localhost:5001"
 # aynı; StartPyTutarlilikTests denetler). Parola yalnızca user-secrets'taki TekSifreUyum:DemoParola değeridir.
 TEKSIFRE_DEMO_KULLANICILARI = ("yonetici", "231101001", "231101002", "akademik1", "idari1", "baskan1")
 TEKSIFRE_DEMO_PAROLA_ANAHTARI = "TekSifreUyum:DemoParola"
+# Uyum modunda kimlik sunucusu yerel TekSifre'nin adresindedir (TekSifreAyarlari.VarsayilanAdres; run-all.ps1 aynı).
+TEKSIFRE_ADRESI = "http://localhost:5000"
+TEKSIFRE_KIMLIK_PORTU = 5000
+# Klasör verildiğinde aranan dosya adı (klasörün kendisi ve bir alt düzeyi; TekSifreAyarlari.IstemciDosyaAdi).
+TEKSIFRE_DOSYA_ADI = "teksifre-istemci.json"
+# Uyum modunda kimlik sunucusunun yanında her zaman başlayan uygulamalarımız (tek oturum denemesi; run-all.ps1 aynı).
+TEKSIFRE_VARSAYILAN_UYGULAMALAR = ("obis",)
 IDENTITY_PROJESI = "src/Selcuk.Identity"
 KIMLIK_SUNUCUSU_AD = "kimlik"
 
@@ -211,6 +223,119 @@ def secili_uygulamalar(tum: list[dict], sadece: str | None) -> list[dict]:
     return [u for u in tum if u["ad"] == KIMLIK_SUNUCUSU_AD or u["ad"] in istenen]
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# TekSifre uyum modu: dosya/klasör, başlatma listesi ve port çakışması (saf işlevler; --oz-test dener)
+
+def teksifre_dosyalari(yollar: list[str]) -> list[Path]:
+    """Her yol bir dosya veya klasör: klasörün kendisindeki ve bir alt düzeyindeki teksifre-istemci.json dosyaları
+    (ad sırasıyla). Bulunamayan yol, dosyasız klasör veya virgül içeren yol ValueError verir."""
+    dosyalar: list[Path] = []
+    for metin in yollar:
+        yol = Path(metin).resolve()
+        if "," in str(yol) or '"' in str(yol) or "'" in str(yol):
+            raise ValueError(f"TekSifre yolunda virgül veya tırnak olamaz: {yol}")
+        if yol.is_file():
+            dosyalar.append(yol)
+            continue
+        if not yol.is_dir():
+            raise ValueError(f"TekSifre istemci dosyası veya klasörü bulunamadı: {yol}")
+        bulunan = [yol / TEKSIFRE_DOSYA_ADI] if (yol / TEKSIFRE_DOSYA_ADI).is_file() else []
+        for alt in sorted((a for a in yol.iterdir() if a.is_dir()), key=lambda a: a.name.lower()):
+            if (alt / TEKSIFRE_DOSYA_ADI).is_file():
+                bulunan.append(alt / TEKSIFRE_DOSYA_ADI)
+        if not bulunan:
+            raise ValueError(f"Klasörde {TEKSIFRE_DOSYA_ADI} yok (kendisi ve bir alt düzeyi arandı): {yol}")
+        dosyalar.extend(bulunan)
+    tekil: list[Path] = []
+    for d in dosyalar:
+        if d not in tekil:
+            tekil.append(d)
+    return tekil
+
+
+def teksifre_portlari(dosyalar: list[Path]) -> dict[int, Path]:
+    """Dosyalardaki bütün yerel adreslerin (istemci ve test bölümleri) portları → ilk geçtiği dosya."""
+    from urllib.parse import urlsplit
+
+    portlar: dict[int, Path] = {}
+
+    def gez(deger, dosya: Path) -> None:
+        if isinstance(deger, dict):
+            for v in deger.values():
+                gez(v, dosya)
+        elif isinstance(deger, list):
+            for v in deger:
+                gez(v, dosya)
+        elif isinstance(deger, str) and deger.startswith(("http://", "https://")):
+            try:
+                parca = urlsplit(deger)
+                port = parca.port or (443 if parca.scheme == "https" else 80)
+            except ValueError:
+                return
+            if parca.hostname in ("localhost", "127.0.0.1", "::1"):
+                portlar.setdefault(port, dosya)
+
+    for dosya in dosyalar:
+        try:
+            gez(json.loads(dosya.read_text(encoding="utf-8-sig")), dosya)
+        except (OSError, ValueError) as hata:
+            raise ValueError(f"{dosya}: okunamadı ({hata})") from hata
+    return portlar
+
+
+def teksifre_secimi(tum: list[dict], sadece: str | None, portlar: dict[int, Path]) -> tuple[list[dict], list[dict]]:
+    """Uyum modunda başlatılacaklar: kimlik sunucusu (port 5000) + Demo OBİS + --sadece ile eklenenler; portu
+    dosyalardaki bir adresle çakışan uygulamamız atlanır. (başlatılacaklar, atlananlar) döner."""
+    secilen = secili_uygulamalar(tum, sadece) if sadece else [u for u in tum if u["ad"] == KIMLIK_SUNUCUSU_AD]
+    adlar = {u["ad"] for u in secilen} | set(TEKSIFRE_VARSAYILAN_UYGULAMALAR)
+    liste = [dict(u, port=TEKSIFRE_KIMLIK_PORTU) if u["ad"] == KIMLIK_SUNUCUSU_AD else u
+             for u in tum if u["ad"] == KIMLIK_SUNUCUSU_AD or u["ad"] in adlar]
+    atlanan = [u for u in liste if u["ad"] != KIMLIK_SUNUCUSU_AD and u["port"] in portlar]
+    return [u for u in liste if u not in atlanan], atlanan
+
+
+def oz_test() -> int:
+    """TekSifre klasör, seçim ve çakışma kurallarının kendi kendine denemesi (geçici klasörde; ağ yok)."""
+    import tempfile
+
+    tum = [{"ad": "kimlik", "baslik": "", "proje": "", "port": 5001}, {"ad": "obis", "baslik": "", "proje": "", "port": 5101},
+           {"ad": "yemekhane", "baslik": "", "proje": "", "port": 5102}, {"ad": "mudek", "baslik": "", "proje": "", "port": 5308},
+           {"ad": "intibak", "baslik": "", "proje": "", "port": 5301}]
+    with tempfile.TemporaryDirectory() as gecici:
+        kok = Path(gecici)
+        (kok / "a").mkdir()
+        (kok / "b").mkdir()
+        (kok / "b" / "derin").mkdir()
+        (kok / "a" / TEKSIFRE_DOSYA_ADI).write_text(json.dumps({"istemci": {"girisDonusAdresleri": ["http://localhost:5301/cb"]}}), encoding="utf-8")
+        (kok / "b" / "derin" / TEKSIFRE_DOSYA_ADI).write_text("{}", encoding="utf-8")
+        (kok / TEKSIFRE_DOSYA_ADI).write_text(json.dumps({"istemci": {"anaSayfa": "http://127.0.0.1:5310"},
+                                                          "$schema": "https://ornek.test/sema.json"}), encoding="utf-8")
+        dosyalar = teksifre_dosyalari([str(kok)])
+        assert dosyalar == [kok.resolve() / TEKSIFRE_DOSYA_ADI, kok.resolve() / "a" / TEKSIFRE_DOSYA_ADI], dosyalar
+        assert teksifre_dosyalari([str(kok / "a" / TEKSIFRE_DOSYA_ADI), str(kok / "a")]) == [kok.resolve() / "a" / TEKSIFRE_DOSYA_ADI]
+        # b/derin, b'ye göre bir alt düzeydedir (bulunur); kökten iki düzey aşağıdadır (bulunmaz, yukarıda denetlendi).
+        assert teksifre_dosyalari([str(kok / "b")]) == [kok.resolve() / "b" / "derin" / TEKSIFRE_DOSYA_ADI]
+        (kok / "bos").mkdir()
+        for hatali in (str(kok / "bos"), str(kok / "yok")):
+            try:
+                teksifre_dosyalari([hatali])
+                raise AssertionError(f"hata beklenirdi: {hatali}")
+            except ValueError:
+                pass
+        portlar = teksifre_portlari(dosyalar)
+        assert set(portlar) == {5301, 5310}, portlar
+
+    varsayilan, atlanan = teksifre_secimi(tum, None, {})
+    assert [u["ad"] for u in varsayilan] == ["kimlik", "obis"] and varsayilan[0]["port"] == TEKSIFRE_KIMLIK_PORTU and not atlanan
+    secim, atlanan = teksifre_secimi(tum, "mudek,intibak", {5301: Path("x")})
+    assert [u["ad"] for u in secim] == ["kimlik", "obis", "mudek"], secim
+    assert [u["ad"] for u in atlanan] == ["intibak"], atlanan
+    secim, atlanan = teksifre_secimi(tum, None, {5101: Path("x")})
+    assert [u["ad"] for u in secim] == ["kimlik"] and [u["ad"] for u in atlanan] == ["obis"]
+    yaz("start.py öz testi: TekSifre klasör, seçim ve port çakışması kuralları geçti.")
+    return 0
+
+
 def port_dolu(port: int) -> bool:
     try:
         with socket.create_connection(("localhost", port), timeout=1):
@@ -219,9 +344,10 @@ def port_dolu(port: int) -> bool:
         return False
 
 
-def https_yanit_veriyor(port: int) -> bool:
+def https_yanit_veriyor(port: int, sema: str = "https") -> bool:
     """https://localhost:<port>/ herhangi bir HTTP durum koduyla cevap veriyor mu (yönlendirme izlenmez, veri gönderilmez).
-    Yalnızca localhost'a bağlanıldığı için sertifika doğrulaması bu yoklamada kapalıdır; amaç uygulamanın ayakta olduğunu görmek."""
+    Yalnızca localhost'a bağlanıldığı için sertifika doğrulaması bu yoklamada kapalıdır; amaç uygulamanın ayakta olduğunu görmek.
+    TekSifre uyum modunda kimlik sunucusu http://localhost:5000'dedir (sema="http")."""
     baglam = ssl.create_default_context()
     baglam.check_hostname = False
     baglam.verify_mode = ssl.CERT_NONE
@@ -232,7 +358,7 @@ def https_yanit_veriyor(port: int) -> bool:
 
     acici = urllib.request.build_opener(urllib.request.HTTPSHandler(context=baglam), YonlendirmeYok)
     try:
-        acici.open(f"https://localhost:{port}/", timeout=5).close()
+        acici.open(f"{sema}://localhost:{port}/", timeout=5).close()
         return True
     except urllib.error.HTTPError:
         return True  # 3xx/4xx/5xx de "cevap veriyor" demektir
@@ -410,7 +536,7 @@ def kurumsal_ornek_satiri() -> str | None:
     return f"Kurumsal örnek hesap: {KURUMSAL_ORNEK_EPOSTA} (bölüm başkanı, bölüm kurulu üyesi ve mezuniyet komisyonu üyesi rolleri yerel eşlemeden) · {son}"
 
 
-def on_kontrol(uygulamalar: list[dict], tek_sifre: Path | None = None) -> bool:
+def on_kontrol(uygulamalar: list[dict], tek_sifre: list[Path] | None = None) -> bool:
     yaz("Ön kontrol")
     hepsi = True
 
@@ -482,14 +608,14 @@ def on_kontrol(uygulamalar: list[dict], tek_sifre: Path | None = None) -> bool:
         hepsi = False
 
     if tek_sifre is not None:
-        if tek_sifre.is_file():
-            tamam(f"TekSifre uyum modu: {tek_sifre.name} (yalnızca Development)")
-        else:
-            eksik(f"TekSifre istemci dosyası bulunamadı: {tek_sifre}", "--teksifre için var olan bir teksifre-istemci.json yolu ver")
-            hepsi = False
-        if TEKSIFRE_DEMO_PAROLA_ANAHTARI not in secrets_anahtarlari(IDENTITY_PROJESI):
-            uyari(f"user-secrets'ta {TEKSIFRE_DEMO_PAROLA_ANAHTARI} yok; TekSifre demo kullanıcıları oluşturulmaz "
-                  f"(dotnet user-secrets set \"{TEKSIFRE_DEMO_PAROLA_ANAHTARI}\" <parola> --project {IDENTITY_PROJESI})")
+        tamam(f"TekSifre uyum modu: {len(tek_sifre)} istemci dosyası, kimlik sunucusu {TEKSIFRE_ADRESI} (yalnızca Development)")
+        for dosya in tek_sifre:
+            yaz(f"      {dosya}")
+        ortam_anahtari = TEKSIFRE_DEMO_PAROLA_ANAHTARI.replace(":", "__")
+        if TEKSIFRE_DEMO_PAROLA_ANAHTARI not in secrets_anahtarlari(IDENTITY_PROJESI) and not os.environ.get(ortam_anahtari):
+            uyari(f"user-secrets'ta ve ortamda {TEKSIFRE_DEMO_PAROLA_ANAHTARI} yok; TekSifre demo kullanıcıları oluşturulmaz "
+                  f"(dotnet user-secrets set \"{TEKSIFRE_DEMO_PAROLA_ANAHTARI}\" <parola> --project {IDENTITY_PROJESI}; "
+                  "kitin test aracının varsayılan argümanları için kitin arac/README.md'sindeki demo parolası)")
 
     # Yalnızca bilgi: API'ye ulaşılamazsa kurumsal giriş çalışmaz ama başlatma durmaz (yerel hesaplar etkilenmez).
     adres = kurumsal_api_adresi()
@@ -752,10 +878,16 @@ def kapat_ve_dogrula(uygulamalar: list[dict]) -> bool:
     return False
 
 
+def sema(u: dict) -> str:
+    """Uyum modunda kimlik sunucusu http (port 5000); diğer her uygulama https."""
+    return "http" if u["ad"] == KIMLIK_SUNUCUSU_AD and u["port"] == TEKSIFRE_KIMLIK_PORTU else "https"
+
+
 def tablo_yaz(uygulamalar: list[dict], durumlar: dict[str, bool]) -> None:
     yaz(f"  {'Uygulama':<18}{'Adres':<28}Durum")
     for u in uygulamalar:
-        yaz(f"  {u['ad']:<18}{'https://localhost:' + str(u['port']):<28}{'✓ çalışıyor' if durumlar.get(u['ad']) else '✗ yanıt yok'}")
+        adres = f"{sema(u)}://localhost:{u['port']}"
+        yaz(f"  {u['ad']:<18}{adres:<28}{'✓ çalışıyor' if durumlar.get(u['ad']) else '✗ yanıt yok'}")
 
 
 def kullanicilari_yaz(uygulamalar: list[dict]) -> None:
@@ -770,8 +902,9 @@ def kullanicilari_yaz(uygulamalar: list[dict]) -> None:
 
 
 def baslat(uygulamalar: list[dict], sadece: str | None, tarayici_acma: bool, zaman_asimi: int,
-           tek_sifre: Path | None = None) -> int:
+           tek_sifre: list[Path] | None = None) -> int:
     hazir = on_kontrol(uygulamalar, tek_sifre)
+    giris_adresi = TEKSIFRE_ADRESI if tek_sifre is not None else KIMLIK_ADRESI
     hesaplari_yaz(tek_sifre is not None)
     yaz()
     if not hazir:
@@ -783,7 +916,8 @@ def baslat(uygulamalar: list[dict], sadece: str | None, tarayici_acma: bool, zam
     if sadece:
         komut += ["-Sadece", sadece]
     if tek_sifre is not None:
-        komut += ["-TekSifreIstemci", str(tek_sifre)]
+        # run-all.ps1 virgülle ayrılmış listeyi böler (yollarda virgül yok: teksifre_dosyalari reddeder).
+        komut += ["-TekSifreIstemci", ",".join(str(d) for d in tek_sifre)]
     try:
         kod = subprocess.run(komut, cwd=KOK).returncode
     except KeyboardInterrupt:
@@ -802,7 +936,7 @@ def baslat(uygulamalar: list[dict], sadece: str | None, tarayici_acma: bool, zam
     try:
         while time.time() < bitis and len(durumlar) < len(uygulamalar):
             for u in uygulamalar:
-                if u["ad"] not in durumlar and https_yanit_veriyor(u["port"]):
+                if u["ad"] not in durumlar and https_yanit_veriyor(u["port"], sema(u)):
                     durumlar[u["ad"]] = True
             if len(durumlar) < len(uygulamalar):
                 time.sleep(1)
@@ -817,7 +951,7 @@ def baslat(uygulamalar: list[dict], sadece: str | None, tarayici_acma: bool, zam
     cevapsiz = [u for u in uygulamalar if not durumlar.get(u["ad"])]
     if cevapsiz:
         for u in cevapsiz:
-            eksik(f"{u['ad']} (https://localhost:{u['port']}) {zaman_asimi} sn içinde cevap vermedi")
+            eksik(f"{u['ad']} ({sema(u)}://localhost:{u['port']}) {zaman_asimi} sn içinde cevap vermedi")
             log_sonu(u["ad"])
         yaz()
         yaz("Başlatma başarısız; kalan uygulamalar kapatılıyor (loglar logs/ altında kalır).")
@@ -825,11 +959,13 @@ def baslat(uygulamalar: list[dict], sadece: str | None, tarayici_acma: bool, zam
         return 1
 
     kullanicilari_yaz(uygulamalar)
-    yaz(f"Hazır: {KIMLIK_ADRESI}  (Uygulamalarım)")
+    yaz(f"Hazır: {giris_adresi}  (Uygulamalarım)")
+    if tek_sifre is not None:
+        yaz("TekSifre uyum modu: grupların uygulamaları kendi portlarında, hiçbir ayarları değiştirilmeden bu sunucuya bağlanır.")
     if tarayici_acma:
         yaz("Tarayıcı açılmadı (--tarayici-acma).")
     else:
-        webbrowser.open(KIMLIK_ADRESI)
+        webbrowser.open(giris_adresi)
     yaz("Kapatmak için Ctrl+C (veya başka bir oturumdan: python start.py --durdur).")
 
     try:
@@ -863,21 +999,41 @@ def main() -> int:
     ayrisici.add_argument("--tarayici-acma", action="store_true", help="tarayıcıyı açma")
     ayrisici.add_argument("--zaman-asimi", type=int, default=120, metavar="SN", help="uygulama başına cevap bekleme süresi (varsayılan 120)")
     ayrisici.add_argument("--hesaplar", action="store_true", help="yalnızca TEST_KULLANICILARI.md'yi üret (git'e girmez)")
-    ayrisici.add_argument("--teksifre", metavar="YOL", help="kimlik sunucusunu TekSifre uyum modunda başlat (teksifre-istemci.json yolu; yalnızca Development)")
+    ayrisici.add_argument("--teksifre", metavar="YOL", action="append",
+                          help="kimlik sunucusunu TekSifre uyum modunda http://localhost:5000'de başlat (teksifre-istemci.json "
+                               "dosyası veya klasörü; tekrarlanabilir; yalnızca Development)")
+    ayrisici.add_argument("--oz-test", action="store_true", help="TekSifre klasör, seçim ve port çakışması kurallarını dene")
     arguman = ayrisici.parse_args()
     if arguman.deneme and not arguman.kurulum:
         ayrisici.error("--deneme yalnızca --kurulum ile kullanılır")
+    if arguman.oz_test:
+        return oz_test()
 
     if sys.platform != "win32":
         yaz("Bu betik Windows içindir (LocalDB ve PowerShell betikleri).")
         return 2
     tum = uygulamalari_oku()
-    uygulamalar = secili_uygulamalar(tum, arguman.sadece)
     if arguman.durdur:
-        return durdur(tum)
+        return durdur(tum + [{"ad": KIMLIK_SUNUCUSU_AD, "baslik": "", "proje": "", "port": TEKSIFRE_KIMLIK_PORTU}])
     if arguman.kurulum:
         return kurulum(tum, arguman.deneme)
-    tek_sifre = Path(arguman.teksifre).resolve() if arguman.teksifre else None
+    tek_sifre: list[Path] | None = None
+    if arguman.teksifre:
+        try:
+            tek_sifre = teksifre_dosyalari(arguman.teksifre)
+            portlar = teksifre_portlari(tek_sifre)
+        except ValueError as hata:
+            yaz(str(hata))
+            yaz("Hiçbir uygulama başlatılmadı.")
+            return 2
+        if TEKSIFRE_KIMLIK_PORTU in portlar:
+            yaz(f"TekSifre istemci dosyası kimlik sunucusunun portunu ({TEKSIFRE_KIMLIK_PORTU}) kullanıyor: {portlar[TEKSIFRE_KIMLIK_PORTU]}")
+            return 2
+        uygulamalar, atlanan = teksifre_secimi(tum, arguman.sadece, portlar)
+        for u in atlanan:
+            uyari(f"{u['ad']} (:{u['port']}) başlatılmayacak: port bir TekSifre istemci dosyasında geçiyor ({portlar[u['port']]})")
+    else:
+        uygulamalar = secili_uygulamalar(tum, arguman.sadece)
     if arguman.hesaplar:
         return 0 if hesaplari_yaz(tek_sifre is not None) else 1
     return baslat(uygulamalar, arguman.sadece, arguman.tarayici_acma, arguman.zaman_asimi, tek_sifre)

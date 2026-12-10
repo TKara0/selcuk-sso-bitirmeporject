@@ -31,6 +31,24 @@ public static class TekSifreRolleri
     /// <summary>Kullanıcıya özgü, katalogda olmayan TekSifre rolleri (kullanıcı claim türü).</summary>
     public const string RolClaimi = "teksifre_rol";
 
+    /// <summary>
+    /// <see cref="RolClaimi"/> değerlerinden hangilerinin <c>TekSifreUyum:RolAtamalari</c>'ndan geldiğini işaretler
+    /// (kullanıcı claim türü): ayardan çıkarılan atama bir sonraki girişte geri alınabilsin diye. Hiçbir token'a gitmez.
+    /// </summary>
+    public const string RolAtamasiClaimi = "teksifre_rol_atamasi";
+
+    /// <summary>
+    /// Kitin ortak kurallarındaki (kurallar.md §2.1, v0.3.2) otomasyon yönetici rolleri. Kitin dosyası kullanılmaz;
+    /// adlar burada tutulur. <c>TekSifreUyum:RolAtamalari</c> bunları, yüklenen dosyaların <c>yeniRoller</c>'ini ve
+    /// <see cref="SistemYoneticisi"/>'ni verebilir.
+    /// </summary>
+    public static readonly IReadOnlyList<string> KitYoneticiRolleri =
+    [
+        "SdsYoneticisi", "IskurYoneticisi", "EtikKurulYoneticisi", "CapYdpKoordinatoru", "DanismanlikYoneticisi",
+        "StajYoneticisi", "IntibakYoneticisi", "MezuniyetYoneticisi", "KurulKarariYoneticisi", "MudekYoneticisi",
+        "LisansProjeYoneticisi",
+    ];
+
     /// <summary>İsteğe bağlı unvan (ör. "Prof. Dr."); kullanıcı claim türü. Token'da <c>title</c> olarak gider.</summary>
     public const string UnvanClaimi = "unvan";
 

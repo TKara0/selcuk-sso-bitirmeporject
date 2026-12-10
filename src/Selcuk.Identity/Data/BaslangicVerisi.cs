@@ -12,13 +12,21 @@ namespace Selcuk.Identity.Data;
 /// istemcileri (demo-obis, demo-yemekhane), on bir bölüm otomasyonunu (intibak-, staj-, etik-kurul-, mezuniyet-,
 /// bolum-kurul-, danismanlik-, iskur-, mudek-, lisans-projeleri-, sinav-analizi- ve cap-yandal-otomasyonu) ve Tek Kapı'yı (public istemci,
 /// izinli kullanıcılar Istemciler:TekKapi:IzinliKullaniciAdlari ayarından) ekler veya günceller.
+/// TekSifre uyum modunda bir istemci dosyası bizim otomasyonlarımızdan biriyle aynı client_id'yi taşıyorsa o otomasyon bu
+/// açılışta kaydedilmez (dosyadaki istemci onu devralır: <see cref="TekSifre.TekSifreBaslangici"/>); mod kapalıyken veya
+/// dosya çıkarılınca bir sonraki açılışta tanım koddaki hâline birebir eşitlenir.
 /// </summary>
+/// <param name="tekSifre">Verilmezse uygulamanın kayıtlı uyum yapılandırması (yoksa kapalı) kullanılır.</param>
 public sealed class BaslangicVerisi(
     IServiceProvider services,
     IHostEnvironment environment,
     IConfiguration configuration,
-    ILogger<BaslangicVerisi> logger) : IHostedService
+    ILogger<BaslangicVerisi> logger,
+    TekSifre.TekSifreYapilandirmasi? tekSifre = null) : IHostedService
 {
+    private readonly IReadOnlySet<string> _devralinan =
+        (tekSifre ?? services.GetService<TekSifre.TekSifreYapilandirmasi>() ?? TekSifre.TekSifreYapilandirmasi.Kapali).IstemciKimlikleri;
+
     /// <summary>Development test kullanıcısı; şifresi TestKullanicilari:{AyarAnahtari}:Sifre (user-secrets).</summary>
     public sealed record TestKullanicisi(
         string AyarAnahtari, string KullaniciAdi, string AdSoyad, string? Fakulte, string? Bolum,
@@ -170,6 +178,12 @@ public sealed class BaslangicVerisi(
     private async Task KaydetVeyaGuncelleAsync(
         IOpenIddictApplicationManager applicationManager, OpenIddictApplicationDescriptor descriptor)
     {
+        if (_devralinan.Contains(descriptor.ClientId!) && TekSifre.TekSifreBaslangici.DevralinabilirMi(descriptor.ClientId!))
+        {
+            // Uyum modunda aynı client_id'li TekSifre istemci dosyası var: kayıt TekSifreBaslangici'nda dosyadan yapılır.
+            return;
+        }
+
         // http yalnızca 127.0.0.1 loopback adreslerinde kabul edilir; aksi hâlde açılış durur.
         Istemciler.AdresleriDogrula(descriptor);
         var mevcut = await applicationManager.FindByClientIdAsync(descriptor.ClientId!);

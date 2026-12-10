@@ -1,0 +1,5 @@
+# İndirilen kit dosyaları (paket ve test aracı), npm bağımlılıkları ve yerel sır içeren dosya depoya girmez.
+indirilenler/
+node_modules/
+package-lock.json
+teksifre-istemci.json

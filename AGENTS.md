@@ -51,7 +51,11 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
     kişilerin o uygulamadaki oturumu/token'ları kapanır (Back-Channel Logout); açınca hiçbir oturum kapanmaz. Denetim:
     `BolumErisimKapatildi`, `BolumErisimAcildi`. Otomasyonların menü yetkisi değişmez.
   - **TekSifre uyum modu** (isteğe bağlı, yalnızca Development/Testing; `TekSifreUyum:Etkin`, varsayılan kapalı): fakülte
-    grubunun TekSifre kitiyle yazdığı otomasyonlar yalnızca Authority'yi bu kimlik sunucusuna çevirerek bağlanabilir
+    grubunun TekSifre kitiyle yazdığı otomasyonlar hiçbir ayarı değiştirmeden bağlanır: sunucu bu modda yerel TekSifre'nin
+    yerine yalnızca `TekSifreUyum:Adres`'te (varsayılan http://localhost:5000, yalnızca loopback; http yalnızca bu modda,
+    Development ve loopback'te) dinler, issuer sonda `/` olmadan yayınlanır (`TekSifre/TekSifreIssuer.cs`), çerezler
+    `SameAsRequest`; aynı client_id'li dosya 11 otomasyondan birini o açılışta devralır (mod kapanınca koddaki hâline döner);
+    `TekSifreUyum:RolAtamalari` kitin yönetici rollerini/yeniRoller'i verir; `start.py --teksifre` dosya veya klasör alır
     (`/giris`, `/giris/dogrulama`, `/hesabim`, `/cikis`, `kurum` kapsamı, `form_post`). `teksifre-istemci.json` dosyaları
     açılışta OpenIddict'e `kaynak=teksifre-istemci` işaretiyle kaydedilir; demo parolası yalnızca user-secrets'ta
     (`TekSifreUyum:DemoParola`). `scripts/run-all.ps1 -TekSifreIstemci <dosya>` ile açılır; kitin hiçbir dosyası depoda

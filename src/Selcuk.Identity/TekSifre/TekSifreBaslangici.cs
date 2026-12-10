@@ -55,6 +55,12 @@ public sealed class TekSifreBaslangici(
             return;
         }
 
+        var devralinan = yapilandirma.Dosyalar.Select(d => d.Istemci.ClientId).Where(DevralinabilirMi).ToList();
+        if (devralinan.Count > 0)
+        {
+            logger.LogWarning("TekSifre istemci dosyaları şu istemcilerimizi bu açılışta devraldı: {Istemciler}", string.Join(", ", devralinan));
+        }
+
         await using var scope = services.CreateAsyncScope();
         var applicationManager = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
         foreach (var dosya in yapilandirma.Dosyalar)
@@ -89,16 +95,27 @@ public sealed class TekSifreBaslangici(
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    /// <summary>İstemci kaydı: yoksa oluşturulur, varsa güncellenir; aynı dosya iki kez okunsa tek istemci kalır.</summary>
+    /// <summary>
+    /// Bir TekSifre istemci dosyasının devralabileceği istemcilerimiz: on bir bölüm otomasyonu (kitin port tablosu aynı
+    /// adları kullanır: staj-otomasyonu, intibak-otomasyonu, ...). Demo OBİS, Demo Yemekhane ve Tek Kapı devralınmaz.
+    /// </summary>
+    public static bool DevralinabilirMi(string clientId) =>
+        Yonetim.BolumErisimi.OtomasyonKimlikleri.Contains(clientId, StringComparer.Ordinal);
+
+    /// <summary>
+    /// İstemci kaydı: yoksa oluşturulur, varsa güncellenir; aynı dosya iki kez okunsa tek istemci kalır. Aynı kimlikte
+    /// bizim bir otomasyon istemcimiz varsa dosyadaki tanımla değiştirilir (devralma; bir sonraki uyum modsuz açılışta
+    /// <see cref="BaslangicVerisi"/> geri yükler). Başka bir istemcimizin (ör. demo-obis) kimliği dosyada geçerse açılış durur.
+    /// </summary>
     public async Task IstemciKaydetAsync(IOpenIddictApplicationManager applicationManager, TekSifreIstemci istemci,
         CancellationToken cancellationToken = default)
     {
         var tanim = Tanim(istemci);
         if (await applicationManager.FindByClientIdAsync(istemci.ClientId, cancellationToken) is { } mevcut)
         {
-            // Başka kaynaktan (ör. kendi 14 istemcimizden) gelen bir istemcinin üzerine yazılmaz.
             var ozellikler = await applicationManager.GetPropertiesAsync(mevcut, cancellationToken);
-            if (!ozellikler.TryGetValue(KaynakOzelligi, out var kaynak) || kaynak.GetString() != KaynakDegeri)
+            if ((!ozellikler.TryGetValue(KaynakOzelligi, out var kaynak) || kaynak.GetString() != KaynakDegeri)
+                && !DevralinabilirMi(istemci.ClientId))
             {
                 throw new InvalidOperationException(
                     $"'{istemci.ClientId}' istemci kimliği bu sunucudaki başka bir istemciye ait; dosyadaki clientId değiştirilmeli.");

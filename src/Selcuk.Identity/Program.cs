@@ -25,6 +25,30 @@ var builder = WebApplication.CreateBuilder(args);
 var tekSifre = new Lazy<TekSifreYapilandirmasi>(
     () => TekSifreYapilandirmasi.Oku(builder.Configuration, builder.Environment, args));
 builder.Services.AddSingleton(_ => tekSifre.Value);
+builder.Services.AddSingleton<YayinlananIssuer>();
+
+// Uyum modunda sunucu yerel TekSifre'nin yerine geçer: yalnızca TekSifreUyum:Adres'te (varsayılan http://localhost:5000,
+// yalnızca loopback; TekSifreAyarlari doğrular) dinler. Koddan verilen uç, launchSettings/ASPNETCORE_URLS adreslerini
+// (https://localhost:5001) geçersiz kılar. Mod kapalıyken Kestrel ayarına dokunulmaz.
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    if (tekSifre.Value.Etkin)
+    {
+        var adres = tekSifre.Value.Ayarlar.Adres;
+        if (adres.Scheme == Uri.UriSchemeHttps)
+        {
+            kestrel.ListenLocalhost(adres.Port, uc => uc.UseHttps());
+        }
+        else
+        {
+            kestrel.ListenLocalhost(adres.Port);
+        }
+    }
+});
+
+// Çerezlerin Secure ilkesi: her zaman Secure; yalnızca uyum modunda (Development + loopback http) isteğe göre (http'de
+// Secure çerez tarayıcıya geri gönderilmez).
+CookieSecurePolicy CerezGuvenligi() => tekSifre.Value.Etkin ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
@@ -78,7 +102,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = "SelcukSSO.Oturum";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SecurePolicy = CerezGuvenligi();
     // Lax: istemci uygulamadan /connect/authorize'a yapılan yönlendirmede oturum çerezi gönderilebilsin.
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.ExpireTimeSpan = oturumSuresi;
@@ -87,8 +111,13 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = tekSifre.Value.Etkin ? "/giris" : "/Account/Login";
     options.LogoutPath = "/connect/logout";
     options.AccessDeniedPath = "/Account/AccessDenied";
-    // Her oturuma bir oturum kimliği (sid) verilir; id_token'a ve Back-Channel Logout'a girer.
-    options.Events.OnSigningIn = OturumKimligi.OturumAcilirkenAsync;
+    // Her oturuma bir oturum kimliği (sid) verilir; id_token'a ve Back-Channel Logout'a girer. Uyum modunda ayrıca
+    // TekSifreUyum:RolAtamalari kullanıcıya uygulanır (kapalıyken hiçbir şey yapmaz).
+    options.Events.OnSigningIn = async context =>
+    {
+        await OturumKimligi.OturumAcilirkenAsync(context);
+        await TekSifreRolAtamalari.OturumAcilirkenAsync(context);
+    };
     // Güvenlik damgası her istekte kontrol edilir: şifre değişince diğer oturumlar hemen kapanır.
     options.Events.OnValidatePrincipal = OturumDamgasi.DogrulaAsync;
 });
@@ -174,14 +203,14 @@ builder.Services.AddAntiforgery(options =>
 {
     options.Cookie.Name = "SelcukSSO.Antiforgery";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SecurePolicy = CerezGuvenligi();
     options.Cookie.SameSite = SameSiteMode.Strict;
 });
 
 // Uygulamadaki tüm çerezler için alt sınır (Identity'nin dış giriş çerezleri dahil).
 builder.Services.Configure<CookiePolicyOptions>(options =>
 {
-    options.Secure = CookieSecurePolicy.Always;
+    options.Secure = CerezGuvenligi();
     options.HttpOnly = HttpOnlyPolicy.Always;
     options.MinimumSameSitePolicy = SameSiteMode.Lax;
 });
@@ -252,6 +281,9 @@ builder.Services.AddOpenIddict()
                 return;
             }
 
+            // Issuer yerel TekSifre'nin adresidir (OpenIddict:Issuer yerine). Yayınlanan biçim (sonda "/" yok)
+            // TekSifreIssuerIsleyicileri'nde uygulanır.
+            server.Issuer = tekSifre.Value.Ayarlar.Adres;
             server.Scopes.Add(TekSifreRolleri.KurumKapsami);
             foreach (var claim in new[]
             {
@@ -266,6 +298,12 @@ builder.Services.AddOpenIddict()
             // bunu engeller. Kit paketi de query kullanır; bu modda yalnızca query ve fragment kalır.
             server.ResponseModes.Remove(ResponseModes.FormPost);
         });
+
+        // Uyum modunda yayınlanan issuer (keşif, imzalanan token'lar, yetkilendirme yanıtındaki iss) yerel TekSifre'nin
+        // biçimindedir; mod kapalıyken işleyiciler hiçbir şeyi değiştirmez.
+        options.AddEventHandler(TekSifreIssuerIsleyicileri.Kesif)
+               .AddEventHandler(TekSifreIssuerIsleyicileri.Token)
+               .AddEventHandler(TekSifreIssuerIsleyicileri.YetkilendirmeYaniti);
 
         // Tanı metinleri (TekSifre sözleşmesi, yalnızca uyum modunda): bilinmeyen istemci ve kayıtsız dönüş adresi ayrı,
         // okunur 400 yanıtı verir. Mod kapalıyken işleyici hiçbir şeyi değiştirmez.
@@ -366,6 +404,16 @@ builder.Services.AddOpenIddict()
         options.UseAspNetCore();
     });
 
+// OpenIddict https dışındaki istekleri reddeder (taşıma güvenliği şartı). Bu şart yalnızca uyum modunda kalkar: sunucu
+// o zaman yalnızca loopback http adresinde (yerel TekSifre'nin adresi) dinler. Diğer bütün durumlarda şart sürer.
+builder.Services.Configure<OpenIddict.Server.AspNetCore.OpenIddictServerAspNetCoreOptions>(options =>
+{
+    if (tekSifre.Value.Etkin && tekSifre.Value.Ayarlar.Adres.Scheme == Uri.UriSchemeHttp)
+    {
+        options.DisableTransportSecurityRequirement = true;
+    }
+});
+
 builder.Services.AddRazorPages().AddRazorPagesOptions(options =>
 {
     // TekSifre uyum modu kapalıyken /giris, /giris/dogrulama, /hesabim ve /cikis yoktur (404).
@@ -426,7 +474,12 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+// Uyum modunda sunucunun https ucu yoktur (yalnızca loopback http); yönlendirilecek bir adres olmadığı için atlanır.
+if (!tekSifre.Value.Etkin)
+{
+    app.UseHttpsRedirection();
+}
+
 app.UseCookiePolicy();
 app.UseStaticFiles();
 app.UseRouting();

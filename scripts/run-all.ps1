@@ -17,10 +17,15 @@
 # başlatılan işlemlerin PID'leri (başlangıç zamanıyla) logs\run-all.pids dosyasına yazılır. Kapatmak için:
 #   powershell -ExecutionPolicy Bypass -File scripts\durdur-hepsi.ps1
 # Tek Kapı (-TekKapi) her durumda kendi penceresinde açılır ve durdur-hepsi.ps1 onu kapatmaz.
-# -TekSifreIstemci <yol> verilirse kimlik sunucusu TekSifre uyum modunda başlar (yalnızca Development; docs/teksifre-uyumu.md):
-#   o yoldaki teksifre-istemci.json dosyası okunur, istemci kaydedilir. Verilmezse kimlik sunucusu bugünkü gibi başlar.
-#   Demo kullanıcılar için TekSifreUyum:DemoParola user-secrets'ta olmalıdır (betik parola yazmaz veya göstermez).
-#   powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -Sadece obis -TekSifreIstemci C:\yol\teksifre-istemci.json
+# -TekSifreIstemci '<yol>[,<yol>...]' (virgülle ayrılmış tek metin) verilirse kimlik sunucusu TekSifre uyum modunda, yerel TekSifre'nin yerine
+#   http://localhost:5000'de başlar (yalnızca Development; docs/teksifre-uyumu.md). Her yol bir teksifre-istemci.json
+#   dosyası veya bir klasördür (klasörün kendisindeki ve bir alt düzeyindeki teksifre-istemci.json dosyalarının hepsi).
+#   Bu modda varsayılan olarak yalnızca kimlik sunucusu ve Demo OBİS başlar (gruplar kendi uygulamalarını çalıştırır);
+#   -Sadece ile diğerleri eklenir. Bizim uygulamalarımızın Authority'si ortam değişkeniyle (Kimlik__Authority)
+#   http://localhost:5000 olur; portu yüklenen dosyalardaki bir adresle çakışan uygulamamız başlatılmaz (uyarı yazılır).
+#   Verilmezse her şey bugünkü gibi başlar. Demo kullanıcılar için TekSifreUyum:DemoParola user-secrets'ta veya
+#   ortam değişkeninde olmalıdır (betik parola yazmaz veya göstermez).
+#   powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -TekSifreIstemci C:\yol\gruplar
 
 param(
     [switch] $TekKapi,
@@ -34,20 +39,68 @@ param(
 $ErrorActionPreference = 'Stop'
 $kok = Split-Path -Parent $PSScriptRoot
 
-# -TekSifreIstemci: dosya bulunamazsa hiçbir şey başlatılmaz (derleme dahil). Yol, kimlik sunucusuna --istemci ile mutlak
-# verilir (dotnet run çalışma klasörünü proje klasörü yapar). Tırnak karakteri içeren yol komut satırını bozacağı için reddedilir.
+# -TekSifreIstemci: her yol dosya veya klasör olabilir; klasörde kendisi ve bir alt düzeyindeki teksifre-istemci.json
+# dosyaları alınır (kimlik sunucusunun TekSifreAyarlari.DosyalariBul kuralı). Bulunamayan yol veya dosyasız klasör varsa
+# hiçbir şey başlatılmaz (derleme dahil). Dosyalar kimlik sunucusuna --istemci ile mutlak verilir (dotnet run çalışma
+# klasörünü proje klasörü yapar). Tırnak karakteri içeren yol komut satırını bozacağı için reddedilir.
+$tekSifreModu = $PSBoundParameters.ContainsKey('TekSifreIstemci')
+$tekSifreAdresi = 'http://localhost:5000'
+$tekSifreDosyalari = @()
 $kimlikEkArgumanlari = ''
-if ($PSBoundParameters.ContainsKey('TekSifreIstemci')) {
-    if ([string]::IsNullOrWhiteSpace($TekSifreIstemci) -or -not (Test-Path -LiteralPath $TekSifreIstemci -PathType Leaf)) {
-        Write-Host "TekSifre istemci dosyası bulunamadı: $TekSifreIstemci. Hiçbir uygulama başlatılmadı." -ForegroundColor Red
+if ($tekSifreModu) {
+    $yollar = @($TekSifreIstemci | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if ($yollar.Count -eq 0) {
+        Write-Host '-TekSifreIstemci için en az bir dosya veya klasör ver. Hiçbir uygulama başlatılmadı.' -ForegroundColor Red
         exit 2
     }
-    $tekSifreTamYol = (Resolve-Path -LiteralPath $TekSifreIstemci).ProviderPath
-    if ($tekSifreTamYol -match '["'']') {
-        Write-Host 'TekSifre istemci dosyası yolunda tırnak karakteri olamaz. Hiçbir uygulama başlatılmadı.' -ForegroundColor Red
-        exit 2
+    foreach ($yol in $yollar) {
+        if (-not (Test-Path -LiteralPath $yol)) {
+            Write-Host "TekSifre istemci dosyası veya klasörü bulunamadı: $yol. Hiçbir uygulama başlatılmadı." -ForegroundColor Red
+            exit 2
+        }
+        $tam = (Resolve-Path -LiteralPath $yol).ProviderPath
+        if (Test-Path -LiteralPath $tam -PathType Leaf) {
+            $tekSifreDosyalari += $tam
+            continue
+        }
+        $bulunan = @()
+        $kendisi = Join-Path $tam 'teksifre-istemci.json'
+        if (Test-Path -LiteralPath $kendisi -PathType Leaf) { $bulunan += $kendisi }
+        foreach ($alt in (Get-ChildItem -LiteralPath $tam -Directory | Sort-Object Name)) {
+            $aday = Join-Path $alt.FullName 'teksifre-istemci.json'
+            if (Test-Path -LiteralPath $aday -PathType Leaf) { $bulunan += $aday }
+        }
+        if ($bulunan.Count -eq 0) {
+            Write-Host "Klasörde teksifre-istemci.json yok (kendisi ve bir alt düzeyi arandı): $tam. Hiçbir uygulama başlatılmadı." -ForegroundColor Red
+            exit 2
+        }
+        $tekSifreDosyalari += $bulunan
     }
-    $kimlikEkArgumanlari = " -- --istemci `"$tekSifreTamYol`""
+    $tekSifreDosyalari = @($tekSifreDosyalari | Select-Object -Unique)
+    foreach ($dosya in $tekSifreDosyalari) {
+        if ($dosya -match '["'']') {
+            Write-Host 'TekSifre istemci dosyası yolunda tırnak karakteri olamaz. Hiçbir uygulama başlatılmadı.' -ForegroundColor Red
+            exit 2
+        }
+        $kimlikEkArgumanlari += " --istemci `"$dosya`""
+    }
+    $kimlikEkArgumanlari = " --" + $kimlikEkArgumanlari
+}
+
+# Yüklenen dosyalardaki bütün adreslerin (istemci ve test bölümleri) portları: bizim uygulamalarımızdan biri bu portlardan
+# birini kullanıyorsa o uygulama başlatılmaz (grubun uygulaması o portta çalışacak).
+function Get-TekSifrePortlari([string[]] $Dosyalar) {
+    $portlar = @{}
+    foreach ($dosya in $Dosyalar) {
+        $metin = Get-Content -LiteralPath $dosya -Raw -Encoding UTF8
+        foreach ($m in [regex]::Matches($metin, '"(https?://[^"\s]+)"')) {
+            $adres = $null
+            if ([uri]::TryCreate($m.Groups[1].Value, [UriKind]::Absolute, [ref] $adres) -and $adres.IsLoopback) {
+                $portlar[$adres.Port] = $dosya
+            }
+        }
+    }
+    return $portlar
 }
 
 # Ad: -Sadece ve log dosyası adı (ekran-goruntuleri.mjs'deki --sadece adlarıyla aynı).
@@ -85,10 +138,36 @@ if ($PSBoundParameters.ContainsKey('Sadece')) {
         Write-Host 'Kimlik sunucusu (5001) her zaman başlar. Hiçbir uygulama başlatılmadı.'
         exit 2
     }
+    if ($tekSifreModu) {
+        # Uyum modunda Demo OBİS her zaman başlar (tek oturum denemesi); -Sadece yalnızca ekler.
+        $secilenAdlar = @(@('obis') + $secilenAdlar | Select-Object -Unique)
+    }
     $uygulamalar = @($uygulamalar | Where-Object { $_.Ad -eq 'kimlik' -or $secilenAdlar -contains $_.Ad })
     if ($secilenAdlar -contains 'obis' -and $secilenAdlar -notcontains 'demo-api') {
         Write-Host "Not: Demo OBİS'in Notlarım ekranı Demo API'ye (demo-api) ihtiyaç duyar; eklemediğin için hata bandı görünür." -ForegroundColor Yellow
     }
+} elseif ($tekSifreModu) {
+    # Uyum modunda varsayılan: yalnızca kimlik sunucusu ve Demo OBİS (gruplar kendi uygulamalarını çalıştırır).
+    $uygulamalar = @($uygulamalar | Where-Object { $_.Ad -in @('kimlik', 'obis') })
+}
+
+if ($tekSifreModu) {
+    # Kimlik sunucusu yerel TekSifre'nin adresinde (http://localhost:5000) dinler.
+    $kimlik = $uygulamalar | Where-Object { $_.Ad -eq 'kimlik' }
+    $kimlik.Port = 5000
+    $kimlik.Baslik = 'Selcuk.Identity :5000 (TekSifre uyum modu)'
+
+    $tekSifrePortlari = Get-TekSifrePortlari $tekSifreDosyalari
+    if ($tekSifrePortlari.ContainsKey(5000)) {
+        Write-Host "TekSifre istemci dosyası kimlik sunucusunun portunu (5000) kullanıyor: $($tekSifrePortlari[5000]). Hiçbir uygulama başlatılmadı." -ForegroundColor Red
+        exit 2
+    }
+    $cakisan = @($uygulamalar | Where-Object { $_.Ad -ne 'kimlik' -and $tekSifrePortlari.ContainsKey($_.Port) })
+    foreach ($u in $cakisan) {
+        Write-Warning "$($u.Baslik) başlatılmadı: $($u.Port) portu bir TekSifre istemci dosyasında geçiyor ($($tekSifrePortlari[$u.Port]))."
+    }
+    $uygulamalar = @($uygulamalar | Where-Object { $cakisan -notcontains $_ })
+    Write-Host "TekSifre uyum modu: $($tekSifreDosyalari.Count) istemci dosyası; kimlik sunucusu $tekSifreAdresi."
 }
 
 $logKlasoru = Join-Path $kok 'logs'
@@ -160,6 +239,12 @@ foreach ($u in $uygulamalar) {
     $u.EkArgumanlar = if ($u.Ad -eq 'kimlik') { $kimlikEkArgumanlari } else { '' }
 }
 
+# Uyum modunda bizim istemcilerimizin Authority'si yerel TekSifre'nin adresi olur (yalnızca bu betiğin başlattığı
+# süreçlere geçen ortam değişkeni; appsettings dosyaları değişmez). Kimlik sunucusu bu ayarı okumaz.
+if ($tekSifreModu) {
+    $env:Kimlik__Authority = $tekSifreAdresi
+}
+
 $arkaPlanSurecleri = @{}
 if ($ArkaPlan) {
     New-Item -ItemType Directory -Force -Path $logKlasoru | Out-Null
@@ -207,7 +292,7 @@ if ($ArkaPlan) {
 
 if ($hazir -and -not $TarayiciAcma) {
     Write-Host 'Uygulamalar hazır. Tarayıcı açılıyor.'
-    Start-Process 'https://localhost:5001'
+    Start-Process $(if ($tekSifreModu) { $tekSifreAdresi } else { 'https://localhost:5001' })
 } elseif ($hazir) {
     Write-Host 'Uygulamalar hazır (-TarayiciAcma: tarayıcı açılmadı).'
 }

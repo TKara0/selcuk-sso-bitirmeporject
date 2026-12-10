@@ -20,6 +20,7 @@ public sealed class BackChannelLogoutGonderici(
     IOpenIddictApplicationManager applicationManager,
     IHttpClientFactory httpClientFactory,
     IOptionsMonitor<OpenIddictServerOptions> serverAyarlari,
+    YayinlananIssuer issuer,
     DenetimKaydedici denetim,
     TimeProvider zaman,
     ILogger<BackChannelLogoutGonderici> logger)
@@ -171,7 +172,8 @@ public sealed class BackChannelLogoutGonderici(
         return new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
             TokenType = "logout+jwt",
-            Issuer = ayarlar.Issuer!.AbsoluteUri,
+            // Keşif belgesi ve id_token'larla aynı değer (uyum modunda yerel TekSifre'nin biçimi).
+            Issuer = issuer.Deger,
             Audience = kayit.ClientId,
             IssuedAt = simdi,
             NotBefore = simdi,
