@@ -12,13 +12,15 @@ namespace Selcuk.Identity.TekSifre;
 /// TekSifre uyum modunda açılışta: dosyalardaki istemcileri OpenIddict'e idempotent kaydeder (<see cref="KaynakOzelligi"/>
 /// = "teksifre-istemci") ve (yalnızca <c>TekSifreUyum:DemoParola</c> user-secrets'ta varsa) demo kullanıcıları oluşturur.
 /// Kapalı modda hiçbir şey yapmaz. <see cref="BaslangicVerisi"/>'ndan sonra çalışır (roller ve kapsamlar hazırdır).
-/// Dosyadan çıkarılan istemci silinmez. Sırlar ve parola loglanmaz.
+/// Dosyadan çıkarılan istemci silinmez. Sırlar ve parola loglanmaz. Development'ta var olan TekSifre demo hesaplarının
+/// parolası DemoParola'ya eşitlenir (<see cref="DemoParolalariniEsitleAsync"/>).
 /// </summary>
 public sealed class TekSifreBaslangici(
     TekSifreYapilandirmasi yapilandirma,
     IServiceProvider services,
     IConfiguration configuration,
-    ILogger<TekSifreBaslangici> logger) : IHostedService
+    ILogger<TekSifreBaslangici> logger,
+    IHostEnvironment? ortam = null) : IHostedService
 {
     /// <summary>İstemcinin kaynağı: bu işaretli istemciler TekSifre sözleşmesine göre davranır (roller, claim'ler, 403).</summary>
     public const string KaynakOzelligi = "kaynak";
@@ -82,15 +84,71 @@ public sealed class TekSifreBaslangici(
         }
 
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        foreach (var hesap in YerlesikDemoHesaplar)
+        var hesaplar = YerlesikDemoHesaplar
+            .Concat(yapilandirma.Dosyalar.SelectMany(d => d.DemoKullanicilar).Select(DosyadanHesap))
+            .ToList();
+        foreach (var hesap in hesaplar)
         {
             await DemoKullaniciOlusturAsync(userManager, hesap, parola);
         }
 
-        foreach (var demo in yapilandirma.Dosyalar.SelectMany(d => d.DemoKullanicilar))
+        if ((ortam ?? services.GetService<IHostEnvironment>())?.IsDevelopment() == true)
         {
-            await DemoKullaniciOlusturAsync(userManager, DosyadanHesap(demo), parola);
+            await DemoParolalariniEsitleAsync(scope.ServiceProvider, hesaplar, parola);
         }
+    }
+
+    /// <summary>
+    /// R25: DemoParola sonradan değiştiyse önceden oluşmuş TekSifre demo hesaplarının (yerleşik altı hesap ve dosyalardaki
+    /// demoKullanicilar) parolasını Identity'nin sıfırlama akışıyla DemoParola'ya eşitler (R13'teki gösterim hesabı
+    /// eşitlemesi gibi: oturumlar ve token'lar kapanır, denetim kaydı yazılır). Yalnızca uyum modunda, Development'ta ve
+    /// DemoParola varken çağrılır. Hesap, kullanıcı adı ve ad soyadı demo tanımıyla aynıysa TekSifre demo hesabı sayılır
+    /// (aynı adla elle açılmış başka bir hesap etkilenmez). Bizim test ve gösterim hesaplarımız, ölçüm kullanıcıları, yerel
+    /// şifresi olmayan veya dış girişi (kurumsal hesap) olan kullanıcılar atlanır. Kilit ve hatalı deneme sayacı değişmez. Günlüğe yalnızca
+    /// sayı yazılır; parola veya özeti yazılmaz. Eşitlenen hesap sayısını döndürür.
+    /// </summary>
+    public async Task<int> DemoParolalariniEsitleAsync(IServiceProvider kapsam, IEnumerable<DemoHesap> hesaplar, string parola)
+    {
+        var userManager = kapsam.GetRequiredService<UserManager<ApplicationUser>>();
+        var sifreDegisikligi = kapsam.GetRequiredService<SifreDegisikligi>();
+        var bizimHesaplar = BaslangicVerisi.TestKullanicilari.Select(k => k.KullaniciAdi).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int esitlenen = 0, basarisiz = 0;
+        foreach (var hesap in hesaplar.DistinctBy(h => h.KullaniciAdi, StringComparer.OrdinalIgnoreCase))
+        {
+            var ad = hesap.KullaniciAdi;
+            if (bizimHesaplar.Contains(ad) || BaslangicVerisi.GosterimHesaplari.Contains(ad)
+                || OlcumKullanicilari.OlcumKullanicisiMi(ad)
+                || await userManager.FindByNameAsync(ad) is not { } kullanici
+                || !string.Equals(kullanici.AdSoyad, hesap.AdSoyad, StringComparison.Ordinal)
+                || string.IsNullOrEmpty(kullanici.PasswordHash)
+                || (await userManager.GetLoginsAsync(kullanici)).Count > 0
+                || await userManager.CheckPasswordAsync(kullanici, parola))
+            {
+                continue;
+            }
+
+            var token = await userManager.GeneratePasswordResetTokenAsync(kullanici);
+            if (!(await userManager.ResetPasswordAsync(kullanici, token, parola)).Succeeded)
+            {
+                basarisiz++;
+                continue;
+            }
+
+            await sifreDegisikligi.SifirlandiAsync(kullanici, "neden=teksifre-demo-parola-esitleme", kilidiAc: false);
+            esitlenen++;
+        }
+
+        if (esitlenen > 0)
+        {
+            logger.LogInformation("TekSifre demo hesapları: {Sayi} hesabın parolası eşitlendi.", esitlenen);
+        }
+
+        if (basarisiz > 0)
+        {
+            logger.LogError("TekSifre demo hesapları: {Sayi} hesabın parolası eşitlenemedi (DemoParola şifre politikasına uymuyor olabilir).", basarisiz);
+        }
+
+        return esitlenen;
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;

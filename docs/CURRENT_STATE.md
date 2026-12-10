@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-11 (R24, TekSifre uyumu: yerel TekSifre yerine geçebilir).
-Son commit: bu belgeyi içeren "TekSifre uyumu: yerel TekSifre yerine geçebilir" (öncesi `67eb980`); hash için `git log -1`.
+Son güncelleme: 2026-12-11 (R25, uyum modunda özelliklerimiz, demo parola eşitlemesi, paket yamaları).
+Son commit: bu belgeyi içeren "Uyum modunda özelliklerimiz, demo parola eşitlemesi, paket yamaları" (öncesi `c0d721d`); hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -62,6 +62,17 @@ Dal `main`.
   içinde kapandı, yeniden girişte 403 + ek satır, Uygulamalarım'da İntibak kartı gizlendi, Mezuniyet oturumu ve kimlik
   sunucusu oturumu açık kaldı; yeniden açınca giriş çalıştı ve hiçbir oturum kapanmadı. Yeni görüntüler: `docs/tasarim/d2/yonetim-erisim-*`,
   tez 52.
+
+- R25 (2026-12-11, uyum modunda özelliklerimiz, demo parola eşitlemesi, paket yamaları): `dotnet build` **0 uyarı**
+  (NU190x dahil; önce 160 NU1902/NU1903), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje, **1503** test, başta
+  1459; Identity 641 → 650, Istemci.Ortak 39 → 64, Otomasyon.Ortak 115 → 125; atlanan 0), Tek Kapı `npm test` 35 + 14.
+  Geçici LocalDB veritabanında uyum modu (`--teksifre` iki örnek + `--sadece intibak`): komisyon.test'in İntibak
+  sayfasında "Uygulamalarım" bağlantısı `http://localhost:5000/`; baskan.test'in İntibak için değiştirdiği
+  `EnFazlaMuafAkts` 4-16 sn içinde "bölüm değeri" etiketiyle göründü (varsayılan notu yok); R22 kısıtı kapatılınca açık
+  İntibak oturumu kapandı, yeniden giriş 403 + kısıt cümlesi, açınca giriş 200. DemoParola önce rastgele, sonra kitin
+  parolası (yalnızca ortam değişkeni) ile ikinci açılışta günlükte "TekSifre demo hesapları: 7 hesabın parolası
+  eşitlendi."; ardından kitin aracı .NET ve Node örneklerine **9/9** ve **9/9**. Veritabanı silindi, uygulamalar
+  durduruldu; fakülte API'sine yalnızca start.py ön kontrolü (GET), `POST /hesap/dogrula` 0.
 
 - R24 (2026-12-11, TekSifre yerine geçme): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje,
   **1459** test, başta 1402; Identity 592 → 641, Istemci.Ortak 31 → 39), Tek Kapı `npm test` 35 + 14. Kitin .NET ve Node örnekleri

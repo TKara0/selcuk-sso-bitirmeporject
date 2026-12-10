@@ -2213,12 +2213,13 @@ yakalanır.
 |---|---|
 | .NET SDK / hedef çatı | 10.0.402 / `net10.0` (çalışma zamanı 10.0.13) |
 | **OpenIddict** (`OpenIddict.AspNetCore`, `OpenIddict.EntityFrameworkCore`) | **7.7.2** (NuGet'teki en güncel kararlı sürüm) |
-| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.13 |
+| Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.16 (GHSA-47j5-f64q-w7xc yaması; R25) |
 | Microsoft.EntityFrameworkCore.SqlServer / .Design | 10.0.13 |
 | QRCoder (2FA QR kodu, SVG; MIT lisanslı) | 1.8.1 |
 | Atkinson Hyperlegible Next / Mono yazı tipleri (fontsource npm paketi, woff2, latin + latin-ext; SIL OFL 1.1; Selcuk.Arayuz) | 5.3.0 / 5.3.0 |
 | Microsoft.AspNetCore.Authentication.OpenIdConnect (Selcuk.Istemci.Ortak) | 10.0.13 |
 | Microsoft.AspNetCore.Authentication.JwtBearer (Selcuk.Demo.Api) | 10.0.13 |
+| Microsoft.Bcl.Cryptography (dolaylı açığı kapatmak için doğrudan referans; Identity, Istemci.Ortak, Demo.Api; GHSA-jhxf-6qff-p2jg) | 10.0.16 |
 | System.Security.Cryptography.Pkcs (açık kapatmak için sabitlendi; Identity + Identity.Tests) | 10.0.13 |
 | System.Security.Cryptography.Xml (açık kapatmak için sabitlendi; Identity.Tests) | 10.0.13 |
 | dotnet-ef (yerel araç) | 10.0.13 |

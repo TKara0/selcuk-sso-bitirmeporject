@@ -15,8 +15,9 @@ kendi kodumuzda ve kendi sözlerimizle uygulandı. Yerel TekSifre ile ölçülm�
 1. Demo parolasını user-secrets'a koy: değer, **kitin `arac/README.md` dosyasındaki demo parolasıdır** (burada
    yazılmaz; hiçbir dosyaya yazılmaz). Test aracı varsayılan olarak o parolayı kullanır.
    `dotnet user-secrets set "TekSifreUyum:DemoParola" "<kitin arac/README.md dosyasındaki demo parolası>" --project src/Selcuk.Identity`
-   (Yalnızca bir koşu için ortam değişkeni de olur: `TekSifreUyum__DemoParola`.) Demo kullanıcılar zaten varsa
-   parolalarına dokunulmaz; farklı bir parolayla oluşturulmuşlarsa yerel veritabanını sıfırla veya parolayı onunla ver.
+   (Yalnızca bir koşu için ortam değişkeni de olur: `TekSifreUyum__DemoParola`.) Sonra sistemi uyum moduyla **bir kez**
+   başlat: demo hesaplar daha önce başka bir parolayla oluşturulduysa açılışta parolaları DemoParola'ya eşitlenir
+   (R25; aşağıda "Demo kullanıcılar"). Veritabanını sıfırlamak gerekmez.
 2. Grubun `teksifre-istemci.json` dosyasıyla (veya klasörüyle) başlat:
    - `python start.py --teksifre C:\yol\proje\teksifre-istemci.json`
    - `python start.py --teksifre C:\yol\uygulamalar --teksifre C:\yol\baska.json --sadece staj`
@@ -58,10 +59,13 @@ belgesine yazılan değer, imzalanmadan hemen önce token tanımlayıcısındaki
 (RFC 3986 §6.2.3); refresh token, `id_token_hint`, userinfo ve `client_credentials` makine token'ı (şart okuma ucu)
 yayınlanan biçimle doğrulanır, hiçbir doğrulama kapatılmadı.
 
-**Bilinen sınır:** `KimlikSunucusuBilgisi` ve `OtomasyonBilgisi` "Uygulamalarım" bağlantısını ve şart okuma adresini
-yalnızca https Authority'den üretir; uyum modunda (http Authority) bizim uygulamalarımızda "Uygulamalarım" bağlantısı
-görünmez ve otomasyonlar bölüm şartlarını okuyamaz (varsayılan değer + not). Bu kural mevcut testlerle sabit olduğu için
-değiştirilmedi ([KNOWN_ISSUES](KNOWN_ISSUES.md) R39).
+**Bizim uygulamalarımız (R25):** uyum modunda Authority `http://localhost:5000` olur. "Uygulamalarım" bağlantısı
+(`KimlikSunucusuBilgisi`, `OtomasyonBilgisi`) ve otomasyonların bölüm şartı okuması (`BolumSartAyarlari`) bu adresi
+yalnızca tek ortak kuralla kabul eder (`Selcuk.Istemci.Ortak/YerelHttpAdresi`): Authority http + loopback (localhost,
+127.0.0.1, [::1]) ve **uygulamanın kendi ortamı Development**. Loopback olmayan http her yerde reddedilir; Development
+dışında kural eskisi gibidir (https veya http://127.0.0.1). Discovery/JWKS için `RequireHttpsMetadata` R24'teki gibi
+yalnızca loopback http'de kalkar (Demo.Api aynı yardımcıyı bağlantıyla derler). Mod kapalıyken Authority https olduğu
+için hiçbir şey değişmez.
 
 ## İstemci dosyaları: dosya, klasör, birden çok dosya
 
@@ -147,8 +151,17 @@ istemcilerimizin claim'leri (`fakulte`, `bolum`, `sicil`, `ogrenci_no`) TekSifre
 ## Demo kullanıcılar
 
 Yalnızca uyum modunda ve `TekSifreUyum:DemoParola` varsa: `yonetici` (yalnızca `SistemYoneticisi`), `231101001`,
-`231101002`, `akademik1`, `idari1`, `baskan1` ve dosyalardaki `demoKullanicilar`. Var olan kullanıcıya ve parolasına
-dokunulmaz; gösterim hesapları etkilenmez.
+`231101002`, `akademik1`, `idari1`, `baskan1` ve dosyalardaki `demoKullanicilar`. Var olan kullanıcının bilgilerine ve
+rollerine dokunulmaz.
+
+**Parola eşitlemesi (R25):** uyum modunda, Development'ta ve DemoParola tanımlıysa açılışta bu hesapların parolası
+DemoParola'dan farklıysa Identity'nin sıfırlama akışıyla DemoParola'ya eşitlenir (R13'teki gösterim hesabı eşitlemesi
+gibi: o hesabın oturumları ve token'ları kapanır, `SifreSifirlandi` denetim kaydı `neden=teksifre-demo-parola-esitleme`
+ile yazılır). Yalnızca TekSifre demo hesapları etkilenir: kullanıcı adı **ve ad soyadı** demo tanımıyla aynı olmalı;
+bizim test ve gösterim hesaplarımız, ölçüm kullanıcıları, yerel şifresi olmayan veya kurumsal (dış) girişi olan
+hesaplar ve diğer kullanıcılar atlanır. Kilitli hesabın kilidi ve hatalı deneme sayacı değişmez. Günlüğe yalnızca
+"TekSifre demo hesapları: N hesabın parolası eşitlendi." yazılır; parola ve özeti yazılmaz. Mod kapalıyken, DemoParola
+yoksa veya ortam Development değilse hiçbir şey yapılmaz.
 
 ## Örnek istemciler (çözüm dışı)
 
@@ -173,8 +186,15 @@ dokunulmaz; gösterim hesapları etkilenmez.
   R22 ekranında staj yoktu (diğer 10 otomasyon vardı); mod kapalı açılışta kayıt koddaki hâline döndü ve Staj'a
   `https://localhost:5001` üzerinden giriş çalıştı; mod kopyasız yeniden açılınca kayıt bizde kaldı.
 
+- R25 (geçici veritabanı, `--teksifre` iki örnek + `--sadece intibak`): İntibak'ta "Uygulamalarım" bağlantısı
+  `http://localhost:5000/`; baskan.test'in değiştirdiği şart "bölüm değeri" etiketiyle göründü; R22 kısıtı uyum modunda
+  da çalıştı (oturum kapandı, 403 + kısıt cümlesi, açınca giriş). DemoParola rastgele değerden kitin parolasına
+  değiştirilip yeniden başlatılınca 7 demo hesabın parolası eşitlendi; kitin aracı iki örnekte yine 9/9 ve 9/9.
+
 ## Test
 
 `tests/Selcuk.Identity.Tests/TekSifreUyumTests.cs` ve `TekSifreUyumTests.YerineGecme.cs` (ağ ve Node yok),
 `StartPyTutarlilikTests.Start_py_TekSifre_klasor_varsayilan_liste_ve_port_cakismasi_kurallari` (start.py'nin öz testini
-çalıştırır; Python 3 ister), `tests/Selcuk.Istemci.Ortak.Tests/HttpsMetadataTests.cs`.
+çalıştırır; Python 3 yoksa "Python 3 bulunamadı; start.py testleri atlandı" nedeniyle atlanır),
+`tests/Selcuk.Istemci.Ortak.Tests/HttpsMetadataTests.cs`; R25: `TekSifreUyumTests.ParolaEsitleme.cs`,
+`tests/Selcuk.Istemci.Ortak.Tests/YerelHttpAdresiTests.cs`, `tests/Selcuk.Otomasyon.Ortak.Tests/YerelHttpSartTests.cs`.

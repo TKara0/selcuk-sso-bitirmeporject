@@ -30,7 +30,10 @@ public sealed class BolumSartAyarlari
     /// <summary>Makine token'ının kapsamı (kimlik sunucusundaki Istemciler.BolumAyarlariOkuKapsami ile aynı).</summary>
     public const string OkuKapsami = "bolum-ayarlari.oku";
 
-    /// <summary>Kimlik sunucusunun kök adresi ("Kimlik:Authority"; yalnızca https veya http://127.0.0.1); yoksa null.</summary>
+    /// <summary>
+    /// Kimlik sunucusunun kök adresi ("Kimlik:Authority"; yalnızca https veya http://127.0.0.1; ortam Development ise
+    /// loopback http de, TekSifre uyum modu); yoksa null.
+    /// </summary>
     public Uri? Kimlik { get; init; }
 
     public string? ClientId { get; init; }
@@ -49,7 +52,7 @@ public sealed class BolumSartAyarlari
     /// <summary>Başarılı okumanın önbellekte kalma süresi (her zaman sıfırdan büyük).</summary>
     public TimeSpan OnbellekSuresi { get; init; } = BolumSartDeposu.Sure;
 
-    public static BolumSartAyarlari Oku(IConfiguration configuration)
+    public static BolumSartAyarlari Oku(IConfiguration configuration, string? ortamAdi = null)
     {
         var onbellek = BolumSartDeposu.Sure;
         if (configuration[OnbellekAyari] is { Length: > 0 } ham)
@@ -64,7 +67,7 @@ public sealed class BolumSartAyarlari
 
         var clientId = configuration["Kimlik:ClientId"];
         var katalog = SartKatalogu.Bul(clientId) is { DegistirilebilirVar: true } k ? k : null;
-        var kimlik = KimlikSunucusuBilgisi.Koku(configuration["Kimlik:Authority"]) is { } kok ? new Uri(kok) : null;
+        var kimlik = KimlikSunucusuBilgisi.Koku(configuration["Kimlik:Authority"], ortamAdi) is { } kok ? new Uri(kok) : null;
         var secret = configuration["Kimlik:ClientSecret"];
         return new BolumSartAyarlari
         {

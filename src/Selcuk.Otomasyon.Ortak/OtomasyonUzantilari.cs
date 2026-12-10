@@ -198,7 +198,8 @@ public static class OtomasyonUzantilari
         services.AddScoped<FakulteVeriBildirimi>();
         // Bölüm şart değerlerinin kimlik sunucusundan okunması (R20, R20b): veri kaynağı modundan bağımsız (Mock dahil),
         // yalnızca adres ve secret varsa; yönlendirme izlenmez, çerez yok, istek loglanmaz (token ve adres loga yazılmaz).
-        services.AddSingleton(sp => BolumSartAyarlari.Oku(sp.GetRequiredService<IConfiguration>()));
+        services.AddSingleton(sp => BolumSartAyarlari.Oku(sp.GetRequiredService<IConfiguration>(),
+            sp.GetService<IHostEnvironment>()?.EnvironmentName));
         services.AddSingleton<BolumSartDeposu>();
         services.AddScoped<BolumSartDurumu>();
         services.AddHttpClient(BolumSartAyarlari.HttpIstemciAdi, client =>

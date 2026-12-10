@@ -20,11 +20,18 @@ public sealed class SifreDegisikligi(
     DenetimKaydedici denetim,
     TimeProvider zaman)
 {
-    /// <summary>Sıfırlama: hesap kilidi ve hatalı deneme sayacı sıfırlanır, kullanıcının tüm oturumları kapatılır.</summary>
-    public async Task SifirlandiAsync(ApplicationUser user, string? ayrinti = null)
+    /// <summary>
+    /// Sıfırlama: hesap kilidi ve hatalı deneme sayacı sıfırlanır, kullanıcının tüm oturumları kapatılır.
+    /// <paramref name="kilidiAc"/> false ise (yalnızca TekSifre demo parola eşitlemesi) kilit ve sayaç olduğu gibi kalır.
+    /// </summary>
+    public async Task SifirlandiAsync(ApplicationUser user, string? ayrinti = null, bool kilidiAc = true)
     {
-        await userManager.SetLockoutEndDateAsync(user, null);
-        await userManager.ResetAccessFailedCountAsync(user);
+        if (kilidiAc)
+        {
+            await userManager.SetLockoutEndDateAsync(user, null);
+            await userManager.ResetAccessFailedCountAsync(user);
+        }
+
         await TamamlaAsync(user, haricSid: null, DenetimOlayi.SifreSifirlandi, ayrinti);
     }
 

@@ -278,6 +278,28 @@ access token'ı yalnızca userinfo için kullanırlar).
 | Yönetim paneli | `/yonetim` (`yonetici`) | Yok (`yonetici` yalnızca `SistemYoneticisi` rolü) | Bilerek farklı |
 | Kitin test aracı, varsayılan argümanlar | 9/9 (iki örnek) | 9/9 (iki örnek) | Kapandı (R24) |
 
+### R25: uyum modunda bizim özelliklerimiz, demo parola eşitlemesi, paket yamaları
+
+- **Tek "yerel http" kuralı** (`Selcuk.Istemci.Ortak/YerelHttpAdresi`): `LoopbackMi` (http, loopback host, kullanıcı
+  bilgisi yok) ve `GelistirmedeKabulMu` (+ uygulamanın kendi ortamı Development). "Uygulamalarım" bağlantısı
+  (`KimlikSunucusuBilgisi.Koku(authority, ortam)`; `AddSelcukSSO` ortamı `IHostEnvironment`'tan alır) ve bölüm şartı
+  okuması (`BolumSartAyarlari.Oku(configuration, ortam)`) loopback http'yi yalnızca `GelistirmedeKabulMu` ile kabul eder.
+  Ortamsız `Koku(authority)` eskisi gibidir (https veya http://127.0.0.1); mevcut testler bunu sabitler. Kök neden:
+  `KimlikSunucusuBilgisi.Koku` http'yi yalnızca `127.0.0.1` host'unda kabul ediyordu; `localhost:5000` reddediliyordu ve
+  şart okuması aynı işlevden adres aldığı için kapanıyordu. `RequireHttpsMetadata` R24'teki gibi ortama bağlanmadı (yalnızca
+  loopback http'de kalkar; ASP.NET loopback olmayan http Authority'yi zaten reddeder); Demo.Api aynı yardımcıyı
+  `Compile Include` ile derler (proje referansı eklenmedi).
+- **Demo parola eşitlemesi** (`TekSifreBaslangici.DemoParolalariniEsitleAsync`): R13'teki gösterim hesabı eşitlemesinin
+  karşılığı; uyum modu + Development + DemoParola. TekSifre demo hesabı = kullanıcı adı ve ad soyadı demo tanımıyla aynı
+  (migration olmadan işaret yok; aynı adla elle açılmış hesap etkilenmesin diye ad soyad da karşılaştırılır). Bizim test
+  ve gösterim hesaplarımız, ölçüm kullanıcıları, şifresiz veya dış girişli (kurumsal) hesaplar atlanır.
+  `SifreDegisikligi.SifirlandiAsync(..., kilidiAc: false)`: oturum/token kapatma, denetim kaydı ve e-posta aynı; kilit ve
+  sayaç değişmez. Günlükte yalnızca sayı.
+- **Paket yamaları:** `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.0.13 → 10.0.16 (GHSA-47j5-f64q-w7xc; dolaylı
+  `Microsoft.Extensions.Identity.Core`/`.Stores` da 10.0.16). `Microsoft.Bcl.Cryptography` 10.0.2 (Microsoft.IdentityModel.Tokens
+  8.19.2 üzerinden dolaylı; GHSA-jhxf-6qff-p2jg) için Identity, Istemci.Ortak ve Demo.Api'ye doğrudan 10.0.16 referansı;
+  bu projeleri referans alan her proje aynı sürümü çözer. Uyarı bastırılmadı (`NoWarn`/`NuGetAudit` yok).
+
 ## Bölüm yönetimi: uygulama erişimi (R22, tasarım notu)
 
 Amaç: bölüm başkanı, **kendi bölümündeki** kullanıcılar için hangi rolün hangi bölüm otomasyonuna girebileceğini

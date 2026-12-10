@@ -305,9 +305,9 @@ public sealed partial class StartPyTutarlilikTests
     /// R24: --teksifre dosya veya klasör alır (klasörün kendisi ve bir alt düzeyi), varsayılan olarak yalnızca kimlik
     /// sunucusunu (port 5000) ve Demo OBİS'i başlatır, portu dosyalardaki bir adresle çakışan uygulamamızı atlar. Kurallar
     /// start.py'nin saf işlevlerindedir; burada sabitleri C# ile karşılaştırılır ve öz testi (geçici klasörde, ağsız)
-    /// çalıştırılır. Bu test Python 3 ister (start.py'nin kendisi gibi).
+    /// çalıştırılır. Bu test Python 3 ister (start.py'nin kendisi gibi); Python 3 yoksa atlanır (R25).
     /// </summary>
-    [Fact]
+    [Python3GerekirFact]
     public void Start_py_TekSifre_klasor_varsayilan_liste_ve_port_cakismasi_kurallari()
     {
         var kok = DepoKoku();
@@ -354,6 +354,27 @@ public sealed partial class StartPyTutarlilikTests
             Assert.True(islem.ExitCode == 0, $"start.py --oz-test başarısız (kod {islem.ExitCode}): {hata}");
             Assert.Contains("kuralları geçti", cikti);
         }
+    }
+
+    /// <summary>R25: Python 3 bulunamazsa StartPy testi kırmızı olmaz, nedeni yazılarak atlanır (sahte komutla).</summary>
+    [Fact]
+    public void Python_3_bulunamazsa_test_nedeniyle_atlanir()
+    {
+        Assert.False(Python3GerekirFactAttribute.Python3Var("selcuk-olmayan-python-komutu-7f3a"));
+        Assert.Equal("Python 3 bulunamadı; start.py testleri atlandı",
+            new Python3GerekirFactAttribute("selcuk-olmayan-python-komutu-7f3a").Skip);
+
+        // Çalışan ama Python 3 olmayan komut (Windows'taki Store takma adı gibi) da "bulunamadı" sayılır.
+        Assert.False(Python3GerekirFactAttribute.Python3Var("git"));
+        Assert.Equal(Python3GerekirFactAttribute.AtlamaNedeni, new Python3GerekirFactAttribute("git").Skip);
+    }
+
+    /// <summary>R25: Python 3 varken öznitelik testi atlamaz (davranış değişmez); Python'suz makinede bu test de atlanır.</summary>
+    [Python3GerekirFact]
+    public void Python_3_varken_test_atlanmaz()
+    {
+        Assert.True(Python3GerekirFactAttribute.Python3Var(Python3GerekirFactAttribute.VarsayilanKomut));
+        Assert.Null(new Python3GerekirFactAttribute().Skip);
     }
 
     private static (int Kod, string Cikti) Git(string kok, params string[] argumanlar)

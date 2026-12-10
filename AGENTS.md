@@ -54,7 +54,7 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
     grubunun TekSifre kitiyle yazdığı otomasyonlar hiçbir ayarı değiştirmeden bağlanır: sunucu bu modda yerel TekSifre'nin
     yerine yalnızca `TekSifreUyum:Adres`'te (varsayılan http://localhost:5000, yalnızca loopback; http yalnızca bu modda,
     Development ve loopback'te) dinler, issuer sonda `/` olmadan yayınlanır (`TekSifre/TekSifreIssuer.cs`), çerezler
-    `SameAsRequest`; aynı client_id'li dosya 11 otomasyondan birini o açılışta devralır (mod kapanınca koddaki hâline döner);
+    `SameAsRequest`; bizim uygulamalarımız loopback http Authority'yi Development'ta kabul eder (`Selcuk.Istemci.Ortak/YerelHttpAdresi`: Uygulamalarım bağlantısı, bölüm şartı okuması; R25); Development'ta var olan TekSifre demo hesaplarının parolası açılışta DemoParola'ya eşitlenir (kilit değişmez, günlükte yalnızca sayı); aynı client_id'li dosya 11 otomasyondan birini o açılışta devralır (mod kapanınca koddaki hâline döner);
     `TekSifreUyum:RolAtamalari` kitin yönetici rollerini/yeniRoller'i verir; `start.py --teksifre` dosya veya klasör alır
     (`/giris`, `/giris/dogrulama`, `/hesabim`, `/cikis`, `kurum` kapsamı, `form_post`). `teksifre-istemci.json` dosyaları
     açılışta OpenIddict'e `kaynak=teksifre-istemci` işaretiyle kaydedilir; demo parolası yalnızca user-secrets'ta
@@ -261,7 +261,7 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   içerik kartları. **Dar ekranda (600 px altı) üst çubuk tek satır** (R12): uygulama adı ellipsis, "Uygulamalarım"
   yalnızca ızgara simgesi (metin `font-size: 0` ile görsel olarak gizli, DOM'da durur), hesap düğmesi sağda, 44x44 px hedefler. `_OtomasyonDuzen` (`_SelcukDuzen` üstünde;
   üst çubukta giriş yapmış kullanıcıya "Uygulamalarım" bağlantısı (`OtomasyonBilgisi.KimlikSunucusuAdresi`,
-  `Kimlik:Authority` kökü; yalnızca https veya `http://127.0.0.1`); sabit "Temsili ekran" bandı, solda rol başlıklı menü, dar ekranda selcuk.js `data-menu`, betiksizse
+  `Kimlik:Authority` kökü; yalnızca https veya `http://127.0.0.1`; uygulamanın ortamı Development ise loopback http de, `YerelHttpAdresi`, R25); sabit "Temsili ekran" bandı, solda rol başlıklı menü, dar ekranda selcuk.js `data-menu`, betiksizse
   `otomasyon-betiksiz.css`; TempData mesajı; alt bilgide `AltBilgiEk` bölümüyle veri rozeti). `KullaniciKapsami`
   (preferred_username, bolum, fakulte; `Kapsar(Kendi|Bolum|Fakulte, …)`; Api modunda süzmeyi API yapar).
   `TemsiliIslem.TemsiliIslemSonucu()` (veriyi değiştirmeden aynı sayfaya, TempData mesajı). `OturumBiletDeposu`

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Selcuk.Istemci.Ortak;
@@ -51,9 +52,11 @@ public static class SelcukSsoUzantilari
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<OturumIptalDeposu>();
         services.TryAddSingleton<TokenYenileyici>();
-        // "Uygulamalarım" bağlantısı: Authority kullanım anında okunur.
+        // "Uygulamalarım" bağlantısı: Authority kullanım anında okunur. Loopback http Authority (TekSifre uyum modu)
+        // yalnızca uygulamanın kendi ortamı Development ise kabul edilir.
         services.TryAddSingleton(sp => new KimlikSunucusuBilgisi(
-            KimlikSunucusuBilgisi.Koku(sp.GetRequiredService<IConfiguration>()["Kimlik:Authority"])));
+            KimlikSunucusuBilgisi.Koku(sp.GetRequiredService<IConfiguration>()["Kimlik:Authority"],
+                sp.GetService<IHostEnvironment>()?.EnvironmentName)));
         services.AddAuthorization();
 
         services.AddAuthentication(options =>
@@ -192,9 +195,7 @@ public static class SelcukSsoUzantilari
     /// Authority yerel makinede http mi (localhost, 127.0.0.1, [::1]): yalnızca o zaman metadata için https şartı kalkar
     /// (kimlik sunucusu TekSifre uyum modunda http://localhost:5000'de çalışır). Başka her değerde false.
     /// </summary>
-    public static bool HttpLoopbackMi(string? authority) =>
-        Uri.TryCreate(authority, UriKind.Absolute, out var adres) && adres.Scheme == Uri.UriSchemeHttp && adres.IsLoopback
-        && string.IsNullOrEmpty(adres.UserInfo);
+    public static bool HttpLoopbackMi(string? authority) => YerelHttpAdresi.LoopbackMi(authority);
 }
 
 public static class GuvenlikBasliklari
