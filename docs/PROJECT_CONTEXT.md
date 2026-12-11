@@ -15,7 +15,7 @@ giriş, şifreler yalnızca yerel şifreli kasada) SSO'ya `tek-kapi` public iste
 
 | Alan | Seçim |
 |---|---|
-| Çatı | .NET SDK 10.0.402, `net10.0`, ASP.NET Core Razor Pages |
+| Çatı | .NET SDK 10.0.405 (çalışma zamanı 10.0.16), `net10.0`, ASP.NET Core Razor Pages |
 | Kimlik | ASP.NET Core Identity 10.0.13, OpenIddict 7.7.2 (Server + EF Core) |
 | Veri | EF Core 10.0.13 + SQL Server LocalDB (`SelcukSSO`); testlerde SQLite in-memory |
 | İstemci | Microsoft.AspNetCore.Authentication.OpenIdConnect, JwtBearer (Demo API) |

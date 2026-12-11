@@ -9,7 +9,7 @@ Ayrıntılı komutlar [Kurulum](#kurulum) ve [Çalıştırma](#çalıştırma) b
 
 | Araç | Sürüm | Ne için |
 |---|---|---|
-| .NET SDK | 10 (10.0.402 SDK ve 10.0.13 çalışma zamanıyla doğrulandı; paketler 10.0.16) | bütün uygulamalar ve testler |
+| .NET SDK | 10, en az 10.0.405 (çalışma zamanı Microsoft.NETCore.App ve Microsoft.AspNetCore.App 10.0.16 ile doğrulandı, R28) | bütün uygulamalar ve testler |
 | Python | 3.10 veya üstü, yalnızca standart kütüphane (`pip` yok) | `start.py`, kapsam ve ölçüm betikleri |
 | SQL Server LocalDB | `(localdb)\MSSQLLocalDB` | kimlik sunucusu veritabanı (`SelcukSSO`) |
 | HTTPS geliştirme sertifikası | `dotnet dev-certs https --trust` | uygulamalar birbirine https ile bağlanır |
@@ -2248,7 +2248,7 @@ yakalanır.
 
 | Bileşen | Sürüm |
 |---|---|
-| .NET SDK / hedef çatı | 10.0.402 / `net10.0` (çalışma zamanı 10.0.13) |
+| .NET SDK / hedef çatı | 10.0.405 / `net10.0` (çalışma zamanı 10.0.16; R28, önceki 10.0.402 / 10.0.13) |
 | **OpenIddict** (`OpenIddict.AspNetCore`, `OpenIddict.EntityFrameworkCore`) | **7.7.2** (NuGet'teki en güncel kararlı sürüm) |
 | Microsoft.AspNetCore.Identity.EntityFrameworkCore | 10.0.16 (GHSA-47j5-f64q-w7xc yaması; R25) |
 | Microsoft.EntityFrameworkCore.SqlServer / .Design | 10.0.13 |

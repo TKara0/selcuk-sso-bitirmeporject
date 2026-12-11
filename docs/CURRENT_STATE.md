@@ -4,6 +4,8 @@ Son güncelleme: 2026-12-12 (R27, teslim öncesi temizlik ve prova).
 Son commit: bu belgeyi içeren "Teslim öncesi temizlik ve prova" (öncesi `db18f4b`), etiket `v1.0-rc1`; hash için `git log -1`.
 Dal `main`.
 
+- R28 (2026-12-12): makinedeki .NET 10 winget ile SDK 10.0.405 / çalışma zamanı 10.0.16'ya yükseltildi (eskiler duruyor, `global.json` yok); kimlik sunucusu 10.0.16 ile açıldı, build 0 uyarı, 1560 test ve Tek Kapı 35 + 14 geçti, `start.py` provası geçti; kod değişmedi.
+
 ## Çalışanlar (kodda var ve testle kapsanıyor)
 
 - OIDC sunucusu: authorize, token, userinfo, end-session, revocation, discovery/JWKS; code + PKCE S256; refresh.
