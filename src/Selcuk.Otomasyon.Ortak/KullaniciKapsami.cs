@@ -18,16 +18,16 @@ public enum KayitKapsami
 
 /// <summary>
 /// Kullanıcının kapsam bilgileri: id_token'daki preferred_username, bolum ve fakulte claim'leri; kurumsal hesapta
-/// ayrıca sicil veya ogrenci_no (yerel hesapta null). Mock veri kaynakları
+/// ayrıca personel_eposta veya ogrenci_no (yerel hesapta null). Mock veri kaynakları
 /// kayıtları bununla süzer. Api modunda süzmeyi API, access token'daki claim'lere göre kendisi yapar; istemcinin
 /// gönderdiği bir değere güvenmez (docs/otomasyon-sablonu.md).
 /// </summary>
 public sealed record KullaniciKapsami(
-    string? KullaniciAdi, string? Bolum, string? Fakulte, string? Sicil = null, string? OgrenciNo = null)
+    string? KullaniciAdi, string? Bolum, string? Fakulte, string? PersonelEposta = null, string? OgrenciNo = null)
 {
     public static KullaniciKapsami Oku(ClaimsPrincipal kullanici) => new(
         Deger(kullanici, "preferred_username"), Deger(kullanici, "bolum"), Deger(kullanici, "fakulte"),
-        KurumsalKimlik.Sicil(kullanici), KurumsalKimlik.OgrenciNo(kullanici));
+        KurumsalKimlik.PersonelEposta(kullanici), KurumsalKimlik.OgrenciNo(kullanici));
 
     /// <summary>
     /// Kayıt bu kapsamda kullanıcıya görünür mü. Boş kullanıcı bilgisi hiçbir kayda uymaz (ör. bölümü boş kullanıcı

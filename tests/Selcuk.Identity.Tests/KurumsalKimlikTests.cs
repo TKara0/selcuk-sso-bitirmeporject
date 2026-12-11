@@ -15,7 +15,10 @@ using Selcuk.Identity.Pages.Account;
 
 namespace Selcuk.Identity.Tests;
 
-/// <summary>"sicil" / "ogrenci_no" claim'leri ve öğrenim durumuna göre giriş kuralı. Sahte API, ağa çıkılmaz.</summary>
+/// <summary>
+/// "personel_eposta" / "ogrenci_no" claim'leri (eski "sicil" claim'i silinmez) ve öğrenim durumuna göre giriş kuralı.
+/// Sahte API, ağa çıkılmaz; öğrenci yolu sınanabilsin diye öğrenci girişi açık.
+/// </summary>
 public sealed class KurumsalKimlikTests : IDisposable
 {
     private const string Personel = "ekaraca@selcuk.edu.tr";
@@ -31,6 +34,7 @@ public sealed class KurumsalKimlikTests : IDisposable
         {
             ["KurumsalHesap:Mod"] = "TestApi",
             ["KurumsalHesap:ApiAdresi"] = SahteKurumsalApi.Kok,
+            ["KurumsalHesap:OgrenciGirisi"] = "true",
         });
 
     public void Dispose() => _factory.Dispose();
@@ -67,13 +71,13 @@ public sealed class KurumsalKimlikTests : IDisposable
         govde.TryGetProperty(ad, out var d) ? d.GetString() : null;
 
     [Theory]
-    [InlineData("personel", "sicil", "ogrenci_no")]
-    [InlineData("ogrenci", "ogrenci_no", "sicil")]
+    [InlineData("personel", "personel_eposta", "ogrenci_no")]
+    [InlineData("ogrenci", "ogrenci_no", "personel_eposta")]
     public async Task Claim_id_token_ve_userinfoda_var_access_tokenda_yok(string tur, string beklenen, string olmayan)
     {
         var secret = await OidcYardimcisi.DemoObisKaydetAsync(_factory);
         var client = await GirisliAsync(tur == "personel" ? Personel : Ogrenci);
-        var deger = tur == "personel" ? "7121" : OgrenciNo;
+        var deger = tur == "personel" ? Personel : OgrenciNo;
 
         var (idToken, accessToken, userInfo) = await TokenlarAsync(client, secret);
 
@@ -81,7 +85,11 @@ public sealed class KurumsalKimlikTests : IDisposable
         Assert.Equal(deger, Deger(userInfo, beklenen));
         Assert.Null(Deger(idToken, olmayan));
         Assert.Null(Deger(userInfo, olmayan));
+        // Sicil artık yazılmaz.
+        Assert.Null(Deger(idToken, "sicil"));
+        Assert.Null(Deger(userInfo, "sicil"));
         Assert.False(accessToken.TryGetProperty("sicil", out _));
+        Assert.False(accessToken.TryGetProperty("personel_eposta", out _));
         Assert.False(accessToken.TryGetProperty("ogrenci_no", out _));
         Assert.DoesNotContain($"\"{deger}\"", accessToken.EnumerateObject()
             .Where(o => o.Name != "sub").Select(o => o.Value.GetRawText()));
@@ -98,6 +106,7 @@ public sealed class KurumsalKimlikTests : IDisposable
         foreach (var govde in new[] { idToken, accessToken, userInfo })
         {
             Assert.Null(Deger(govde, "sicil"));
+            Assert.Null(Deger(govde, "personel_eposta"));
         }
     }
 
@@ -113,6 +122,7 @@ public sealed class KurumsalKimlikTests : IDisposable
         foreach (var govde in new[] { idToken, accessToken, userInfo })
         {
             Assert.Null(Deger(govde, "sicil"));
+            Assert.Null(Deger(govde, "personel_eposta"));
             Assert.Null(Deger(govde, "ogrenci_no"));
         }
 
@@ -120,19 +130,24 @@ public sealed class KurumsalKimlikTests : IDisposable
     }
 
     [Fact]
-    public async Task Her_kurumsal_giriste_claim_APIden_yenileniyor_tek_kayit_kaliyor()
+    public async Task Her_kurumsal_giriste_kimlik_claimi_tek_kayit_kaliyor_eski_sicil_claimi_silinmiyor()
     {
         await GirisliAsync(Personel);
-        var birim = SahteKurumsalApi.OrnekDugumu("birim_033001_personel.json");
-        birim["personel"]![0]!["sicil"] = "7999";
-        _api.Veri["birim/033001/personel"] = birim.ToJsonString();
+        // API 2.1.0 öncesinden kalan sicil claim'i (silinmez, artık yenilenmez).
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var kullanici = (await userManager.FindByNameAsync("ekaraca"))!;
+            Assert.True((await userManager.AddClaimAsync(kullanici, new("sicil", "7121"))).Succeeded);
+        }
 
         await GirisliAsync(Personel);
         await GirisliAsync(Personel);
 
-        var satir = Assert.Single(await _factory.TabloAsync("AspNetUserClaims"));
-        Assert.Contains("sicil", satir);
-        Assert.Contains("7999", satir);
+        var satirlar = await _factory.TabloAsync("AspNetUserClaims");
+        Assert.Equal(2, satirlar.Count);
+        Assert.Single(satirlar, s => s.Contains("personel_eposta") && s.Contains(Personel));
+        Assert.Single(satirlar, s => s.Contains("sicil") && s.Contains("7121"));
     }
 
     private void OgrenimDurumu(string durum)
@@ -172,9 +187,10 @@ public sealed class KurumsalKimlikTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Aktif")]
-    [InlineData("Kayıt Dondurmuş")]
-    [InlineData("Mezuniyet Aşamasında")]
+    [InlineData("OKUYOR")]
+    [InlineData("KAYIT DONDURMA")]
+    [InlineData("AKTİF-BEKLEMELİ")]
+    [InlineData("ERASMUS(GİDEN)")]
     public async Task Devam_eden_ogrenim_durumunda_giris_serbest(string durum)
     {
         OgrenimDurumu(durum);

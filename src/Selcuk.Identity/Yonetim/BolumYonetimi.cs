@@ -37,17 +37,20 @@ public sealed record Gorev(string Rol, GorevKaynagi Kaynak)
         && Roller.BolumBaskaniAtayabilir.Contains(Rol, StringComparer.Ordinal);
 }
 
-/// <summary>Başkanın bölümündeki bir akademisyen veya personel. Yerel hesapta Kullanici, kurumsal kişide Sicil dolu.</summary>
+/// <summary>
+/// Başkanın bölümündeki bir akademisyen veya personel. Yerel hesapta Kullanici, kurumsal kişide Eposta (küçük harf) dolu.
+/// </summary>
 public sealed record BolumKisisi(
     string AdSoyad, string Unvan, string Tur, IReadOnlyList<Gorev> Gorevler, bool Kendisi,
-    ApplicationUser? Kullanici = null, string? Sicil = null)
+    ApplicationUser? Kullanici = null, string? Eposta = null)
 {
-    public string Anahtar => Sicil is null ? "y:" + Kullanici!.Id : "s:" + Sicil;
+    public string Anahtar => Eposta is null ? "y:" + Kullanici!.Id : "e:" + Eposta;
 
     public IEnumerable<string> TumRoller => Gorevler.Select(g => g.Rol).Prepend(Tur);
 }
 
-public sealed record BolumListesi(IReadOnlyList<BolumKisisi> Kisiler, bool ApiUlasilamadi);
+/// <summary>FakulteSistemi: kurumsal giriş açık, liste fakülte API'sinin danışman listesini de içerir (ekranda not).</summary>
+public sealed record BolumListesi(IReadOnlyList<BolumKisisi> Kisiler, bool ApiUlasilamadi, bool FakulteSistemi = false);
 
 public sealed record IslemSonucu(bool Basarili, string Mesaj);
 
@@ -63,6 +66,7 @@ public sealed class BolumYonetimi(
     ApplicationDbContext db,
     KurumsalHesapAyarlari ayarlar,
     KurumsalApiIstemcisi api,
+    KurumsalAyarKaynagi ayarKaynagi,
     KurumsalRolleri kurumsalRolleri,
     RolDegisikligiIslemi rolDegisikligi,
     IMemoryCache onbellek,
@@ -72,7 +76,7 @@ public sealed class BolumYonetimi(
 {
     public const int DegisiklikSayisi = 20;
 
-    /// <summary>API yanıtları (birim, personel, danışmanlık) bu ekran için bu kadar önbellekte kalır.</summary>
+    /// <summary>API yanıtları (bölümün danışman listesi) bu ekran için bu kadar önbellekte kalır (/ayarlar ayrıca 5 dk).</summary>
     private static readonly TimeSpan OnbellekSuresi = TimeSpan.FromMinutes(5);
 
     private static readonly StringComparer Tr = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
@@ -98,7 +102,8 @@ public sealed class BolumYonetimi(
             }
         }
 
-        return new BolumListesi([.. kisiler.OrderBy(k => k.AdSoyad, Tr).ThenBy(k => k.Anahtar, StringComparer.Ordinal)], ulasilamadi);
+        return new BolumListesi([.. kisiler.OrderBy(k => k.AdSoyad, Tr).ThenBy(k => k.Anahtar, StringComparer.Ordinal)], ulasilamadi,
+            ayarlar.Etkin);
     }
 
     private async Task<List<BolumKisisi>> YerelKisilerAsync(ApplicationUser baskan, CancellationToken cancellationToken)
@@ -130,33 +135,43 @@ public sealed class BolumYonetimi(
         return kisiler;
     }
 
+    /// <summary>
+    /// Başkanın bölümünün kurumsal kişileri: /ayarlar'dan bölümün birim kodu, oradan GET birim/{kod}/danismanlar. Fakülte
+    /// API 2.1.0'da bu liste yalnızca danışmanlık öğrencisi olan öğretim elemanlarını içerir (ekranda not); e-postası henüz
+    /// eşleştirilmemiş satır kimliksiz olduğu için gösterilmez.
+    /// </summary>
     private async Task<List<BolumKisisi>> KurumsalKisilerAsync(ApplicationUser baskan, CancellationToken cancellationToken)
     {
         var fakulte = baskan.Fakulte;
         var bolum = baskan.Bolum!;
-        var ozetler = await OnbellektenAsync("birimler", () => api.BirimOzetleriAsync(cancellationToken));
-        var kodlar = ozetler
-            .Where(b => b.Fakulte?.Trim() == fakulte && FakulteKurallari.BirimdenBolum(b.BirimAdi) == bolum)
-            .Select(b => b.BirimKod!).ToList();
+        var bolumAyarlari = (await ayarKaynagi.BolumlerAsync(cancellationToken))
+            .Where(b => b.Fakulte!.Trim() == fakulte && KurumsalAyarKaynagi.BolumAdi(b) == bolum).ToList();
 
-        var personel = new List<KurumsalPersonel>();
-        foreach (var kod in kodlar)
+        var danismanlar = new List<KurumsalDanisman>();
+        foreach (var kod in bolumAyarlari.Select(b => b.BirimKod!.Trim()).Distinct())
         {
-            var birim = await OnbellektenAsync("birim:" + kod, () => api.BirimPersoneliAsync(kod, cancellationToken));
-            personel.AddRange(birim.Personel!);
+            // Birim tanımsızsa (404) liste boştur; boş sonuç da önbelleğe girer.
+            var birim = await OnbellektenAsync("danismanlar:" + kod,
+                async () => (await api.BirimDanismanlariAsync(kod, cancellationToken))?.Danismanlar ?? []);
+            danismanlar.AddRange(birim);
         }
 
-        var baskanSicili = (await userManager.GetClaimsAsync(baskan)).FirstOrDefault(c => c.Type == OidcKimlik.SicilClaim)?.Value;
+        var baskanEpostasi = (await userManager.GetLoginsAsync(baskan))
+            .FirstOrDefault(l => l.LoginProvider == KurumsalGiris.Saglayici)?.ProviderKey;
         var kisiler = new List<BolumKisisi>();
-        foreach (var p in personel.DistinctBy(p => p.Sicil!.Trim()))
+        foreach (var d in danismanlar.Where(d => !string.IsNullOrWhiteSpace(d.Eposta))
+                     .DistinctBy(d => d.Eposta!.Trim().ToLowerInvariant()))
         {
-            var sicil = p.Sicil!.Trim();
-            var danisman = FakulteKurallari.AkademikMi(p.Unvan)
-                && await OnbellektenAsync("danisman:" + sicil,
-                    async () => (object)await api.DanismanMiAsync(sicil, cancellationToken)) is true;
-            var hesaplanan = KurumsalKurallar.PersonelRolleri(p.Unvan!, danisman);
-            var yapilandirmali = kurumsalRolleri.YapilandirmaylaBirlestir(hesaplanan, sicil, fakulte!, bolum);
-            var tumu = await kurumsalRolleri.AtamalarlaBirlestirAsync(yapilandirmali, sicil, fakulte!, bolum, cancellationToken);
+            var eposta = d.Eposta!.Trim().ToLowerInvariant();
+            var (unvan, adSoyad) = FakulteKurallari.UnvanAyir(d.UnvanAdSoyad!);
+            var hesaplanan = KurumsalKurallar.PersonelRolleri(unvan, d.OgrenciSayisi > 0);
+            if (bolumAyarlari.Any(b => KurumsalAyarKaynagi.BaskaniMi(b, eposta)))
+            {
+                hesaplanan.Add(Roller.BolumBaskani);
+            }
+
+            var yapilandirmali = kurumsalRolleri.YapilandirmaylaBirlestir(hesaplanan, eposta, fakulte!, bolum);
+            var tumu = await kurumsalRolleri.AtamalarlaBirlestirAsync(yapilandirmali, eposta, fakulte!, bolum, cancellationToken);
 
             var gorevler = Roller.Katalog
                 .Where(r => r.Katman != RolKatmani.KullaniciTuru && tumu.Contains(r.Kimlik))
@@ -165,8 +180,8 @@ public sealed class BolumYonetimi(
                     : yapilandirmali.Contains(r.Kimlik) ? GorevKaynagi.Yapilandirma
                     : GorevKaynagi.BaskanAtamasi))
                 .ToList();
-            kisiler.Add(new BolumKisisi(p.AdSoyad!.Trim(), p.Unvan!.Trim(), Roller.KullaniciTuruBul(tumu)!.Kimlik,
-                gorevler, sicil == baskanSicili, Sicil: sicil));
+            kisiler.Add(new BolumKisisi(adSoyad, unvan ?? Roller.Bul(Roller.Personel)!.Ad, Roller.KullaniciTuruBul(tumu)!.Kimlik,
+                gorevler, eposta == baskanEpostasi, Eposta: eposta));
         }
 
         return kisiler;
@@ -209,7 +224,7 @@ public sealed class BolumYonetimi(
             return Reddet(baskan, anahtar, rol, "kural-ihlali", "Görev verilmedi. " + Anlasilir(hatalar));
         }
 
-        if (kisi.Sicil is null)
+        if (kisi.Eposta is null)
         {
             var sonuc = await rolDegisikligi.UygulaAsync(kisi.Kullanici!, [rol!], [], cancellationToken);
             if (!sonuc.Degisti || sonuc.Hatalar.Count > 0)
@@ -223,7 +238,7 @@ public sealed class BolumYonetimi(
             {
                 Fakulte = baskan.Fakulte!,
                 Bolum = baskan.Bolum!,
-                Sicil = kisi.Sicil,
+                Eposta = kisi.Eposta,
                 Rol = rol!,
                 AtayanKullaniciId = baskan.Id,
                 AtamaZamaniUtc = zaman.GetUtcNow().UtcDateTime,
@@ -241,7 +256,7 @@ public sealed class BolumYonetimi(
             }
 
             // Kişinin kaydı varsa rol hemen uygulanır ve oturumları kapanır; yoksa ilk girişte birleştirilir.
-            foreach (var user in await KayitlarAsync(baskan, kisi.Sicil))
+            foreach (var user in await KayitlarAsync(baskan, kisi.Eposta))
             {
                 if (await userManager.IsInRoleAsync(user, rol!))
                 {
@@ -288,7 +303,7 @@ public sealed class BolumYonetimi(
             return Reddet(baskan, anahtar, rol, "kural-ihlali", "Görev kaldırılmadı. " + Anlasilir(hatalar));
         }
 
-        if (kisi.Sicil is null)
+        if (kisi.Eposta is null)
         {
             var sonuc = await rolDegisikligi.UygulaAsync(kisi.Kullanici!, [], [rol!], cancellationToken);
             if (!sonuc.Degisti || sonuc.Hatalar.Count > 0)
@@ -299,19 +314,19 @@ public sealed class BolumYonetimi(
         else
         {
             var atamalar = await db.BolumGorevAtamalari
-                .Where(a => a.Fakulte == baskan.Fakulte && a.Bolum == baskan.Bolum && a.Sicil == kisi.Sicil && a.Rol == rol)
+                .Where(a => a.Fakulte == baskan.Fakulte && a.Bolum == baskan.Bolum && a.Eposta == kisi.Eposta && a.Rol == rol)
                 .ToListAsync(cancellationToken);
             db.BolumGorevAtamalari.RemoveRange(atamalar);
             await db.SaveChangesAsync(cancellationToken);
 
-            foreach (var user in await KayitlarAsync(baskan, kisi.Sicil))
+            foreach (var user in await KayitlarAsync(baskan, kisi.Eposta))
             {
                 var sonuc = await rolDegisikligi.UygulaAsync(user, [], [rol!], cancellationToken);
                 if (sonuc.Hatalar.Count > 0)
                 {
                     db.BolumGorevAtamalari.AddRange(atamalar.Select(a => new BolumGorevAtamasi
                     {
-                        Fakulte = a.Fakulte, Bolum = a.Bolum, Sicil = a.Sicil, Rol = a.Rol,
+                        Fakulte = a.Fakulte, Bolum = a.Bolum, Sicil = a.Sicil, Eposta = a.Eposta, Rol = a.Rol,
                         AtayanKullaniciId = a.AtayanKullaniciId, AtamaZamaniUtc = a.AtamaZamaniUtc,
                     }));
                     await db.SaveChangesAsync(cancellationToken);
@@ -325,7 +340,7 @@ public sealed class BolumYonetimi(
     }
 
     /// <summary>
-    /// Kişiyi başkanın bölüm listesinde arar. Bulunamazsa (başka bölüm, öğrenci, uydurma kimlik veya sicil) ret
+    /// Kişiyi başkanın bölüm listesinde arar. Bulunamazsa (başka bölüm, öğrenci, uydurma kimlik veya e-posta) ret
     /// kaydedilir. Ekran da seçilen kişiyi bununla açar (rol verilmeden).
     /// </summary>
     public async Task<(BolumKisisi? Kisi, IslemSonucu? Ret)> KisiAsync(
@@ -337,7 +352,7 @@ public sealed class BolumYonetimi(
             return (kisi, null);
         }
 
-        return liste.ApiUlasilamadi && anahtar?.StartsWith("s:", StringComparison.Ordinal) == true
+        return liste.ApiUlasilamadi && anahtar?.StartsWith("e:", StringComparison.Ordinal) == true
             ? (null, Reddet(baskan, anahtar, rol, "fakulte-sistemine-ulasilamiyor",
                 "Fakülte sistemine şu an ulaşılamıyor. İşlem yapılmadı."))
             : (null, Reddet(baskan, anahtar, rol, "hedef-bolumde-degil", BulunamadiMesaji));
@@ -357,20 +372,11 @@ public sealed class BolumYonetimi(
             : (kisi, ret);
     }
 
-    /// <summary>Sicilin başkanın bölümünde görünen kurumsal kullanıcı kaydı (henüz giriş yapmadıysa boş).</summary>
-    private async Task<List<ApplicationUser>> KayitlarAsync(ApplicationUser baskan, string sicil)
+    /// <summary>E-postanın başkanın bölümünde görünen kurumsal kullanıcı kaydı (henüz giriş yapmadıysa boş).</summary>
+    private async Task<List<ApplicationUser>> KayitlarAsync(ApplicationUser baskan, string eposta)
     {
-        var kayitlar = new List<ApplicationUser>();
-        foreach (var user in await userManager.GetUsersForClaimAsync(new Claim(OidcKimlik.SicilClaim, sicil)))
-        {
-            if (user.Fakulte == baskan.Fakulte && user.Bolum == baskan.Bolum
-                && (await userManager.GetLoginsAsync(user)).Any(l => l.LoginProvider == KurumsalGiris.Saglayici))
-            {
-                kayitlar.Add(user);
-            }
-        }
-
-        return kayitlar;
+        var user = await userManager.FindByLoginAsync(KurumsalGiris.Saglayici, eposta);
+        return user is not null && user.Fakulte == baskan.Fakulte && user.Bolum == baskan.Bolum ? [user] : [];
     }
 
     /// <summary>Doğrulayıcının mesajındaki rol kimlikleri yerine görünen adlar.</summary>
@@ -402,14 +408,19 @@ public sealed class BolumYonetimi(
     /// <summary>İstekten gelen metin olduğu gibi yazılmaz: yalnızca katalogdaki rol kimliği.</summary>
     private static string RolMetni(string? rol) => rol is not null && Roller.Bul(rol) is not null ? rol : "bilinmiyor";
 
-    /// <summary>Hedef yalnızca kullanıcı kimliği (GUID) veya sicil (rakam) biçimindeyse yazılır.</summary>
+    /// <summary>Hedef yalnızca kullanıcı kimliği (GUID) veya kurumsal e-posta biçimindeyse yazılır.</summary>
     private static string HedefMetni(string? anahtar) => anahtar switch
     {
         ['y', ':', .. var id] when Guid.TryParse(id, out _) => "kullanici:" + id,
-        ['s', ':', .. var sicil] when sicil.Length is > 0 and <= 32 && sicil.All(char.IsAsciiDigit) => "sicil:" + sicil,
+        ['e', ':', .. var eposta] when EpostaBicimi(eposta) => "eposta:" + eposta,
         null or "" => "yok",
         _ => "gecersiz",
     };
+
+    /// <summary>Denetim kaydına girecek e-posta: küçük harf, tek '@', yalnızca harf, rakam ve . _ - (ayırıcı ';' '=' yok).</summary>
+    private static bool EpostaBicimi(string eposta) =>
+        eposta.Length is >= 3 and <= 254 && eposta.Count(c => c == '@') == 1 && eposta[0] != '@' && eposta[^1] != '@'
+        && eposta.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '.' or '_' or '-' or '@');
 
     // ---- Son değişiklikler ----
 
@@ -454,8 +465,15 @@ public sealed class BolumYonetimi(
             return await KullaniciAdiAsync(deger);
         }
 
-        return kisiler.FirstOrDefault(k => k.Sicil == deger)?.AdSoyad
-            ?? (await userManager.GetUsersForClaimAsync(new Claim(OidcKimlik.SicilClaim, deger))).FirstOrDefault()?.AdSoyad
+        if (tur == "eposta")
+        {
+            return kisiler.FirstOrDefault(k => k.Eposta == deger)?.AdSoyad
+                ?? (await userManager.FindByLoginAsync(KurumsalGiris.Saglayici, deger))?.AdSoyad
+                ?? deger;
+        }
+
+        // Fakülte API 2.1.0 öncesi denetim kayıtları sicille yazılmıştı.
+        return (await userManager.GetUsersForClaimAsync(new Claim(OidcKimlik.SicilClaim, deger))).FirstOrDefault()?.AdSoyad
             ?? "Sicil " + deger;
     }
 

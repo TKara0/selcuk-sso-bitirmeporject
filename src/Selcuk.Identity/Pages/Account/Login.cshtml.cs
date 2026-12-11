@@ -122,6 +122,12 @@ public class LoginModel(
             case KurumsalGirisSonucu.ServisHatasi:
                 ModelState.AddModelError(string.Empty, KurumsalGiris.ServisHataMesaji);
                 return Page();
+            case KurumsalGirisSonucu.SozlesmeUyusmuyor:
+                ModelState.AddModelError(string.Empty, KurumsalGiris.SozlesmeHataMesaji);
+                return Page();
+            case KurumsalGirisSonucu.OgrenciGirisiKapali:
+                ModelState.AddModelError(string.Empty, KurumsalGiris.OgrenciGirisiKapaliMesaji);
+                return Page();
             default:
                 ModelState.AddModelError(string.Empty, GenelHataMesaji);
                 return Page();

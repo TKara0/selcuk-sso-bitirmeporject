@@ -77,7 +77,7 @@ public sealed class OtomasyonSecenekleri
 
     /// <summary>
     /// Üç uygulamalı veri kaynağı: yukarıdakine ek olarak Mod "Melez" ise TMelez (kişi bilgisi fakülte API'sinden).
-    /// TMelez, sicil veya ogrenci_no claim'i olmayan kullanıcıda TMock gibi davranmalıdır.
+    /// TMelez, personel_eposta veya ogrenci_no claim'i olmayan kullanıcıda TMock gibi davranmalıdır.
     /// </summary>
     public void VeriKaynagi<TArayuz, TMock, TApi, TMelez>()
         where TArayuz : class

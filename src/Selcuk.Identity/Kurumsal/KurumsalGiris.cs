@@ -16,8 +16,17 @@ public enum KurumsalGirisSonucu
     /// <summary>Yanlış şifre, olmayan veya kilitli hesap, bulunamayan kişi: kullanıcıya hep aynı mesaj.</summary>
     Reddedildi,
 
-    /// <summary>Servise ulaşılamadı veya beklenmeyen yanıt; giriş reddedilir (fail closed).</summary>
+    /// <summary>Servise ulaşılamadı (ağ hatası, zaman aşımı, 5xx); giriş reddedilir (fail closed).</summary>
     ServisHatasi,
+
+    /// <summary>
+    /// Servis beklenmeyen bir yanıt verdi (ör. 422 veya sözleşmeye uymayan gövde); giriş reddedilir, kullanıcıya genel
+    /// mesaj, günlüğe "sözleşme uyuşmuyor".
+    /// </summary>
+    SozlesmeUyusmuyor,
+
+    /// <summary>Öğrenci e-postasıyla giriş kapalı (KurumsalHesap:OgrenciGirisi); API'ye istek atılmadı.</summary>
+    OgrenciGirisiKapali,
 }
 
 /// <summary>
@@ -25,10 +34,14 @@ public enum KurumsalGirisSonucu
 /// sorulur. İlk başarılı girişte şifresiz (PasswordHash boş) kullanıcı oluşturulur ve Identity'nin AspNetUserLogins
 /// tablosunda "KurumsalHesap" sağlayıcısıyla işaretlenir; profil ve roller her girişte yenilenir. Yerel hesaplar
 /// hiçbir zaman devralınmaz. Kilit, hatalı deneme sayacı ve iki aşamalı doğrulama yerel girişteki gibidir.
+/// Fakülte API 2.1.0: personel küçük harfli e-postasıyla tanınır (sicil yoktur). Profili danışman listesinden
+/// (GET birim/{kod}/danismanlar) veya /ayarlar'daki bölüm başkanı satırından gelir; ikisinde de olmayan personel
+/// bulunamaz. Danışmanlık GET danisman/{eposta} ile anlaşılır (404 = danışman değil, hata değil).
 /// </summary>
 public sealed class KurumsalGiris(
     KurumsalHesapAyarlari ayarlar,
     KurumsalApiIstemcisi api,
+    KurumsalAyarKaynagi ayarKaynagi,
     KurumsalRolleri kurumsalRolleri,
     UserManager<ApplicationUser> userManager,
     KurumsalOturumAcici oturum,
@@ -44,13 +57,20 @@ public sealed class KurumsalGiris(
     public const string ServisHataMesaji =
         "Kurumsal hesap doğrulama servisine şu an ulaşılamıyor. Yerel hesabınla giriş yapabilirsin.";
 
+    /// <summary>Beklenmeyen servis yanıtı: ayrıntı (durum kodu) yalnızca günlükte.</summary>
+    public const string SozlesmeHataMesaji =
+        "Üniversite hesabıyla giriş şu an tamamlanamadı. Yerel hesabınla giriş yapabilirsin.";
+
+    public const string OgrenciGirisiKapaliMesaji =
+        "Öğrenci e-postasıyla giriş şu an kapalı. Yerel hesabınla giriş yapabilirsin.";
+
     /// <summary>Kişi bulundu ama öğrenim durumu girişe kapalı.</summary>
     private const string EngelliDurumNedeni = "ogrenim-durumu-engelli";
 
-    /// <summary>Sicil (personel) veya OgrenciNo (öğrenci) kullanıcı claim'i olarak saklanır; yalnızca biri dolu.</summary>
+    /// <summary>Eposta (personel) veya OgrenciNo (öğrenci) kullanıcı claim'i olarak saklanır; yalnızca biri dolu.</summary>
     private sealed record Kisi(
         string KullaniciAdi, string AdSoyad, string Fakulte, string? Bolum, IReadOnlyList<string> Roller,
-        string? Sicil = null, string? OgrenciNo = null);
+        string? Eposta = null, string? OgrenciNo = null);
 
     /// <summary>Kurumsal giriş açık ve girilen değer iki alan adından biriyle bitiyor.</summary>
     public bool KurumsalAdresMi(string girilen) =>
@@ -62,6 +82,14 @@ public sealed class KurumsalGiris(
     {
         var eposta = girilen.Trim().ToLowerInvariant();
         var mevcut = await userManager.FindByLoginAsync(Saglayici, eposta) ?? await userManager.FindByEmailAsync(eposta);
+        var ogrenciAdresi = eposta.EndsWith("@" + ayarlar.OgrenciAlanAdi, StringComparison.Ordinal);
+
+        // Öğrenci e-postasından öğrenci numarasına geçiş kuralı doğrulanana kadar öğrenci e-postası API'ye gönderilmez.
+        if (ogrenciAdresi && !ayarlar.OgrenciGirisi)
+        {
+            Reddet(mevcut, eposta, "ogrenci-girisi-kapali");
+            return KurumsalGirisSonucu.OgrenciGirisiKapali;
+        }
 
         // Kilitli hesapta API'ye hiç sorulmaz.
         if (mevcut is not null && await userManager.IsLockedOutAsync(mevcut))
@@ -98,18 +126,19 @@ public sealed class KurumsalGiris(
                 return sonuc;
             }
 
-            (kisi, bulunamadiNedeni) = eposta.EndsWith("@" + ayarlar.OgrenciAlanAdi, StringComparison.Ordinal)
+            (kisi, bulunamadiNedeni) = ogrenciAdresi
                 ? await OgrenciBulAsync(yerel, cancellationToken)
-                : await PersonelBulAsync(yerel, cancellationToken);
+                : await PersonelBulAsync(eposta, yerel, cancellationToken);
         }
         catch (KurumsalServisException ex)
         {
             // Yalnızca neden kodu ve alttaki hatanın türü: istek ve yanıt içeriği loglanmaz.
             logger.LogWarning("Kurumsal hesap doğrulama servisi hatası: {Neden} ({Tur})",
                 ex.Neden, ex.InnerException?.GetType().Name);
+            var tur = ex.SozlesmeUyusmuyor ? "sozlesme-uyusmuyor" : "ulasilamiyor";
             denetim.Ekle(DenetimOlayi.KurumsalServisHatasi, DenetimSonucu.Basarisiz, mevcut?.Id,
-                ayrinti: $"neden={ex.Neden}" + (mevcut is null ? "; " + Ozet(eposta) : string.Empty));
-            return KurumsalGirisSonucu.ServisHatasi;
+                ayrinti: $"neden={ex.Neden}; tur={tur}" + (mevcut is null ? "; " + Ozet(eposta) : string.Empty));
+            return ex.SozlesmeUyusmuyor ? KurumsalGirisSonucu.SozlesmeUyusmuyor : KurumsalGirisSonucu.ServisHatasi;
         }
 
         if (kisi is null)
@@ -188,36 +217,62 @@ public sealed class KurumsalGiris(
             return (null, EngelliDurumNedeni);
         }
 
-        return (new Kisi(ogrenciNo, ogrenci.AdSoyad!.Trim(), ogrenci.Fakulte!.Trim(),
+        return (new Kisi(ogrenciNo, ogrenci.AdSoyad.Trim(), ogrenci.Fakulte!.Trim(),
             FakulteKurallari.BolumAdi(ogrenci.Bolum!), [Roller.Ogrenci], OgrenciNo: ogrenciNo), null);
     }
 
-    private async Task<(Kisi?, string?)> PersonelBulAsync(string yerel, CancellationToken cancellationToken)
+    /// <summary>
+    /// Personel e-postayla bulunur: /ayarlar'da bölüm başkanı olarak veya (danışmansa) bölüm danışman listelerinde. Tam
+    /// olarak bir bölümde bulunmalıdır; hiç bulunamazsa veya birden çok bölümde görünürse reddedilir (en az yetki).
+    /// </summary>
+    private async Task<(Kisi?, string?)> PersonelBulAsync(string eposta, string yerel, CancellationToken cancellationToken)
     {
-        var eslesenler = (await api.BirimlerAsync(cancellationToken))
-            .SelectMany(birim => birim.Personel!.Select(personel => (birim, personel)))
-            .Where(e => KurumsalKurallar.PersonelYerelAdi(e.personel.AdSoyad!) == yerel)
-            .DistinctBy(e => e.personel.Sicil)
-            .ToList();
+        var bolumler = await ayarKaynagi.BolumlerAsync(cancellationToken);
 
-        // Aynı e-postayı üreten birden çok kişi varsa hangisi olduğu bilinemez: reddedilir.
-        if (eslesenler.Count != 1)
+        // 404: bu e-postayla danışman yok (hata değil; danisman rolü verilmez).
+        var ogrenciSayisi = await api.DanismanOgrenciSayisiAsync(eposta, cancellationToken);
+
+        var bulunanlar = bolumler
+            .Where(b => KurumsalAyarKaynagi.BaskaniMi(b, eposta) && !string.IsNullOrWhiteSpace(b.BolumBaskani))
+            .Select(b => (Bolum: b, UnvanAdSoyad: b.BolumBaskani!))
+            .ToList();
+        if (ogrenciSayisi is not null)
         {
-            return (null, eslesenler.Count == 0 ? "kisi-bulunamadi" : "kisi-belirsiz");
+            // Sırayla (paralel istek atılmaz); tanımsız birim (404) atlanır.
+            foreach (var bolum in bolumler)
+            {
+                var birim = await api.BirimDanismanlariAsync(bolum.BirimKod!.Trim(), cancellationToken);
+                if (birim?.Danismanlar!.FirstOrDefault(d =>
+                        string.Equals(d.Eposta?.Trim(), eposta, StringComparison.OrdinalIgnoreCase)) is { } danisman)
+                {
+                    // Danışman listesindeki ad, başkan satırındakinden önce gelir.
+                    bulunanlar.Insert(0, (bolum, danisman.UnvanAdSoyad!));
+                }
+            }
         }
 
-        var (birim, kisi) = eslesenler[0];
-        var fakulte = birim.Fakulte!.Trim();
-        var bolum = FakulteKurallari.BirimdenBolum(birim.BirimAdi);
-        var danisman = FakulteKurallari.AkademikMi(kisi.Unvan)
-            && await api.DanismanMiAsync(kisi.Sicil!, cancellationToken);
-        var roller = KurumsalKurallar.PersonelRolleri(kisi.Unvan!, danisman);
+        var bolumSecenekleri = bulunanlar
+            .Select(b => (Fakulte: b.Bolum.Fakulte!.Trim(), Bolum: KurumsalAyarKaynagi.BolumAdi(b.Bolum)))
+            .Distinct().ToList();
+        if (bolumSecenekleri.Count != 1)
+        {
+            return (null, bolumSecenekleri.Count == 0 ? "kisi-bulunamadi" : "kisi-belirsiz");
+        }
 
-        // API'den hesaplanan roller + EkRoller + bölüm başkanının atamaları.
-        roller = kurumsalRolleri.YapilandirmaylaBirlestir(roller, kisi.Sicil!, fakulte, bolum);
-        roller = await kurumsalRolleri.AtamalarlaBirlestirAsync(roller, kisi.Sicil!.Trim(), fakulte, bolum, cancellationToken);
+        var (fakulte, bolumAdi) = bolumSecenekleri[0];
+        var (unvan, adSoyad) = FakulteKurallari.UnvanAyir(bulunanlar[0].UnvanAdSoyad);
+        var roller = KurumsalKurallar.PersonelRolleri(unvan, ogrenciSayisi > 0);
+        if (bolumler.Any(b => KurumsalAyarKaynagi.BaskaniMi(b, eposta)
+                && b.Fakulte!.Trim() == fakulte && KurumsalAyarKaynagi.BolumAdi(b) == bolumAdi))
+        {
+            roller.Add(Roller.BolumBaskani);
+        }
 
-        return (new Kisi(yerel, kisi.AdSoyad!.Trim(), fakulte, bolum, roller, Sicil: kisi.Sicil!.Trim()), null);
+        // API'den hesaplanan roller (başkanlık dahil) + EkRoller + bölüm başkanının atamaları.
+        roller = kurumsalRolleri.YapilandirmaylaBirlestir(roller, eposta, fakulte, bolumAdi);
+        roller = await kurumsalRolleri.AtamalarlaBirlestirAsync(roller, eposta, fakulte, bolumAdi, cancellationToken);
+
+        return (new Kisi(yerel, adSoyad, fakulte, bolumAdi, roller, Eposta: eposta), null);
     }
 
     /// <summary>Kullanıcıyı oluşturur veya yeniler. Yapılamıyorsa (ör. aynı adlı yerel hesap) null.</summary>
@@ -308,15 +363,16 @@ public sealed class KurumsalGiris(
     }
 
     /// <summary>
-    /// "sicil" / "ogrenci_no" kullanıcı claim'leri (AspNetUserClaims; şema değişmez) her kurumsal girişte API'deki
-    /// değere eşitlenir. id_token ve userinfo'ya yalnızca profile kapsamıyla girer (<see cref="OidcKimlik"/>).
+    /// "personel_eposta" / "ogrenci_no" kullanıcı claim'leri (AspNetUserClaims; şema değişmez) her kurumsal girişte
+    /// API'deki değere eşitlenir. id_token ve userinfo'ya yalnızca profile kapsamıyla girer (<see cref="OidcKimlik"/>).
+    /// Fakülte API 2.1.0'dan önce yazılmış "sicil" claim'lerine dokunulmaz (silinmez, artık yenilenmez ve kimlik değildir).
     /// </summary>
     private async Task<bool> KimlikClaimleriniYenileAsync(ApplicationUser user, Kisi kisi)
     {
-        var hedef = kisi.Sicil is { } sicil ? new Claim(OidcKimlik.SicilClaim, sicil)
+        var hedef = kisi.Eposta is { } eposta ? new Claim(OidcKimlik.PersonelEpostaClaim, eposta)
             : new Claim(OidcKimlik.OgrenciNoClaim, kisi.OgrenciNo!);
         var mevcut = (await userManager.GetClaimsAsync(user))
-            .Where(c => c.Type is OidcKimlik.SicilClaim or OidcKimlik.OgrenciNoClaim).ToList();
+            .Where(c => c.Type is OidcKimlik.PersonelEpostaClaim or OidcKimlik.OgrenciNoClaim).ToList();
         if (mevcut is [var tek] && tek.Type == hedef.Type && tek.Value == hedef.Value)
         {
             return true;

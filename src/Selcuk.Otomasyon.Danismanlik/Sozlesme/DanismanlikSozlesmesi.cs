@@ -36,7 +36,7 @@ public sealed record DanismanlikOgrencisi(
     DateOnly? SonGorusme = null,
     string? OgrenimDurumu = null);
 
-/// <summary>Danışman olabilecek bir akademisyen (yalnızca Melez modda: birimin akademik personeli, kimlik sicildir).</summary>
+/// <summary>Danışman olabilecek bir akademisyen (yalnızca Melez modda: bölümün danışmanları, kimlik e-postadır).</summary>
 public sealed record DanismanAdayi(string Kimlik, string Ad);
 
 /// <summary>Danışmanın bir görüşme kaydı. Notlar genel ve akademiktir; kişisel konu içermez.</summary>

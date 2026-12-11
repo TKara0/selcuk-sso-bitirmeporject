@@ -502,3 +502,6 @@ araclar/tek-kapi/node_modules/
 
 # start.py: gösterim hesaplarının yerel listesi (user-secrets'tan üretilir, şifre içerir); repoya girmez
 TEST_KULLANICILARI.md
+
+# Fakülte test API örnek verileri (hocadan gelir, şifre içerir); repoya girmez
+TEST_VERILERI.md

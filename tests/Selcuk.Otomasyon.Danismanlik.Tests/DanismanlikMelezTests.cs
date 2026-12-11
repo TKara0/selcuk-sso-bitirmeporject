@@ -50,13 +50,13 @@ public sealed class DanismanlikMelezTests : IDisposable
         return fabrika;
     }
 
-    private static HttpClient Kurumsal(MelezFabrika fabrika, string kullaniciAdi, string rol, string? sicil = null,
+    private static HttpClient Kurumsal(MelezFabrika fabrika, string kullaniciAdi, string rol, string? eposta = null,
         string? ogrenciNo = null, string bolum = OtomasyonFactory.Bilgisayar)
     {
         var client = fabrika.Istemci(kullaniciAdi, bolum, OtomasyonFactory.Teknoloji, rol.Split(','));
-        if (sicil is not null)
+        if (eposta is not null)
         {
-            client.DefaultRequestHeaders.Add(OtomasyonFactory.SicilBasligi, sicil);
+            client.DefaultRequestHeaders.Add(OtomasyonFactory.PersonelEpostaBasligi, eposta);
         }
 
         if (ogrenciNo is not null)
@@ -67,10 +67,10 @@ public sealed class DanismanlikMelezTests : IDisposable
         return client;
     }
 
-    private static HttpClient Hoca(MelezFabrika f) => Kurumsal(f, "ekaraca", "akademisyen,danisman", sicil: "7121");
+    private static HttpClient Hoca(MelezFabrika f) => Kurumsal(f, "ekaraca", "akademisyen,danisman", eposta: SahteFakulteApi.Karaca);
 
     private static HttpClient Baskan(MelezFabrika f, string bolum = OtomasyonFactory.Bilgisayar) =>
-        Kurumsal(f, "ekaraca", "akademisyen,bolum_baskani", sicil: "7121", bolum: bolum);
+        Kurumsal(f, "ekaraca", "akademisyen,bolum_baskani", eposta: SahteFakulteApi.Karaca, bolum: bolum);
 
     private static HttpClient Ogrenci(MelezFabrika f, string no) => Kurumsal(f, no, "ogrenci", ogrenciNo: no);
 
@@ -97,14 +97,15 @@ public sealed class DanismanlikMelezTests : IDisposable
         Assert.Equal([SahteFakulteApi.Ogrenci1, SahteFakulteApi.DusukGnoOgrenci, SahteFakulteApi.BirinciSinif], Kayitlar(html));
         Assert.Contains("Öğrenim durumu", html);
         Assert.DoesNotContain(">AKTS<", html);
-        Assert.Contains("Mezuniyet Aşamasında", Satir(html, SahteFakulteApi.Ogrenci1));
+        Assert.Contains("OKUYOR", Satir(html, SahteFakulteApi.Ogrenci1));
+        Assert.Contains("KAYIT DONDURMA", Satir(html, SahteFakulteApi.DusukGnoOgrenci));
         Assert.Contains("GNO uygun", Satir(html, SahteFakulteApi.Ogrenci1));
         Assert.Contains("GNO sınırın altında", Satir(html, SahteFakulteApi.DusukGnoOgrenci));
         Assert.Contains("GNO henüz yok", Satir(html, SahteFakulteApi.BirinciSinif));
         Assert.Contains("Öğrenci bilgileri: fakülte API'si", html);
         Assert.Contains("Veri: fakülte API + örnek veri", html);
         Assert.DoesNotContain(FakulteVeriBildirimi.UlasilamiyorMetni, html);
-        Assert.Equal(["danisman/7121/ogrenciler"], _api.Yollar);
+        Assert.Equal([$"danisman/{SahteFakulteApi.Karaca}"], _api.Yollar);
     }
 
     [Fact]
@@ -136,21 +137,20 @@ public sealed class DanismanlikMelezTests : IDisposable
     }
 
     [Fact]
-    public async Task Baskan_birimin_akademik_personelini_ve_ogrencilerini_goruyor_baska_bolum_gorunmuyor()
+    public async Task Baskan_bolumun_danismanlarini_ve_ogrencilerini_goruyor_baska_bolum_gorunmuyor()
     {
         var fabrika = Fabrika();
 
         var html = await Html(Baskan(fabrika), "/Baskan/DanismanAtama");
 
-        Assert.Equal(["Arş. Gör. Uydurma Araştırmacı=0", "Doç. Dr. Ecrin Karaca=3"], DanismanSatirlari(html));
-        Assert.DoesNotContain("Uydurma Memur", html);
+        // Bölüm danışman listesinde yalnızca öğrencisi olan öğretim elemanları vardır (API 2.1.0).
+        Assert.Equal(["Doç. Dr. Ecrin Karaca=3"], DanismanSatirlari(html));
         Assert.DoesNotContain("Uydurma Elektrikçi", html);
-        Assert.DoesNotContain("Uydurma Dekan", html);
         Assert.Equal([SahteFakulteApi.Ogrenci1, SahteFakulteApi.DusukGnoOgrenci, SahteFakulteApi.BirinciSinif], Kayitlar(html));
-        Assert.DoesNotContain(_api.Yollar, y => y.Contains("9001") || y.Contains("033002"));
+        Assert.DoesNotContain(_api.Yollar, y => y.Contains(SahteFakulteApi.Elektrikci) || y.Contains("033002"));
 
         var istekSayisi = _api.Istekler.Count;
-        Assert.Equal(4, istekSayisi); // birimler, personel, iki akademisyen
+        Assert.Equal(["ayarlar", "birim/033001/danismanlar", $"danisman/{SahteFakulteApi.Karaca}"], _api.Yollar);
         await Html(Baskan(fabrika), "/Baskan/DanismanAtama");
         Assert.Equal(istekSayisi, _api.Istekler.Count); // önbellek
 
@@ -161,29 +161,48 @@ public sealed class DanismanlikMelezTests : IDisposable
     }
 
     [Theory]
-    [InlineData("500")]
-    [InlineData("baglanti")]
-    [InlineData("zaman-asimi")]
-    [InlineData("bozuk")]
-    public async Task API_kapaliyken_bilgi_notu_ve_200_ornek_veri_davranisi(string tur)
+    [InlineData("500", FakulteVeriBildirimi.UlasilamiyorMetni)]
+    [InlineData("503", FakulteVeriBildirimi.UlasilamiyorMetni)]
+    [InlineData("baglanti", FakulteVeriBildirimi.UlasilamiyorMetni)]
+    [InlineData("zaman-asimi", FakulteVeriBildirimi.UlasilamiyorMetni)]
+    [InlineData("bozuk", FakulteVeriBildirimi.KullanilamiyorMetni)]
+    [InlineData("422", FakulteVeriBildirimi.KullanilamiyorMetni)]
+    public async Task API_kapaliyken_bilgi_notu_ve_200_ornek_veri_davranisi(string tur, string metin)
     {
         var fabrika = Fabrika();
         _api.Kes(tur);
+        var diger = metin == FakulteVeriBildirimi.UlasilamiyorMetni
+            ? FakulteVeriBildirimi.KullanilamiyorMetni
+            : FakulteVeriBildirimi.UlasilamiyorMetni;
 
         var baskan = await Html(Baskan(fabrika), "/Baskan/DanismanAtama");
-        Assert.Contains(FakulteVeriBildirimi.UlasilamiyorMetni, baskan);
+        Assert.Contains(metin, baskan);
+        Assert.DoesNotContain(diger, baskan);
         Assert.Contains("ORN-0111", Kayitlar(baskan));
-        // İlk hatada durulur: yalnızca birim listesi denendi.
-        Assert.Equal(["birimler"], _api.Yollar);
+        // İlk hatada durulur: yalnızca ayarlar denendi.
+        Assert.Equal(["ayarlar"], _api.Yollar);
 
         var hoca = await Html(Hoca(fabrika), "/Danisman/Ogrencilerim");
-        Assert.Contains(FakulteVeriBildirimi.UlasilamiyorMetni, hoca);
+        Assert.Contains(metin, hoca);
         Assert.Contains("Kayıt yok.", hoca); // örnek veride ekaraca'nın öğrencisi yok
         Assert.Contains("Görüşme aralığı hedefi", hoca);
 
         var ogrenci = await Html(Ogrenci(fabrika, SahteFakulteApi.Ogrenci1), "/Ogrenci/Danismanim");
-        Assert.Contains(FakulteVeriBildirimi.UlasilamiyorMetni, ogrenci);
+        Assert.Contains(metin, ogrenci);
         Assert.Contains("Danışmanlık kaydın bulunamadı.", ogrenci);
+    }
+
+    [Fact]
+    public async Task Danisman_olmayan_personelde_404_kayit_yok_sayilir_bilgi_notu_yok()
+    {
+        var html = await Html(Kurumsal(Fabrika(), "umemur", "akademisyen,danisman", eposta: SahteFakulteApi.Memur),
+            "/Danisman/Ogrencilerim");
+
+        Assert.Empty(Kayitlar(html));
+        Assert.Contains("Kayıt yok.", html);
+        Assert.DoesNotContain(FakulteVeriBildirimi.UlasilamiyorMetni, html);
+        Assert.DoesNotContain(FakulteVeriBildirimi.KullanilamiyorMetni, html);
+        Assert.Equal([$"danisman/{SahteFakulteApi.Memur}"], _api.Yollar);
     }
 
     [Fact]
@@ -208,7 +227,7 @@ public sealed class DanismanlikMelezTests : IDisposable
     }
 
     [Fact]
-    public async Task Mock_modda_sicil_olsa_da_APIye_istek_yok_ve_rozet_ornek_veri()
+    public async Task Mock_modda_personel_epostasi_olsa_da_APIye_istek_yok_ve_rozet_ornek_veri()
     {
         var fabrika = Fabrika(("VeriKaynagi:Mod", "Mock"));
 

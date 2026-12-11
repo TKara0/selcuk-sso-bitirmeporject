@@ -24,14 +24,14 @@ public sealed class MelezFabrika<TProgram>(SahteFakulteApi api, string mod = "Me
             .ConfigurePrimaryHttpMessageHandler(() => api));
     }
 
-    /// <summary>Sicil veya öğrenci numarası claim'i olan (kurumsal) kullanıcı.</summary>
-    public HttpClient Kurumsal(string kullaniciAdi, string roller, string? sicil = null, string? ogrenciNo = null,
+    /// <summary>personel_eposta veya öğrenci numarası claim'i olan (kurumsal) kullanıcı.</summary>
+    public HttpClient Kurumsal(string kullaniciAdi, string roller, string? eposta = null, string? ogrenciNo = null,
         string? bolum = OtomasyonFactory.Bilgisayar)
     {
         var client = Istemci(kullaniciAdi, bolum, OtomasyonFactory.Teknoloji, roller.Split(','));
-        if (sicil is not null)
+        if (eposta is not null)
         {
-            client.DefaultRequestHeaders.Add(OtomasyonFactory.SicilBasligi, sicil);
+            client.DefaultRequestHeaders.Add(OtomasyonFactory.PersonelEpostaBasligi, eposta);
         }
 
         if (ogrenciNo is not null)

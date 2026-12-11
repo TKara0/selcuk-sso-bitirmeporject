@@ -24,8 +24,18 @@ public sealed class KurumsalHesapAyarlari
 
     public string PersonelAlanAdi { get; private init; } = "selcuk.edu.tr";
 
-    /// <summary>API'de olmayan idari görev ve komisyon rolleri: sicil → rol listesi (yerel eşleme).</summary>
+    /// <summary>
+    /// API'de olmayan idari görev ve komisyon rolleri: kurumsal e-posta (küçük harf) → rol listesi (yerel eşleme). API
+    /// 2.1.0'dan beri personel e-postayla tanınır; sicil anahtarı kabul edilmez.
+    /// </summary>
     public IReadOnlyDictionary<string, string[]> EkRoller { get; private init; } = new Dictionary<string, string[]>();
+
+    /// <summary>
+    /// Öğrenci e-postasıyla (OgrenciAlanAdi) kurumsal giriş açık mı ("KurumsalHesap:OgrenciGirisi", varsayılan false).
+    /// Kapalıyken öğrenci e-postası API'ye hiç gönderilmez. Öğrenci e-postasından öğrenci numarasına geçiş kuralı API
+    /// belgesinde açıkça yazılı değildir (docs/DECISIONS.md); kural doğrulanmadan açılmaz.
+    /// </summary>
+    public bool OgrenciGirisi { get; private init; }
 
     /// <summary>
     /// Bu öğrenim durumundaki öğrenci kurumsal hesapla giremez ("KurumsalHesap:EngelliOgrenimDurumlari"). Ayar yoksa
@@ -82,6 +92,13 @@ public sealed class KurumsalHesapAyarlari
         var ekRoller = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var kayit in bolum.GetSection("EkRoller").GetChildren())
         {
+            // Anahtar personelin kurumsal e-postasıdır (sicil artık yoktur); büyük/küçük harf duyarsız eşleşir.
+            var eposta = kayit.Key.Trim().ToLowerInvariant();
+            if (!eposta.EndsWith("@" + personel, StringComparison.Ordinal) || eposta.Length <= personel.Length + 1)
+            {
+                throw Hata($"EkRoller anahtarı '{kayit.Key}' bir personel e-postası (...@{personel}) olmalıdır; sicil kullanılamaz.");
+            }
+
             var roller = kayit.Get<string[]>() ?? [];
             // Kullanıcı türü API'deki unvandan gelir; eşlemeyle yalnızca görev ve komisyon rolü verilir.
             if (roller.FirstOrDefault(r => Roller.Bul(r) is null or { Katman: RolKatmani.KullaniciTuru }) is { } gecersiz)
@@ -89,7 +106,13 @@ public sealed class KurumsalHesapAyarlari
                 throw Hata($"EkRoller:{kayit.Key} içindeki '{gecersiz}' bir görev veya komisyon rolü değil.");
             }
 
-            ekRoller[kayit.Key] = roller;
+            ekRoller[eposta] = roller;
+        }
+
+        var ogrenciGirisi = false;
+        if (bolum["OgrenciGirisi"] is { } ogrenciMetni && !bool.TryParse(ogrenciMetni, out ogrenciGirisi))
+        {
+            throw Hata("OgrenciGirisi true veya false olmalıdır.");
         }
 
         var durumBolumu = bolum.GetSection("EngelliOgrenimDurumlari");
@@ -119,6 +142,7 @@ public sealed class KurumsalHesapAyarlari
             OgrenciAlanAdi = ogrenci,
             PersonelAlanAdi = personel,
             EkRoller = ekRoller,
+            OgrenciGirisi = ogrenciGirisi,
         };
     }
 

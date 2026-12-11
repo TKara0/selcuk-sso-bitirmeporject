@@ -4,7 +4,7 @@ using Selcuk.Otomasyon.Ortak;
 namespace Selcuk.Otomasyon.CapYandal.Veri;
 
 /// <summary>
-/// "Melez" veri kaynağı: başvuran öğrencinin GNO ve sınıfı (sicili olan personelin ekranlarında, kendi bölümünün
+/// "Melez" veri kaynağı: başvuran öğrencinin GNO ve sınıfı (kurumsal personelin ekranlarında, kendi bölümünün
 /// programlarındaki kayıtlar için) ve öğrencinin kendi GNO'su fakülte test API'sinden; başvuru ve ilerleme kayıtları
 /// örnek veriden. Kapsam örnek verininkiyle aynıdır (kayıtlar Mock'tan süzülür).
 /// </summary>
@@ -39,7 +39,7 @@ public sealed class MelezCapYandalVeriKaynagi(
     public async Task<IReadOnlyDictionary<string, FakulteOgrenciBilgisi>?> BasvuranBilgileriAsync(
         IReadOnlyList<string> ogrenciNolari, CancellationToken cancellationToken = default)
     {
-        if (!ayarlar.Etkin || Kapsam.Sicil is null)
+        if (!ayarlar.Etkin || Kapsam.PersonelEposta is null)
         {
             return null;
         }
@@ -48,9 +48,9 @@ public sealed class MelezCapYandalVeriKaynagi(
         foreach (var no in ogrenciNolari.Distinct(StringComparer.Ordinal))
         {
             var sonuc = await api.GetOgrenciAsync(no, cancellationToken);
-            if (sonuc.Durum == FakulteDurumu.Ulasilamiyor)
+            if (sonuc.Basarisiz)
             {
-                bildirim.Ulasilamiyor();
+                bildirim.Hata(sonuc.Durum);
                 return null;
             }
 
@@ -72,9 +72,9 @@ public sealed class MelezCapYandalVeriKaynagi(
         }
 
         var sonuc = await api.GetOgrenciAsync(ogrenciNo, cancellationToken);
-        if (sonuc.Durum == FakulteDurumu.Ulasilamiyor)
+        if (sonuc.Basarisiz)
         {
-            bildirim.Ulasilamiyor();
+            bildirim.Hata(sonuc.Durum);
             return null;
         }
 

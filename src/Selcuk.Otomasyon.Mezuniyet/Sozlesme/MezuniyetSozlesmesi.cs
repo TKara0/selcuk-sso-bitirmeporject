@@ -51,15 +51,20 @@ public sealed record MezuniyetAdayi(
     DateOnly? BasvuruTarihi = null,
     string? KomisyonNotu = null);
 
-/// <summary>Fakülte API'sindeki GNO ve mezuniyet uygunluğu (yalnızca Melez modda, "Mezuniyet durumum").</summary>
-public sealed record FakulteMezuniyetBilgisi(decimal Gno, bool MezunOlabilir);
+/// <summary>
+/// Fakülte API'sindeki GNO ve AKTS ile bunlardan bölüm şartlarına göre hesaplanan mezuniyet uygunluğu (yalnızca Melez
+/// modda, "Mezuniyet durumum"). API 2.1.0'da hazır bir uygunluk alanı yoktur.
+/// </summary>
+public sealed record FakulteMezuniyetBilgisi(decimal Gno, decimal Akts, bool MezunOlabilir);
 
 /// <summary>
-/// Fakülte API'sinden seçilen mezuniyet adayı (Melez mod). Ornek, aynı öğrenci numaralı örnek kayıttır; yoksa AKTS, eksik
-/// ders, staj ve süreç durumu "bilgi yok"tur.
+/// Fakülte API'sinden seçilen mezuniyet adayı (Melez mod; 4. sınıf ve üstü). GNO ve AKTS API'den, uygunluk bunlardan
+/// bölüm şartlarıyla hesaplanır. Ornek, aynı öğrenci numaralı örnek kayıttır; yoksa eksik ders, staj ve süreç durumu
+/// "bilgi yok"tur.
 /// </summary>
 public sealed record FakulteAdayi(
-    string OgrenciNo, string OgrenciAdi, string Bolum, decimal Gno, bool MezunOlabilir, MezuniyetAdayi? Ornek = null);
+    string OgrenciNo, string OgrenciAdi, string Bolum, decimal Gno, decimal Akts, bool MezunOlabilir,
+    MezuniyetAdayi? Ornek = null);
 
 /// <summary>İlişik kesmede bir birimin (kütüphane, bölüm, laboratuvar…) durumu.</summary>
 public sealed record IlisikKesmeBirimi(string Birim, BirimDurumu Durum, string? Aciklama = null);

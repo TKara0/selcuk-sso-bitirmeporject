@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-11 (R25, uyum modunda özelliklerimiz, demo parola eşitlemesi, paket yamaları).
-Son commit: bu belgeyi içeren "Uyum modunda özelliklerimiz, demo parola eşitlemesi, paket yamaları" (öncesi `c0d721d`); hash için `git log -1`.
+Son güncelleme: 2026-12-11 (R26, fakülte test API 2.1.0 uyumu).
+Son commit: bu belgeyi içeren "Fakülte test API 2.1.0 uyumu" (öncesi `182a911`); hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -36,6 +36,11 @@ Dal `main`.
   `teksifre-istemci.json` kaydı, demo kullanıcılar). `run-all.ps1 -TekSifreIstemci`, `start.py --teksifre`.
   R24: kit istemcileri hiçbir ayarı değiştirmeden bağlanır; sunucu bu modda `http://localhost:5000`'de (yalnızca loopback),
   issuer sonda `/` olmadan; aynı client_id'li dosya 11 otomasyondan birini devralır; `RolAtamalari`; dosya veya klasör.
+- Fakülte test API 2.1.0 (R26): kurumsal giriş ve Melez ekranlar yeni uçlarla (`/ayarlar`, `/birim/{kod}/danismanlar`,
+  `/danisman/{eposta}`, `/ogrenci/{no}`). Personelin kimliği küçük harfli e-posta (`personel_eposta` claim'i; eski `sicil`
+  claim'i silinmez); bölüm başkanlığı `/ayarlar` + `EkRoller` birleşimi (API kapalıyken API kaynaklı başkanlık yok);
+  görev atamaları e-postayla (migration `BolumGorevAtamaEpostasi`); öğrenci e-postasıyla giriş varsayılan kapalı
+  (`KurumsalHesap:OgrenciGirisi`, R42). Hata ayrımı: 404 kayıt yok, ağ/5xx ulaşılamıyor, 422/beklenmeyen "sözleşme uyuşmuyor".
 
 ## Çalışmayan / eksik
 
@@ -46,6 +51,18 @@ Dal `main`.
 
 ## Doğrulama durumu
 
+- R26 (2026-12-11, fakülte test API 2.1.0): `dotnet build` **0 uyarı** (NU190x dahil), `dotnet test SelcukSSO.sln`
+  (varsayılan paralel; 18 proje, **1526** test, başta 1503; Identity 650 → 664, Otomasyon.Ortak 125 → 128, Demo OBİS
+  71 → 73, Danışmanlık 55 → 58, Mezuniyet 55 → 56; atlanan 0), Tek Kapı `npm test` 35 + 14. Sözleşme ölçümü: 8 GET
+  (openapi, health, ayarlar, üç bölümün danışmanları, ekaraca, bir öğrenci). Geçici LocalDB veritabanında (migration
+  zinciri `BolumGorevAtamaEpostasi` dahil uygulandı) `ekran-goruntuleri.mjs --sadece kurumsal` ile **tek**
+  `POST /hesap/dogrula` (ekaraca): giriş oldu, Uygulamalarım 12 kart; Hesabım rolleri Akademisyen, Bölüm başkanı
+  (Bilgisayar Mühendisliği), Danışman, Mezuniyet komisyonu üyesi, Bölüm kurulu üyesi; Danışmanlık öğrenci listesi (8
+  satır), Danışman atama, Lisans Projeleri eşleştirme, ÇAP-Yandal başvuru onayı, Bölüm Kurul toplantıları ve Mezuniyet
+  adayları fakülte verisiyle (kesinti notu yok); Bölüm yönetimi danışman notuyla, API'den 6 danışman + yerel kullanıcılar.
+  Öğrenci girişi kapalı olduğu için öğrenci POST'u ve OBİS anasayfası elle denenmedi (testlerle). Gerçek `SelcukSSO`
+  veritabanında `BolumGorevAtamalari` 0 kayıt (taşınacak 0, eşlenemeyen 0; migration henüz uygulanmadı:
+  `python start.py --kurulum`). Veritabanı silindi, uygulamalar durduruldu.
 - R23 (2026-12-07, migration denetimi ve ret metni): `dotnet build` (0 uyarı), `dotnet test SelcukSSO.sln` (varsayılan paralel; 18 proje,
   **1402** test, başta 1392; yalnızca Identity 582 → 592, hepsi geçti), Tek Kapı `npm test` 35 + 14. Geçici LocalDB veritabanıyla
   (`ConnectionStrings__SelcukSSO` ortam değişkeniyle; geliştirme veritabanına dokunulmadı, iş sonunda silindi) elle 4/4:
@@ -120,7 +137,16 @@ Dal `main`.
 - Kod kapsamı R17 ve R18'de yeniden ölçülmedi; geçerli ölçüm 2026-12-03 (R16): satır %93,4 (11888 / 12722), dal %79,7
   (3763 / 4722).
 
-## Bu adımın değişiklikleri (R23)
+## Bu adımın değişiklikleri (R26)
+
+- `Selcuk.Otomasyon.Ortak/FakulteApi.cs` (2.1.0 uçları, `FakulteDurumu.SozlesmeUyusmuyor`), `Kurumsal/KurumsalApiIstemcisi.cs`,
+  `Kurumsal/KurumsalAyarKaynagi.cs` (yeni; `/ayarlar` 5 dk önbellek, hata 30 sn), `KurumsalGiris.cs`, `KurumsalRolleri.cs`,
+  `Yonetim/BolumBaskaniPolitikasi.cs`, `Yonetim/BolumYonetimi.cs`, `Data/BolumGorevAtamasi.cs` + migration
+  `BolumGorevAtamaEpostasi`, `KurumsalKimlik.PersonelEposta`, Melez veri kaynakları (Danışmanlık, Mezuniyet, ÇAP-Yandal,
+  Lisans Projeleri, Bölüm Kurul, Demo OBİS). Ayrıntı: [fakulte-test-api.md](api-sozlesmeleri/fakulte-test-api.md),
+  [DECISIONS](DECISIONS.md), sınırlar: R42-R46. Testler: 1503 → 1526.
+
+## Önceki adım (R23)
 
 - `Data/MigrasyonKomutlari.cs` (`IMigrasyonKaynagi`, `EfMigrasyonKaynagi`, çıkış kodları 0/2/3/4/5), `Program.cs`: `builder.Build()`'den
   hemen sonra (hiçbir hosted service başlamadan) `--migration-durumu` / `--migration-uygula` seçenekleri ve yalnızca SQL Server'da

@@ -1,4 +1,4 @@
-@* Melez modda komisyonun aday listesi: kişi, GNO ve uygunluk fakülte API'sinden; AKTS, ders ve staj örnek veriden. *@
+@* Melez modda komisyonun aday listesi: kişi, GNO ve AKTS fakülte API'sinden (uygunluk şartlarla hesaplanır); ders ve staj örnek veriden. *@
 @model (IReadOnlyList<FakulteAdayi> Adaylar, BolumSartlari<MezuniyetSartlari> Bolum)
 @{
     var (adaylar, bolumSartlari) = Model;
@@ -8,7 +8,7 @@
     Func<FakulteAdayi, object> ogrenci = @<text>@item.OgrenciAdi<br /><span class="mono ipucu">@item.OgrenciNo</span></text>;
     string EksikDers(FakulteAdayi a) => a.Ornek is not { } o ? "bilgi yok"
         : o.ZorunluDersler.Any(d => !d.Tamamlandi) ? string.Join(", ", o.ZorunluDersler.Where(d => !d.Tamamlandi).Select(d => d.Kod)) : "Yok";
-    string Akts(FakulteAdayi a) => a.Ornek is { } o ? $"{o.ToplamAkts} / {SartIcin(a).GerekenAkts}" : "bilgi yok";
+    string Akts(FakulteAdayi a) => $"{a.Akts.ToString("0.#", MezuniyetOtomasyonu.Tr)} / {SartIcin(a).GerekenAkts}";
     Func<FakulteAdayi, object> notlar = @<ul class="kontrol-listesi">
         <li>AKTS: @Akts(item)</li>
         <li>GNO: @MezuniyetOtomasyonu.Gno(item.Gno)</li>
@@ -29,7 +29,7 @@
             <button type="submit" class="dugme dugme-ikincil" title="Eksik bildir">Eksik<span class="gorunmez"> bildir: @item.OgrenciAdi</span></button>
         </form>
     </div>;
-    var tablo = KayitTablosu.Olustur("Mezuniyet aşamasındaki adaylar", adaylar, a => a.OgrenciNo, "mezuniyet",
+    var tablo = KayitTablosu.Olustur("Son sınıf adayları", adaylar, a => a.OgrenciNo, "mezuniyet",
         new KayitSutunu<FakulteAdayi>("Öğrenci", ogrenci),
         new KayitSutunu<FakulteAdayi>("AKTS, GNO ve uygunluk", notlar),
         new KayitSutunu<FakulteAdayi>("Kontrol sonucu", kontrol),
@@ -42,10 +42,11 @@
     ];
 }
 <p class="giris-metni">
-    Bölümünün mezuniyet aşamasındaki ya da mezun olabilir öğrencileri. Onayla ve Eksik bildir temsilidir; karar kaydedilmez.
+    Bölümünün son sınıf (4. sınıf ve üstü) öğrencileri. Onayla ve Eksik bildir temsilidir; karar kaydedilmez.
 </p>
 <p class="ipucu" data-kaynak="fakulte">
-    Adaylar, GNO ve mezuniyet uygunluğu: fakülte API'si. AKTS, eksik ders ve staj: örnek veri (yoksa "bilgi yok").
+    Adaylar, AKTS ve GNO: fakülte API'si; mezuniyet uygunluğu bunlardan bölüm şartlarıyla hesaplanır. Eksik ders ve
+    staj: örnek veri (yoksa "bilgi yok").
 </p>
 <p class="sart-notu" data-sart="mezuniyet">
     Gereken toplam AKTS: <strong>@sartlar.GerekenAkts</strong><partial name="_BolumDegeri" model="@bolumSartlari.SayfaOzel("GerekenAkts")" />; GNO alt sınırı:

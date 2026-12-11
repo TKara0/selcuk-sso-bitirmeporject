@@ -1247,6 +1247,38 @@ public sealed partial class TekSifreUyumTests : IDisposable
     }
 
     [Fact]
+    public async Task Sicili_olmayan_kurumsal_personelde_personnel_no_uydurulmaz_eposta_claimi_gitmez()
+    {
+        // Fakülte API 2.1.0 sonrası kurumsal personel: sicil claim'i yok, personel_eposta var.
+        var fabrika = UyumFabrikasi(izinli: ["AkademikPersonel"]);
+        await using (var scope = fabrika.Services.CreateAsyncScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var kullanici = (await userManager.FindByNameAsync("baskan1"))!;
+            var siciller = (await userManager.GetClaimsAsync(kullanici)).Where(c => c.Type == "sicil").ToList();
+            Assert.True((await userManager.RemoveClaimsAsync(kullanici, siciller)).Succeeded);
+            Assert.True((await userManager.AddClaimAsync(kullanici,
+                new System.Security.Claims.Claim("personel_eposta", "baskan1@selcuk.edu.tr"))).Succeeded);
+        }
+
+        var client = await GirisYapmisAsync(fabrika, "baskan1");
+        var token = await TokenAlAsync(client);
+        var idToken = OidcYardimcisi.JwtGovdesi(token.GetProperty("id_token").GetString()!);
+        var bilgi = await UserInfoAsync(client, token.GetProperty("access_token").GetString()!);
+
+        foreach (var govde in new[] { idToken, bilgi })
+        {
+            Assert.False(govde.TryGetProperty("personnel_no", out _));
+            Assert.False(govde.TryGetProperty("personel_eposta", out _));
+            Assert.DoesNotContain("baskan1@selcuk.edu.tr", govde.GetRawText());
+        }
+
+        // Diğer TekSifre claim'leri aynı.
+        Assert.Equal("AkademikPersonel", idToken.GetProperty("user_type").GetString());
+        Assert.Equal("Prof. Dr.", idToken.GetProperty("title").GetString());
+    }
+
+    [Fact]
     public async Task Id_token_ogrencide_tek_rol_bile_dizidir_ve_ogrenci_numarasi_gelir()
     {
         var fabrika = UyumFabrikasi(izinli: []);

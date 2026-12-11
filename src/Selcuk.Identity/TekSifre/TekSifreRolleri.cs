@@ -132,9 +132,12 @@ public static class TekSifreRolleri
 
         identity.RemoveClaims(Claims.Role);
         identity.AddClaim(new Claim(Claims.Role, JsonSerializer.Serialize(roller), JsonClaimValueTypes.JsonArray));
-        // Kurumsal claim'ler (fakulte, bolum, sicil, ogrenci_no) TekSifre istemcisine gitmez; yerlerini aşağıdakiler alır.
+        // Kurumsal claim'ler (fakulte, bolum, sicil, ogrenci_no, personel_eposta) TekSifre istemcisine gitmez; yerlerini
+        // aşağıdakiler alır. personnel_no yalnızca sicil claim'inden gelir; sicili olmayan (API 2.1.0 sonrası kurumsal)
+        // personelde yoktur, e-postadan uydurulmaz (e-posta zaten email claim'indedir).
         identity.RemoveClaims(OidcKimlik.FakulteClaim).RemoveClaims(OidcKimlik.BolumClaim)
-                .RemoveClaims(OidcKimlik.SicilClaim).RemoveClaims(OidcKimlik.OgrenciNoClaim);
+                .RemoveClaims(OidcKimlik.SicilClaim).RemoveClaims(OidcKimlik.OgrenciNoClaim)
+                .RemoveClaims(OidcKimlik.PersonelEpostaClaim);
 
         identity.SetClaim(GivenName, string.IsNullOrEmpty(ad) ? null : ad)
                 .SetClaim(FamilyName, soyad)
@@ -189,8 +192,10 @@ public static class TekSifreRolleri
             Ekle(bilgi, Department, BolumAdi(user.Bolum));
         }
 
-        // Kurumsal claim'ler (fakulte, bolum, sicil, ogrenci_no) TekSifre yanıtında yoktur; "department" bölümün adıdır.
-        foreach (var ad in new[] { OidcKimlik.FakulteClaim, OidcKimlik.BolumClaim, OidcKimlik.SicilClaim, OidcKimlik.OgrenciNoClaim })
+        // Kurumsal claim'ler (fakulte, bolum, sicil, ogrenci_no, personel_eposta) TekSifre yanıtında yoktur; "department"
+        // bölümün adıdır.
+        foreach (var ad in new[] { OidcKimlik.FakulteClaim, OidcKimlik.BolumClaim, OidcKimlik.SicilClaim, OidcKimlik.OgrenciNoClaim,
+                     OidcKimlik.PersonelEpostaClaim })
         {
             bilgi.Remove(ad);
         }

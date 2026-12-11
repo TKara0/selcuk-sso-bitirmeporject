@@ -1,0 +1,17 @@
+{
+  "unvan_ad_soyad": "Doç. Dr. Ecrin Karaca",
+  "eposta": "ekaraca@selcuk.edu.tr",
+  "ogrenci_sayisi": 2,
+  "ogrenciler": [
+    {
+      "ogrenci_no": "202633001", "ad": "Erkan", "soyad": "Yavuz", "cinsiyet": "E", "fakulte": "Teknoloji Fakültesi",
+      "birimkod": "033001", "bolum": "Bilgisayar Mühendisliği", "ogretim_turu": "NO", "okul_turu": "GOK", "sinif": 1,
+      "gano": 0.0, "akts": 0.0, "ogrenim_durumu": "OKUYOR", "uyruk": "TÜRKİYE CUMHURİYETİ"
+    },
+    {
+      "ogrenci_no": "220234001", "ad": "Furkan", "soyad": "Taş", "cinsiyet": "E", "fakulte": "Teknoloji Fakültesi",
+      "birimkod": "033001", "bolum": "Bilgisayar Mühendisliği", "ogretim_turu": "NO", "okul_turu": "GOK", "sinif": 4,
+      "gano": 3.05, "akts": 236.0, "ogrenim_durumu": "OKUYOR", "uyruk": "TÜRKİYE CUMHURİYETİ"
+    }
+  ]
+}

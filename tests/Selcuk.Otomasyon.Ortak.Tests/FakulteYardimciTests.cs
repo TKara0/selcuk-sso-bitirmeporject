@@ -49,10 +49,12 @@ public sealed class FakulteYardimciTests : IDisposable
         // 240000001 iki danışmanın listesinde de var, bir kez döner.
         Assert.Equal(["203011001", "240000001", "240000002", "240000011", "240000012", "260000003"], numaralar);
         var ilk = sonuc.Veri!.Single(o => o.OgrenciNo == "240000001");
-        Assert.Equal(("7121", "Doç. Dr. Ecrin Karaca"), (ilk.DanismanSicil, ilk.Danisman));
-        Assert.Equal("8001", sonuc.Veri!.Single(o => o.OgrenciNo == "240000011").DanismanSicil);
+        Assert.Equal((SahteFakulteApi.Karaca, "Doç. Dr. Ecrin Karaca"), (ilk.DanismanEposta, ilk.Danisman));
+        Assert.Equal(SahteFakulteApi.Arastirmaci, sonuc.Veri!.Single(o => o.OgrenciNo == "240000011").DanismanEposta);
+        Assert.Equal("Uydurma Öğrenci Bir", ilk.AdSoyad);
         Assert.DoesNotContain(SahteFakulteApi.EemOgrenci, numaralar);
-        Assert.Equal(["birimler", "birim/033001/personel", "danisman/7121/ogrenciler", "danisman/8001/ogrenciler"], _api.Yollar);
+        Assert.Equal(["ayarlar", "birim/033001/danismanlar", $"danisman/{SahteFakulteApi.Karaca}",
+            $"danisman/{SahteFakulteApi.Arastirmaci}"], _api.Yollar);
     }
 
     [Fact]
@@ -77,20 +79,21 @@ public sealed class FakulteYardimciTests : IDisposable
         Assert.Equal(FakulteDurumu.Yok, (await Istemci.GetBolumOgrencileriAsync("Uydurma Mühendisliği", Teknoloji)).Durum);
         Assert.Equal(FakulteDurumu.Yok, (await Istemci.GetBolumOgrencileriAsync(null, Teknoloji)).Durum);
         Assert.Equal(FakulteDurumu.Yok, (await Istemci.GetFakulteOgrencileriAsync("Mühendislik Fakültesi")).Durum);
-        Assert.Equal(["birimler"], _api.Yollar);
+        Assert.Equal(["ayarlar"], _api.Yollar);
 
         _api.Kes("500");
         var sonuc = await Istemci.GetBolumOgrencileriAsync(Bilgisayar, Teknoloji);
         Assert.Equal(FakulteDurumu.Ulasilamiyor, sonuc.Durum);
         Assert.Null(sonuc.Veri);
-        Assert.Equal(2, _api.Istekler.Count); // birimler önbellekte; yalnızca ilk personel isteği denendi
+        Assert.Equal(2, _api.Istekler.Count); // ayarlar önbellekte; yalnızca ilk danışman listesi isteği denendi
     }
 
     [Fact]
-    public async Task Akademik_personel_memuru_icermiyor()
+    public async Task Bolum_danismanlari_eposta_ile_geliyor_baska_bolumunkiler_yok()
     {
-        var sonuc = await Istemci.GetBolumAkademikPersoneliAsync(Bilgisayar, Teknoloji);
+        var sonuc = await Istemci.GetBolumDanismanlariAsync(Bilgisayar, Teknoloji);
 
-        Assert.Equal(["7121", "8001"], sonuc.Veri!.Select(p => p.Sicil));
+        Assert.Equal([SahteFakulteApi.Karaca, SahteFakulteApi.Arastirmaci], sonuc.Veri!.Select(d => d.Eposta));
+        Assert.Equal(["ayarlar", "birim/033001/danismanlar"], _api.Yollar);
     }
 }

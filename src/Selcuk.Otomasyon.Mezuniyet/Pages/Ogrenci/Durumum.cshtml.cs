@@ -8,7 +8,7 @@ namespace Selcuk.Otomasyon.Mezuniyet.Pages.Ogrenci;
 public class DurumumModel(
     IMezuniyetVeriKaynagi veri, BolumSartlari<MezuniyetSartlari> sartlar, FakulteVeriBildirimi bildirim) : PageModel
 {
-    /// <summary>GNO ve mezuniyet uygunluğu fakülte API'sinden (yalnızca kurumsal öğrenci, Melez mod).</summary>
+    /// <summary>GNO, AKTS ve hesaplanan uygunluk fakülte API'sinden (yalnızca kurumsal öğrenci, Melez mod).</summary>
     public FakulteMezuniyetBilgisi? Fakulte { get; private set; }
 
     public bool FakulteVerisi => bildirim.FakulteVerisi;
@@ -25,8 +25,10 @@ public class DurumumModel(
     {
         Fakulte = await veri.FakulteBilgisiAsync(HttpContext.RequestAborted);
         var aday = (await veri.DurumumAsync(HttpContext.RequestAborted)).FirstOrDefault();
-        // Eksik hesabı da API'deki GNO ile yapılır; AKTS ve ders ayrıntısı API'de yoktur, örnek veriden kalır.
-        Aday = aday is not null && Fakulte is not null ? aday with { Gno = Fakulte.Gno } : aday;
+        // Eksik hesabı da API'deki GNO ve AKTS ile yapılır; ders ayrıntısı API'de yoktur, örnek veriden kalır.
+        Aday = aday is not null && Fakulte is not null
+            ? aday with { Gno = Fakulte.Gno, ToplamAkts = (int)Math.Floor(Fakulte.Akts) }
+            : aday;
         var kapsam = KullaniciKapsami.Oku(User);
         await sartlar.YukleAsync([(Aday?.Fakulte ?? kapsam.Fakulte, Aday?.Bolum ?? kapsam.Bolum)], HttpContext.RequestAborted);
     }

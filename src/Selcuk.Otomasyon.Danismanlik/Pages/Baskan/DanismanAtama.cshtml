@@ -5,7 +5,7 @@
     var enFazla = Model.Sartlar.DanismanBasinaEnFazlaOgrenci;
     var atanan = Model.Ogrenciler.Where(o => o.DanismanKullaniciAdi is not null).ToList();
     var bekleyen = Model.Ogrenciler.Where(o => o.DanismanKullaniciAdi is null).ToList();
-    // Fakülte verisinde adaylar birimin akademik personelidir (öğrencisi olmayan da görünür).
+    // Fakülte verisinde adaylar bölümün danışmanlarıdır (API yalnızca öğrencisi olan öğretim elemanlarını verir).
     var danismanlar = (Model.Adaylar is { } adaylar
             ? adaylar.Select(a => (a.Kimlik, a.Ad, Sayi: atanan.Count(o => o.DanismanKullaniciAdi == a.Kimlik)))
             : atanan.GroupBy(o => (o.DanismanKullaniciAdi!, o.DanismanAdi!))
@@ -42,8 +42,8 @@
 @if (Model.FakulteVerisi)
 {
     <p class="ipucu" data-kaynak="fakulte">
-        Danışman adayları (akademik personel), öğrenciler ve mevcut danışmanlar: fakülte API'si. Danışmanı olmayan
-        öğrenci bilgisi API'de yoktur.
+        Danışman adayları (bölümün danışmanları), öğrenciler ve mevcut danışmanlar: fakülte API'si. API, öğrencisi
+        olmayan öğretim elemanını ve danışmanı olmayan öğrenciyi vermez.
     </p>
 }
 <p class="sart-notu" data-sart="danisman-kontenjani">

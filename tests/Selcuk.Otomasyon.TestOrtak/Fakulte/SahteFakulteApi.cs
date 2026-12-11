@@ -6,9 +6,10 @@ using System.Text.Json;
 namespace Selcuk.TestYardimcilari;
 
 /// <summary>
-/// Fakülte test API'sinin yerine geçen sahte HTTP handler (ağa çıkılmaz); veriler uydurmadır. Bilgisayar Mühendisliği'nde
-/// iki akademisyen (7121'in üç öğrencisi var) ve bir memur, Elektrik-Elektronik'te bir akademisyen ve bir öğrenci.
-/// <see cref="Kural"/> bütün yanıtları değiştirir (kesinti, hata).
+/// Fakülte test API'sinin (sözleşme 2.1.0) yerine geçen sahte HTTP handler (ağa çıkılmaz); veriler uydurmadır.
+/// Bilgisayar Mühendisliği'nde danışman Ecrin Karaca (üç öğrenci) ve (<see cref="EkOgrenciler"/> açıkken) Uydurma
+/// Araştırmacı, Elektrik-Elektronik'te bir danışman ve bir öğrenci. API'deki gibi bölüm danışman listesinde yalnızca
+/// öğrencisi olan öğretim elemanları vardır. <see cref="Kural"/> bütün yanıtları değiştirir (kesinti, hata).
 /// </summary>
 public sealed class SahteFakulteApi : HttpMessageHandler
 {
@@ -18,6 +19,14 @@ public sealed class SahteFakulteApi : HttpMessageHandler
     public const string BirinciSinif = "260000003";
     public const string EemOgrenci = "240000009";
 
+    /// <summary>Bilgisayar Mühendisliği danışmanları ve Elektrik-Elektronik danışmanı (e-postalar uydurmadır).</summary>
+    public const string Karaca = "ekaraca@selcuk.edu.tr";
+    public const string Arastirmaci = "uarastirmaci@selcuk.edu.tr";
+    public const string Elektrikci = "uelektrikci@selcuk.edu.tr";
+
+    /// <summary>Danışman listesinde olmayan (öğrencisi olmayan) personel: danisman ucu 404 verir.</summary>
+    public const string Memur = "umemur@selcuk.edu.tr";
+
     public ConcurrentQueue<(string Yontem, Uri Adres)> Istekler { get; } = new();
 
     public IEnumerable<string> Yollar => Istekler.Select(i => i.Adres.AbsolutePath["/testapi/".Length..]);
@@ -25,56 +34,95 @@ public sealed class SahteFakulteApi : HttpMessageHandler
     public Func<CancellationToken, Task<HttpResponseMessage>>? Kural { get; set; }
 
     /// <summary>
-    /// Varsayılan kapalı ek veri: 8001'in danışmanlık listesinde dört öğrenci (biri 7121'inkiyle aynı), Elektrik
-    /// öğrencisi mezun olabilir, "203011002" numarası da bulunur.
+    /// Varsayılan kapalı ek veri: Uydurma Araştırmacı'nın dört danışmanlık öğrencisi (biri Karaca'nınkiyle aynı) olur ve
+    /// bölüm danışman listesine girer, Elektrik öğrencisi mezun olabilir (AKTS yeterli), "203011002" numarası da bulunur.
     /// </summary>
     public bool EkOgrenciler { get; set; }
 
+    private const string Teknoloji = "Teknoloji Fakültesi";
+    private const string Bilgisayar = "Bilgisayar Mühendisliği";
+    private const string Elektrik = "Elektrik-Elektronik Mühendisliği";
+
+    /// <summary>Ad ve soyad API'deki gibi ayrıdır: soyad son sözcüktür.</summary>
+    private static Dictionary<string, object?> Ogrenci(string no, string adSoyad, int sinif, decimal gano, decimal akts,
+        string durum = "OKUYOR", string bolum = Bilgisayar, string birimkod = "033001")
+    {
+        var bosluk = adSoyad.LastIndexOf(' ');
+        return new()
+        {
+            ["ogrenci_no"] = no,
+            ["ad"] = adSoyad[..bosluk],
+            ["soyad"] = adSoyad[(bosluk + 1)..],
+            ["cinsiyet"] = "K",
+            ["fakulte"] = Teknoloji,
+            ["birimkod"] = birimkod,
+            ["bolum"] = bolum,
+            ["ogretim_turu"] = "NO",
+            ["okul_turu"] = "GOK",
+            ["sinif"] = sinif,
+            ["gano"] = gano,
+            ["akts"] = akts,
+            ["ogrenim_durumu"] = durum,
+            ["uyruk"] = "TÜRKİYE CUMHURİYETİ",
+        };
+    }
+
+    private static Dictionary<string, object?> Detay(Dictionary<string, object?> ogrenci, string? danisman, string? eposta)
+    {
+        var detay = new Dictionary<string, object?>(ogrenci) { ["danisman"] = danisman, ["danisman_eposta"] = eposta };
+        return detay;
+    }
+
+    // Mezuniyet: aday 4. sınıf ve üstü; varsayılan şartlarla (240 AKTS, GNO 2,00) uygunluk.
     private static readonly object[] Ek8001 =
     [
-        Ogrenci("203011001", "Uydurma Aday", 4, 1.50m, "Mezuniyet Aşamasında"),
-        Ogrenci(Ogrenci1, "Uydurma Öğrenci Bir", 4, 3.40m, "Mezuniyet Aşamasında", mezunOlabilir: true),
-        Ogrenci("240000011", "Uydurma Öğrenci On Bir", 4, 1.90m, "Mezuniyet Aşamasında"),
-        Ogrenci("240000012", "Uydurma Öğrenci On İki", 4, 3.00m, mezunOlabilir: true),
+        Ogrenci("203011001", "Uydurma Aday", 4, 1.50m, 240m),
+        Ogrenci(Ogrenci1, "Uydurma Öğrenci Bir", 4, 3.40m, 240m),
+        Ogrenci("240000011", "Uydurma Öğrenci On Bir", 4, 1.90m, 232m),
+        Ogrenci("240000012", "Uydurma Öğrenci On İki", 4, 3.00m, 240m),
     ];
-
-    private static object Ogrenci(string no, string ad, int sinif, decimal gano, string durum = "Aktif",
-        string bolum = "Bilgisayar Mühendisliği Bölümü", bool mezunOlabilir = false) => new
-        {
-            ogrenci_no = no,
-            ad_soyad = ad,
-            fakulte = "Teknoloji Fakültesi",
-            bolum,
-            sinif,
-            gano,
-            mezun_olabilir = mezunOlabilir,
-            ogrenim_durumu = durum,
-            uyruk = "T.C.",
-        };
 
     private static readonly object[] Ogrencileri7121 =
     [
-        Ogrenci(Ogrenci1, "Uydurma Öğrenci Bir", 4, 3.40m, "Mezuniyet Aşamasında", mezunOlabilir: true),
-        Ogrenci(DusukGnoOgrenci, "Uydurma Öğrenci İki", 3, 1.50m, "Kayıt Dondurmuş"),
-        Ogrenci(BirinciSinif, "Uydurma Öğrenci Üç", 1, 0.00m),
+        Ogrenci(Ogrenci1, "Uydurma Öğrenci Bir", 4, 3.40m, 240m),
+        Ogrenci(DusukGnoOgrenci, "Uydurma Öğrenci İki", 3, 1.50m, 150m, "KAYIT DONDURMA"),
+        Ogrenci(BirinciSinif, "Uydurma Öğrenci Üç", 1, 0.00m, 0m),
     ];
 
-    private static object Personel(string sicil, string unvan, string ad) =>
-        new { sicil, unvan, ad_soyad = ad, unvan_ad_soyad = $"{unvan} {ad}" };
+    private object EemOgrencisi => Ogrenci(EemOgrenci, "Uydurma Elektrik Öğrencisi", 4, 2.80m, EkOgrenciler ? 240m : 180m,
+        bolum: Elektrik, birimkod: "033002");
 
-    private static readonly (string Kod, string Ad, object[] Personel)[] Birimler =
-    [
-        ("033000", "Teknoloji Fakültesi Dekanlığı", [Personel("7000", "Prof. Dr.", "Uydurma Dekan")]),
-        ("033001", "Bilgisayar Mühendisliği Bölümü",
-        [
-            Personel("7121", "Doç. Dr.", "Ecrin Karaca"), Personel("8001", "Arş. Gör.", "Uydurma Araştırmacı"),
-            Personel("8002", "Memur", "Uydurma Memur"),
-        ]),
-        ("033002", "Elektrik-Elektronik Mühendisliği Bölümü", [Personel("9001", "Prof. Dr.", "Uydurma Elektrikçi")]),
-    ];
+    private static object Danisman(string unvanAdSoyad, string eposta, int sayi) =>
+        new { unvan_ad_soyad = unvanAdSoyad, eposta, ogrenci_sayisi = sayi };
+
+    private object Ayarlar => new
+    {
+        son_guncelleme = "2026-12-08T10:15:00+03:00",
+        bolumler = new object[]
+        {
+            new { birimkod = "033001", bolum = Bilgisayar, fakulte = Teknoloji, bolum_baskani = "Prof. Dr. Uydurma Başkan",
+                bolum_baskani_eposta = "ubaskan@selcuk.edu.tr", son_guncelleme = "2026-12-08T10:15:00+03:00" },
+            new { birimkod = "033002", bolum = Elektrik, fakulte = Teknoloji, bolum_baskani = "Prof. Dr. Uydurma Elektrikçi",
+                bolum_baskani_eposta = Elektrikci, son_guncelleme = "2026-12-05T14:40:00+03:00" },
+        },
+    };
+
+    private object[] Danismanlari033001 => EkOgrenciler
+        ? [Danisman("Doç. Dr. Ecrin Karaca", Karaca, 3), Danisman("Arş. Gör. Uydurma Araştırmacı", Arastirmaci, 4)]
+        : [Danisman("Doç. Dr. Ecrin Karaca", Karaca, 3)];
 
     private static HttpResponseMessage Json(object veri, HttpStatusCode durum = HttpStatusCode.OK) =>
         new(durum) { Content = new StringContent(JsonSerializer.Serialize(veri), Encoding.UTF8, "application/json") };
+
+    private static HttpResponseMessage Birim(string kod, string bolum, object[] danismanlar) => Json(new
+    {
+        birimkod = kod, bolum, fakulte = Teknoloji, danisman_sayisi = danismanlar.Length, danismanlar,
+    });
+
+    private static HttpResponseMessage DanismanListesi(string unvanAdSoyad, string eposta, object[] ogrenciler) => Json(new
+    {
+        unvan_ad_soyad = unvanAdSoyad, eposta, ogrenci_sayisi = ogrenciler.Length, ogrenciler,
+    });
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -84,52 +132,30 @@ public sealed class SahteFakulteApi : HttpMessageHandler
             return await Kural(cancellationToken);
         }
 
-        var yol = request.RequestUri!.AbsolutePath["/testapi/".Length..].Split('/');
+        var yol = Uri.UnescapeDataString(request.RequestUri!.AbsolutePath["/testapi/".Length..]).Split('/');
         return yol switch
         {
-            ["birimler"] => Json(Birimler.Select(b => new
-            { birimkod = b.Kod, birim_adi = b.Ad, fakulte = "Teknoloji Fakültesi", personel_sayisi = b.Personel.Length })),
-            ["birim", var kod, "personel"] when Birimler.FirstOrDefault(b => b.Kod == kod) is { Kod: not null } b => Json(new
-            { birimkod = b.Kod, birim_adi = b.Ad, fakulte = "Teknoloji Fakültesi", personel_sayisi = b.Personel.Length, personel = b.Personel }),
-            ["danisman", "7121", "ogrenciler"] => Json(new
-            { danisman_sicil = "7121", danisman = "Doç. Dr. Ecrin Karaca", ogrenci_sayisi = 3, ogrenciler = Ogrencileri7121 }),
-            ["danisman", "8001", "ogrenciler"] => Json(new
-            {
-                danisman_sicil = "8001",
-                danisman = "Arş. Gör. Uydurma Araştırmacı",
-                ogrenci_sayisi = EkOgrenciler ? Ek8001.Length : 0,
-                ogrenciler = EkOgrenciler ? Ek8001 : [],
-            }),
-            ["ogrenci", "203011002"] when EkOgrenciler => Json(Ogrenci("203011002", "Uydurma Başvuran", 3, 3.90m)),
-            ["danisman", "9001", "ogrenciler"] => Json(new
-            {
-                danisman_sicil = "9001",
-                danisman = "Prof. Dr. Uydurma Elektrikçi",
-                ogrenci_sayisi = 1,
-                ogrenciler = new[] { Ogrenci(EemOgrenci, "Uydurma Elektrik Öğrencisi", 2, 2.80m, bolum: "Elektrik-Elektronik Mühendisliği Bölümü", mezunOlabilir: EkOgrenciler) },
-            }),
-            ["ogrenci", var no] when no is Ogrenci1 or "203011001" => Json(new
-            {
-                ogrenci_no = no,
-                ad_soyad = "Uydurma Öğrenci Bir",
-                fakulte = "Teknoloji Fakültesi",
-                bolum = "Bilgisayar Mühendisliği Bölümü",
-                sinif = 4,
-                gano = no == "203011001" ? 1.50m : 3.40m,
-                mezun_olabilir = no != "203011001",
-                ogrenim_durumu = "Aktif",
-                uyruk = "T.C.",
-                danisman_sicil = "7121",
-                danisman = "Doç. Dr. Ecrin Karaca",
-            }),
-            _ => Json(new { detail = "bulunamadı" }, HttpStatusCode.NotFound),
+            ["ayarlar"] => Json(Ayarlar),
+            ["birim", "033001", "danismanlar"] => Birim("033001", Bilgisayar, Danismanlari033001),
+            ["birim", "033002", "danismanlar"] => Birim("033002", Elektrik, [Danisman("Prof. Dr. Uydurma Elektrikçi", Elektrikci, 1)]),
+            ["danisman", Karaca] => DanismanListesi("Doç. Dr. Ecrin Karaca", Karaca, Ogrencileri7121),
+            ["danisman", Arastirmaci] when EkOgrenciler => DanismanListesi("Arş. Gör. Uydurma Araştırmacı", Arastirmaci, Ek8001),
+            ["danisman", Elektrikci] => DanismanListesi("Prof. Dr. Uydurma Elektrikçi", Elektrikci, [EemOgrencisi]),
+            ["ogrenci", "203011002"] when EkOgrenciler => Json(Detay(Ogrenci("203011002", "Uydurma Başvuran", 3, 3.90m, 170m), null, null)),
+            ["ogrenci", var no] when no is Ogrenci1 or "203011001" => Json(Detay(
+                Ogrenci(no, "Uydurma Öğrenci Bir", 4, no == "203011001" ? 1.50m : 3.40m, no == "203011001" ? 200m : 240m),
+                "Doç. Dr. Ecrin Karaca", Karaca)),
+            _ => Json(new { detail = "Bu e-posta adresiyle eşleştirilmiş danışman bulunamadı." }, HttpStatusCode.NotFound),
         };
     }
 
-    /// <summary>Kesinti kuralları (testlerde adıyla seçilir): 500, zaman aşımı, bağlantı hatası, bozuk gövde.</summary>
+    /// <summary>Kesinti kuralları (testlerde adıyla seçilir): 500, 422, yönlendirme, zaman aşımı, bağlantı hatası, bozuk gövde.</summary>
     public void Kes(string tur) => Kural = tur switch
     {
         "500" => _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)),
+        "503" => _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)),
+        "422" => _ => Task.FromResult(Json(new { detail = new[] { new { loc = new[] { "path" }, msg = "geçersiz", type = "value_error" } } },
+            HttpStatusCode.UnprocessableEntity)),
         "yonlendirme" => _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect)
         { Headers = { Location = new Uri("https://baska.test.local/") } }),
         "bozuk" => _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)

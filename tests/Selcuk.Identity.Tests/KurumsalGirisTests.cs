@@ -40,9 +40,14 @@ public sealed class KurumsalGirisTests : IDisposable
     {
         ["KurumsalHesap:Mod"] = "TestApi",
         ["KurumsalHesap:ApiAdresi"] = SahteKurumsalApi.Kok,
-        ["KurumsalHesap:EkRoller:7121:0"] = Roller.BolumBaskani,
-        ["KurumsalHesap:EkRoller:7121:1"] = Roller.BolumKuruluUyesi,
+        ["KurumsalHesap:EkRoller:ekaraca@selcuk.edu.tr:0"] = Roller.BolumBaskani,
+        ["KurumsalHesap:EkRoller:ekaraca@selcuk.edu.tr:1"] = Roller.BolumKuruluUyesi,
     };
+
+    /// <summary>Öğrenci e-postasıyla giriş varsayılan kapalı; öğrenci yolunu sınayan testler açar.</summary>
+    private SelcukIdentityFactory OgrenciAcik() => Fabrika(("KurumsalHesap:OgrenciGirisi", "true"));
+
+    private IEnumerable<string> Yollar => _api.Istekler.Select(i => $"{i.Yontem} {i.Adres.AbsolutePath["/testapi/".Length..]}");
 
     private SelcukIdentityFactory Fabrika(params (string Anahtar, string? Deger)[] degisiklikler)
     {
@@ -153,30 +158,45 @@ public sealed class KurumsalGirisTests : IDisposable
     [Fact]
     public async Task Ogrenci_ilk_giriste_sifresiz_olusturulur_profil_APIden_gelir()
     {
-        await GirisliAsync(_factory, Ogrenci.ToUpperInvariant());
+        var factory = OgrenciAcik();
+        await GirisliAsync(factory, Ogrenci.ToUpperInvariant());
 
-        var kullanici = (await BulAsync(_factory, OgrenciNo))!;
+        var kullanici = (await BulAsync(factory, OgrenciNo))!;
         var ornek = SahteKurumsalApi.OrnekDugumu("ogrenci.json");
         Assert.Null(kullanici.PasswordHash);
         Assert.Equal(Ogrenci, kullanici.Email);
-        Assert.Equal((string)ornek["ad_soyad"]!, kullanici.AdSoyad);
+        Assert.Equal($"{(string)ornek["ad"]!} {(string)ornek["soyad"]!}", kullanici.AdSoyad);
         Assert.Equal("Teknoloji Fakültesi", kullanici.Fakulte);
         Assert.Equal("Bilgisayar Mühendisliği", kullanici.Bolum);
-        Assert.Equal([Roller.Ogrenci], await RollerAsync(_factory, OgrenciNo));
+        Assert.Equal([Roller.Ogrenci], await RollerAsync(factory, OgrenciNo));
 
-        await using var scope = _factory.Services.CreateAsyncScope();
+        await using var scope = factory.Services.CreateAsyncScope();
         var baglanti = Assert.Single(await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>()
             .GetLoginsAsync(kullanici));
         Assert.Equal((KurumsalGiris.Saglayici, Ogrenci), (baglanti.LoginProvider, baglanti.ProviderKey));
 
         Assert.Equal(["POST /testapi/hesap/dogrula", $"GET /testapi/ogrenci/{OgrenciNo}"],
             _api.Istekler.Select(i => $"{i.Yontem} {i.Adres.AbsolutePath}"));
-        await _factory.DenetimKayitlariAsync(k => k.Any(x =>
+        await factory.DenetimKayitlariAsync(k => k.Any(x =>
             x.OlayTuru == DenetimOlayi.KurumsalGirisBasarili && x.KullaniciId == kullanici.Id));
     }
 
     [Fact]
-    public async Task Personel_7121_akademisyen_danisman_ve_yerel_eslemeden_bolum_baskani_olur()
+    public async Task Ogrenci_epostasiyla_giris_varsayilan_kapali_APIye_istek_gitmez_ayri_mesaj()
+    {
+        var yanit = await GirisAsync(_factory, Ogrenci, _api.Sifre);
+
+        var html = await SayfaAsync(yanit);
+        Assert.Contains(KurumsalGiris.OgrenciGirisiKapaliMesaji, html);
+        Assert.DoesNotContain(KurumsalGiris.ServisHataMesaji, html);
+        Assert.Empty(_api.Istekler);
+        Assert.Null(await BulAsync(_factory, OgrenciNo));
+        await _factory.DenetimKayitlariAsync(k => k.Any(x => x.OlayTuru == DenetimOlayi.KurumsalGirisBasarisiz
+            && x.Ayrinti!.StartsWith("neden=ogrenci-girisi-kapali; ", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Personel_danisman_listesinden_bulunur_akademisyen_danisman_ve_yapilandirmadan_bolum_baskani_olur()
     {
         var client = await GirisliAsync(_factory, Personel);
 
@@ -193,42 +213,55 @@ public sealed class KurumsalGirisTests : IDisposable
         Assert.Contains("Ecrin Karaca", hesabim);
         Assert.Contains("Bölüm başkanı (Bilgisayar Mühendisliği)", hesabim);
         Assert.DoesNotContain("Şifreyi değiştir", hesabim);
+        // Sırayla: doğrulama, bölümler (/ayarlar), danışmanlık, danışmansa bölüm danışman listeleri.
+        Assert.Equal(["POST hesap/dogrula", "GET ayarlar", $"GET danisman/{Personel}", "GET birim/033001/danismanlar",
+            "GET birim/033002/danismanlar", "GET birim/033003/danismanlar"], Yollar);
     }
 
     [Theory]
-    [InlineData("abayram", "akademisyen", "Bilgisayar Mühendisliği")]
-    [InlineData("ekartal", "personel", null)]
-    [InlineData("mekinci", "personel", null)]
-    public async Task Unvana_gore_rol_ve_birime_gore_bolum(string yerel, string rol, string? bolum)
+    [InlineData("abayram", "akademisyen,danisman", "Bilgisayar Mühendisliği", true)]
+    [InlineData("oekinci", "akademisyen,danisman,bolum_baskani", "Bilgisayar Mühendisliği", true)] // danışman ve başkan
+    [InlineData("sari", "akademisyen,bolum_baskani", "Elektrik-Elektronik Mühendisliği", false)] // yalnızca /ayarlar'da
+    public async Task Unvana_gore_rol_ve_APIdeki_bolume_gore_bolum(string yerel, string roller, string bolum, bool danisman)
     {
         await GirisliAsync(_factory, yerel + "@selcuk.edu.tr");
 
-        Assert.Equal([rol], await RollerAsync(_factory, yerel));
+        Assert.Equal(Sirali(roller.Split(',')), await RollerAsync(_factory, yerel));
         Assert.Equal(bolum, (await BulAsync(_factory, yerel))!.Bolum);
-        // Akademik olmayan personel için danışmanlık sorulmaz.
-        Assert.Equal(rol == "akademisyen", _api.Istekler.Any(i => i.Adres.AbsolutePath.Contains("/danisman/")));
+        // Danışman değilse (GET danisman/{eposta} 404) bölüm danışman listeleri istenmez.
+        Assert.Equal(danisman, Yollar.Any(y => y.StartsWith("GET birim/", StringComparison.Ordinal)));
     }
 
     [Fact]
     public async Task Kurala_uymayan_ek_rol_eslemesi_hic_uygulanmaz()
     {
-        // Fakülte sekreteri unvanlı (personel) sicile akademisyen görevi eşlenmiş: yalnızca unvandan gelen rol kalır.
-        var sicil = (string)SahteKurumsalApi.OrnekDugumu("birim_033000_personel.json")["personel"]![0]!["sicil"]!;
-        var factory = Fabrika(($"KurumsalHesap:EkRoller:{sicil}:0", Roller.BolumBaskani));
+        // Akademisyene yalnızca idari personele verilebilen görev eşlenmiş: yalnızca API'den gelen roller kalır.
+        var factory = Fabrika(("KurumsalHesap:EkRoller:abayram@selcuk.edu.tr:0", Roller.FakulteSekreteri));
 
-        await GirisliAsync(factory, "mekinci@selcuk.edu.tr");
+        await GirisliAsync(factory, "abayram@selcuk.edu.tr");
 
-        Assert.Equal([Roller.Personel], await RollerAsync(factory, "mekinci"));
+        Assert.Equal(Sirali(Roller.Akademisyen, Roller.Danisman), await RollerAsync(factory, "abayram"));
     }
 
     [Theory]
-    [InlineData("Ecrin Karaca", "ekaraca")]
-    [InlineData("Ömer Aksoy", "oaksoy")]
-    [InlineData("İlker Şahin", "isahin")]
-    [InlineData("Çağrı Güneş Işık", "cisik")]
-    [InlineData("TekSözcük", "")]
-    public void Personel_eposta_kurali(string adSoyad, string beklenen) =>
-        Assert.Equal(beklenen, KurumsalKurallar.PersonelYerelAdi(adSoyad));
+    [InlineData("ekaraca@selcuk.edu.tr")]
+    [InlineData("EKaraca@Selcuk.Edu.Tr")]
+    [InlineData("  EKARACA@SELCUK.EDU.TR ")]
+    public async Task Personelin_kimligi_kucuk_harfli_eposta_kullanici_adi_yerel_kisim(string girilen)
+    {
+        await GirisliAsync(_factory, girilen);
+
+        var kullanici = (await BulAsync(_factory, "ekaraca"))!;
+        Assert.Equal(Personel, kullanici.Email);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert.Equal(kullanici.Id, (await userManager.FindByLoginAsync(KurumsalGiris.Saglayici, Personel))!.Id);
+        var claimler = await userManager.GetClaimsAsync(kullanici);
+        Assert.Equal(Personel, Assert.Single(claimler, c => c.Type == "personel_eposta").Value);
+        // Sicil artık yazılmaz ve e-postadan türetilmez.
+        Assert.DoesNotContain(claimler, c => c.Type == "sicil");
+        Assert.Contains($"GET danisman/{Personel}", Yollar);
+    }
 
     [Theory]
     [InlineData("Prof. Dr.", true)]
@@ -256,12 +289,19 @@ public sealed class KurumsalGirisTests : IDisposable
         var ilk = await GirisliAsync(_factory, Personel);
         var kimlik = (await BulAsync(_factory, "ekaraca"))!.Id;
 
-        var birim = SahteKurumsalApi.OrnekDugumu("birim_033001_personel.json");
-        birim["birim_adi"] = "Makine Mühendisliği Bölümü";
-        birim["personel"]![0]!["ad_soyad"] = "Ecrin Yeni Karaca";
-        _api.Veri["birim/033001/personel"] = birim.ToJsonString();
-        _api.Veri["danisman/7121/ogrenciler"] =
-            """{"danisman_sicil":"7121","danisman":null,"ogrenci_sayisi":0,"ogrenciler":[]}""";
+        // Kişi Makine Mühendisliği'nin danışman listesine geçti, adı değişti, öğrencisi kalmadı.
+        var bilgisayar = SahteKurumsalApi.OrnekDugumu("birim_033001_danismanlar.json");
+        var danismanlar = bilgisayar["danismanlar"]!.AsArray();
+        var satir = danismanlar[0]!;
+        danismanlar.RemoveAt(0);
+        _api.Veri["birim/033001/danismanlar"] = bilgisayar.ToJsonString();
+        var makine = SahteKurumsalApi.OrnekDugumu("birim_033003_danismanlar.json");
+        satir["unvan_ad_soyad"] = "Doç. Dr. Ecrin Yeni Karaca";
+        satir["ogrenci_sayisi"] = 0;
+        makine["danismanlar"]!.AsArray().Add(satir.DeepClone());
+        _api.Veri["birim/033003/danismanlar"] = makine.ToJsonString();
+        _api.Veri[$"danisman/{Personel}"] =
+            $$"""{"unvan_ad_soyad":"Doç. Dr. Ecrin Yeni Karaca","eposta":"{{Personel}}","ogrenci_sayisi":0,"ogrenciler":[]}""";
 
         await GirisliAsync(_factory, Personel);
 
@@ -285,19 +325,22 @@ public sealed class KurumsalGirisTests : IDisposable
     [InlineData("ekaraca@selcuk.edu.tr", true, "dogrulanmadi")]
     [InlineData("olmayan@selcuk.edu.tr", true, "dogrulanmadi")]
     [InlineData("olmayan@selcuk.edu.tr", false, "kisi-bulunamadi")]
+    [InlineData("ekartal@selcuk.edu.tr", false, "kisi-bulunamadi")] // danışman ve başkan olmayan personel API'de yok
     [InlineData("999999999@ogr.selcuk.edu.tr", false, "kisi-bulunamadi")] // GET /ogrenci 404
     [InlineData("harfli@ogr.selcuk.edu.tr", false, "kisi-bulunamadi")]
-    [InlineData("oaksoy@selcuk.edu.tr", false, "kisi-belirsiz")] // iki kişi aynı e-postayı üretiyor
+    [InlineData("abelirsiz@selcuk.edu.tr", false, "kisi-belirsiz")] // iki bölümün danışman listesinde
     public async Task Reddedilen_giris_genel_mesaj_verir_kullanici_olusmaz_eposta_ozetle_yazilir(
         string eposta, bool yanlisSifre, string neden)
     {
-        var yanit = await GirisAsync(_factory, eposta, yanlisSifre ? "YanlisSifre123" : _api.Sifre);
+        var factory = OgrenciAcik();
+        var yanit = await GirisAsync(factory, eposta, yanlisSifre ? "YanlisSifre123" : _api.Sifre);
 
         var html = await SayfaAsync(yanit);
         Assert.Contains(LoginModel.GenelHataMesaji, html);
         Assert.DoesNotContain(KurumsalGiris.ServisHataMesaji, html);
-        Assert.Null(await BulAsync(_factory, eposta.Split('@')[0]));
-        var kayitlar = await _factory.DenetimKayitlariAsync(
+        Assert.DoesNotContain(KurumsalGiris.SozlesmeHataMesaji, html);
+        Assert.Null(await BulAsync(factory, eposta.Split('@')[0]));
+        var kayitlar = await factory.DenetimKayitlariAsync(
             k => k.Any(x => x.OlayTuru == DenetimOlayi.KurumsalGirisBasarisiz));
         var kayit = Assert.Single(kayitlar, x => x.OlayTuru == DenetimOlayi.KurumsalGirisBasarisiz);
         Assert.Matches($"^neden={neden}; kullanici_adi_ozeti=h1:[0-9a-f]{{64}}$", kayit.Ayrinti!);
@@ -307,39 +350,69 @@ public sealed class KurumsalGirisTests : IDisposable
     public async Task Cok_uzun_sifre_ve_gecersiz_adres_APIye_gonderilmez()
     {
         var uzun = await GirisAsync(_factory, Personel, new string('a', 257));
-        var bozuk = await GirisAsync(_factory, "a/../b@ogr.selcuk.edu.tr", _api.Sifre);
+        // Öğrenci girişi açıkken de geçersiz yerel kısım gönderilmez.
+        var bozuk = await GirisAsync(OgrenciAcik(), "a/../b@ogr.selcuk.edu.tr", _api.Sifre);
 
         Assert.Contains(LoginModel.GenelHataMesaji, await SayfaAsync(uzun));
         Assert.Contains(LoginModel.GenelHataMesaji, await SayfaAsync(bozuk));
         Assert.Empty(_api.Istekler);
     }
 
-    public static TheoryData<string, string, int, string> ServisHatalari() => new()
+    /// <summary>Yol, gövde, durum kodu, neden ve sözleşme uyuşmazlığı mı (değilse ulaşılamıyor: 5xx).</summary>
+    public static TheoryData<string, string, int, string, bool> ServisHatalari() => new()
     {
-        { "hesap/dogrula", "{}", 500, "http-500" },
-        { "hesap/dogrula", "{}", 422, "http-422" },
-        { "hesap/dogrula", "{}", 404, "http-404" },
-        { "hesap/dogrula", "bozuk{", 200, "beklenmeyen-yanit" },
-        { "hesap/dogrula", "<html></html>", 200, "beklenmeyen-yanit" },
-        { "hesap/dogrula", """{"eposta":"ekaraca@selcuk.edu.tr"}""", 200, "beklenmeyen-yanit" },
-        { "hesap/dogrula", """{"eposta":"baskasi@selcuk.edu.tr","dogrulandi":true}""", 200, "beklenmeyen-yanit" },
-        { "birimler", "{}", 503, "http-503" },
-        { "birimler", "bozuk[", 200, "beklenmeyen-yanit" },
-        { "birim/033001/personel", """{"fakulte":"Teknoloji Fakültesi"}""", 200, "beklenmeyen-yanit" },
-        { "birim/033002/personel", "{}", 404, "http-404" },
-        { "danisman/7121/ogrenciler", "{}", 500, "http-500" },
+        { "hesap/dogrula", "{}", 500, "http-500", false },
+        { "hesap/dogrula", "{}", 503, "http-503", false },
+        { "hesap/dogrula", "{}", 422, "http-422", true },
+        { "hesap/dogrula", "{}", 404, "http-404", true }, // kayıt sorgusu olmayan uçta 404 sözleşme dışıdır
+        { "hesap/dogrula", "bozuk{", 200, "beklenmeyen-yanit", true },
+        { "hesap/dogrula", "<html></html>", 200, "beklenmeyen-yanit", true },
+        { "hesap/dogrula", """{"eposta":"ekaraca@selcuk.edu.tr"}""", 200, "beklenmeyen-yanit", true },
+        { "hesap/dogrula", """{"eposta":"baskasi@selcuk.edu.tr","dogrulandi":true}""", 200, "beklenmeyen-yanit", true },
+        { "ayarlar", "{}", 503, "http-503", false },
+        { "ayarlar", "bozuk[", 200, "beklenmeyen-yanit", true },
+        { "ayarlar", "{}", 404, "http-404", true },
+        { "birim/033001/danismanlar", """{"fakulte":"Teknoloji Fakültesi"}""", 200, "beklenmeyen-yanit", true },
+        { "birim/033002/danismanlar", "{}", 422, "http-422", true },
+        { "danisman/ekaraca@selcuk.edu.tr", "{}", 500, "http-500", false },
+        { "danisman/ekaraca@selcuk.edu.tr", "{}", 422, "http-422", true },
     };
 
     [Theory]
     [MemberData(nameof(ServisHatalari))]
-    public async Task Servis_hatasinda_giris_reddedilir_ve_servis_mesaji_gosterilir(
-        string yol, string govde, int durum, string neden)
+    public async Task Servis_hatasinda_giris_reddedilir_ulasilamiyor_ve_sozlesme_uyusmazligi_ayri(
+        string yol, string govde, int durum, string neden, bool sozlesme)
     {
         _api.Kural = (istenen, _) => Task.FromResult(istenen == yol
             ? SahteKurumsalApi.Json(govde, (HttpStatusCode)durum)
             : null);
 
-        await ServisHatasiBekleAsync(_factory, neden);
+        await ServisHatasiBekleAsync(_factory, neden, sozlesme);
+    }
+
+    [Fact]
+    public async Task Sorgu_ucunda_404_kayit_yok_sayilir_servis_hatasi_sayilmaz()
+    {
+        // Danışman değil (404): bölüm danışman listelerine bakılmaz; başkan da değilse kişi bulunamadı (genel mesaj).
+        _api.Kural = (istenen, _) => Task.FromResult(istenen == "danisman/oakin@selcuk.edu.tr"
+            ? SahteKurumsalApi.Json("""{"detail":"Bu e-posta adresiyle eşleştirilmiş danışman bulunamadı."}""", HttpStatusCode.NotFound)
+            : null);
+        var html = await SayfaAsync(await GirisAsync(_factory, "oakin@selcuk.edu.tr", _api.Sifre));
+        Assert.Contains(LoginModel.GenelHataMesaji, html);
+        Assert.DoesNotContain(KurumsalGiris.ServisHataMesaji, html);
+        Assert.DoesNotContain(Yollar, y => y.StartsWith("GET birim/", StringComparison.Ordinal));
+
+        // Tanımsız birim (404) atlanır; giriş sürer.
+        _api.Kural = (istenen, _) => Task.FromResult(istenen == "birim/033002/danismanlar"
+            ? SahteKurumsalApi.Json("""{"detail":"Birim bulunamadı."}""", HttpStatusCode.NotFound)
+            : null);
+        await GirisliAsync(_factory, Personel);
+        Assert.Equal(Sirali(Roller.Akademisyen, Roller.Danisman, Roller.BolumBaskani, Roller.BolumKuruluUyesi),
+            await RollerAsync(_factory, "ekaraca"));
+
+        await _factory.DenetimKayitlariAsync(k => k.Any(x => x.OlayTuru == DenetimOlayi.KurumsalGirisBasarili));
+        Assert.DoesNotContain(await _factory.DenetimKayitlariAsync(k => true), x => x.OlayTuru == DenetimOlayi.KurumsalServisHatasi);
+        Assert.DoesNotContain(_loglar.Satirlar, m => m.Contains("sözleşmesi uyuşmuyor"));
     }
 
     [Fact]
@@ -356,18 +429,25 @@ public sealed class KurumsalGirisTests : IDisposable
         await ServisHatasiBekleAsync(_factory, "ulasilamiyor");
     }
 
-    private async Task ServisHatasiBekleAsync(SelcukIdentityFactory factory, string neden)
+    private async Task ServisHatasiBekleAsync(SelcukIdentityFactory factory, string neden, bool sozlesme = false)
     {
         var (yerelAd, yerelSifre) = await factory.KullaniciOlusturAsync(Roller.Ogrenci);
         var client = factory.HttpsIstemcisi();
 
         var yanit = await SelcukIdentityFactory.GirisYapAsync(client, Personel, _api.Sifre);
 
-        Assert.Contains(KurumsalGiris.ServisHataMesaji, await SayfaAsync(yanit));
+        var html = await SayfaAsync(yanit);
+        Assert.Contains(sozlesme ? KurumsalGiris.SozlesmeHataMesaji : KurumsalGiris.ServisHataMesaji, html);
+        Assert.DoesNotContain(sozlesme ? KurumsalGiris.ServisHataMesaji : KurumsalGiris.SozlesmeHataMesaji, html);
+        // Kullanıcıya durum kodu veya ayrıntı gösterilmez.
+        Assert.DoesNotContain(neden, html);
         Assert.Null(await BulAsync(factory, "ekaraca"));
         Assert.Equal(HttpStatusCode.Redirect, (await client.GetAsync("/Account/Hesabim")).StatusCode);
+        var tur = sozlesme ? "sozlesme-uyusmuyor" : "ulasilamiyor";
         await factory.DenetimKayitlariAsync(k => k.Any(x => x.OlayTuru == DenetimOlayi.KurumsalServisHatasi
-            && x.Ayrinti!.StartsWith($"neden={neden}; ", StringComparison.Ordinal)));
+            && x.Ayrinti!.StartsWith($"neden={neden}; tur={tur}", StringComparison.Ordinal)));
+        // "Sözleşme uyuşmuyor" ayrı ve yalnızca uyuşmazlıkta loglanır (neden koduyla, içerik olmadan).
+        Assert.Equal(sozlesme, _loglar.Satirlar.Any(m => m.Contains($"Fakülte API sözleşmesi uyuşmuyor: {neden}")));
         // Yerel giriş etkilenmez.
         Assert.Equal(HttpStatusCode.Redirect, (await GirisAsync(factory, yerelAd, yerelSifre)).StatusCode);
     }
@@ -382,7 +462,8 @@ public sealed class KurumsalGirisTests : IDisposable
             return Task.FromResult<HttpResponseMessage?>(yonlendirme);
         };
         var yanit = await GirisAsync(_factory, Personel, _api.Sifre);
-        Assert.Contains(KurumsalGiris.ServisHataMesaji, await SayfaAsync(yanit));
+        // Yönlendirme beklenmeyen bir koddur: sözleşme uyuşmuyor (genel mesaj).
+        Assert.Contains(KurumsalGiris.SozlesmeHataMesaji, await SayfaAsync(yanit));
         Assert.Equal("kurumsal.test.local", Assert.Single(_api.Istekler).Adres.Host);
 
         var istemci = _factory.Services.GetRequiredService<IHttpClientFactory>()
@@ -610,19 +691,21 @@ public sealed class KurumsalGirisTests : IDisposable
     [Fact]
     public async Task Sifre_loglarda_denetim_kaydinda_ve_veritabaninda_bulunmaz()
     {
-        await GirisliAsync(_factory, Personel);
-        await GirisliAsync(_factory, Ogrenci);
+        var factory = OgrenciAcik();
+        await GirisliAsync(factory, Personel);
+        await GirisliAsync(factory, Ogrenci);
         const string yanlis = "BilerekYanlisSifre987";
-        await GirisAsync(_factory, Personel, yanlis);
+        await GirisAsync(factory, Personel, yanlis);
         _api.Kural = (_, _) => Task.FromResult<HttpResponseMessage?>(SahteKurumsalApi.Json("bozuk{"));
-        await GirisAsync(_factory, Personel, _api.Sifre);
-        await _factory.DenetimKayitlariAsync(k => k.Any(x => x.OlayTuru == DenetimOlayi.KurumsalServisHatasi));
+        await GirisAsync(factory, Personel, _api.Sifre);
+        await factory.DenetimKayitlariAsync(k => k.Any(x => x.OlayTuru == DenetimOlayi.KurumsalServisHatasi));
 
         var metinler = _loglar.Satirlar.ToList();
         Assert.Contains(metinler, m => m.Contains("Kurumsal hesap doğrulama servisi hatası"));
+        Assert.Contains(metinler, m => m.Contains("Fakülte API sözleşmesi uyuşmuyor"));
         foreach (var tablo in new[] { "AspNetUsers", "AspNetUserLogins", "AspNetUserTokens", "AspNetUserClaims", "DenetimKayitlari" })
         {
-            metinler.AddRange((await _factory.TabloAsync(tablo)).SelectMany(s => s).OfType<string>());
+            metinler.AddRange((await factory.TabloAsync(tablo)).SelectMany(s => s).OfType<string>());
         }
 
         foreach (var sifre in new[] { _api.Sifre, yanlis })
@@ -679,7 +762,10 @@ public sealed class KurumsalGirisTests : IDisposable
     [InlineData("KurumsalHesap:Mod", "TestApi", "Production", "yalnızca Development")]
     [InlineData("KurumsalHesap:PersonelAlanAdi", "ogr.selcuk.edu.tr", "Development", "farklı")]
     [InlineData("KurumsalHesap:EkRoller:1:0", "akademisyen", "Development", "EkRoller")]
-    [InlineData("KurumsalHesap:EkRoller:1:0", "yok_boyle_rol", "Development", "EkRoller")]
+    [InlineData("KurumsalHesap:EkRoller:abayram@selcuk.edu.tr:0", "yok_boyle_rol", "Development", "EkRoller")]
+    [InlineData("KurumsalHesap:EkRoller:7121:0", "bolum_baskani", "Development", "sicil kullanılamaz")]
+    [InlineData("KurumsalHesap:EkRoller:biri@ogr.selcuk.edu.tr:0", "bolum_baskani", "Development", "personel e-postası")]
+    [InlineData("KurumsalHesap:OgrenciGirisi", "evet", "Development", "OgrenciGirisi")]
     public void Gecersiz_ayar_Turkce_hatayla_reddedilir(string anahtar, string deger, string ortam, string beklenen)
     {
         var ayarlar = Ayarlar();
@@ -717,12 +803,14 @@ public sealed class KurumsalGirisTests : IDisposable
             .AddJsonFile(Path.Combine(proje, "appsettings.Development.json")).Build();
 
         Assert.False(KurumsalHesapAyarlari.Oku(genel, new Ortam("Production")).Etkin);
+        Assert.False(KurumsalHesapAyarlari.Oku(genel, new Ortam("Production")).OgrenciGirisi);
         var ayarlar = KurumsalHesapAyarlari.Oku(gelistirme, new Ortam("Development"));
         Assert.True(ayarlar.Etkin);
+        Assert.False(ayarlar.OgrenciGirisi);
         Assert.Equal("https://tf.selcuk.edu.tr/testapi/", ayarlar.ApiAdresi!.AbsoluteUri);
         Assert.Equal(TimeSpan.FromSeconds(5), ayarlar.ZamanAsimi);
-        var (sicil, roller) = Assert.Single(ayarlar.EkRoller);
-        Assert.Equal("7121", sicil);
+        var (eposta, roller) = Assert.Single(ayarlar.EkRoller);
+        Assert.Equal("ekaraca@selcuk.edu.tr", eposta);
         Assert.Equal([Roller.BolumBaskani, Roller.BolumKuruluUyesi, Roller.MezuniyetKomisyonu], roller);
         // Testing ortamında ayar verilmezse kapalı.
         using var testOrtami = new SelcukIdentityFactory();

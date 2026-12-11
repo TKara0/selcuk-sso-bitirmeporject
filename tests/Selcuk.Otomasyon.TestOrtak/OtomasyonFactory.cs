@@ -123,6 +123,7 @@ public static partial class OtomasyonFactory
     public const string BolumBasligi = "X-Test-Bolum";
     public const string FakulteBasligi = "X-Test-Fakulte";
     public const string SicilBasligi = "X-Test-Sicil";
+    public const string PersonelEpostaBasligi = "X-Test-PersonelEposta";
     public const string OgrenciNoBasligi = "X-Test-OgrenciNo";
     public const string Authority = "https://localhost:5001/";
     public const string Bilgisayar = "Bilgisayar Mühendisliği";
@@ -171,7 +172,8 @@ public static partial class OtomasyonFactory
                 .. rol.ToString().Split(',').Select(r => new Claim("role", r)),
             ], Scheme.Name, "name", "role");
             foreach (var (baslik, claim) in new[]
-                     { (BolumBasligi, "bolum"), (FakulteBasligi, "fakulte"), (SicilBasligi, "sicil"), (OgrenciNoBasligi, "ogrenci_no") })
+                     { (BolumBasligi, "bolum"), (FakulteBasligi, "fakulte"), (SicilBasligi, "sicil"), (OgrenciNoBasligi, "ogrenci_no"),
+                         (PersonelEpostaBasligi, "personel_eposta") })
             {
                 if (Deger(baslik) is { } deger)
                 {

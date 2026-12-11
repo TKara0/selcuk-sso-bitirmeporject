@@ -52,7 +52,7 @@ public sealed record ProjeOgrencisi(string OgrenciNo, string OgrenciAdi, LisansP
     public bool Eslesti => Ornek?.HocaKullaniciAdi is not null;
 }
 
-/// <summary>Melez modda eşleştirme ekranının kişi bilgisi: bölümün akademik personeli ve 4. sınıf öğrencileri.</summary>
+/// <summary>Melez modda eşleştirme ekranının kişi bilgisi: bölümün danışmanları ve 4. sınıf öğrencileri.</summary>
 public sealed record FakulteEslestirme(IReadOnlyList<string> Hocalar, IReadOnlyList<ProjeOgrencisi> Ogrenciler);
 
 /// <summary>POST /api/lisans-projeleri/tercihlerim gövdesi (öğrenci token'dan belirlenir).</summary>

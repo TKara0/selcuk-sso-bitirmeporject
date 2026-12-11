@@ -6,7 +6,8 @@ access token'a `role` claim'i olarak yazılır (tek rolde metin, birden çok rol
 `Selcuk.Istemci.Ortak` ile bağlanır ve `User.IsInRole(Roller.…)` ile ekranlarını gösterir; görünen adlar da
 katalogdan gelir. Kapsamlı rollerin birimi id_token'daki `bolum` ve `fakulte` claim'leridir (yeni claim yok).
 
-Roller başlangıç verisiyle, kurumsal hesaplarda yapılandırmayla (`KurumsalHesap:EkRoller`) ve bölüm başkanının
+Roller başlangıç verisiyle, kurumsal hesaplarda fakülte test API'sinden (unvandan kullanıcı türü, danışmanlık,
+`/ayarlar`'daki bölüm başkanı e-postası), yapılandırmayla (`KurumsalHesap:EkRoller`, anahtar personel e-postası) ve bölüm başkanının
 [Bölüm yönetimi](#bölüm-yönetimi-başkanın-görev-ataması) ekranıyla atanır; genel bir yönetim paneli yoktur. İki aşamalı
 doğrulama hiçbir rol için zorunlu değildir (`IkiAdimZorunluRoller` boş).
 
@@ -79,23 +80,28 @@ değişmedi.)
 
 Kurallar:
 
-1. **Başkan kimdir:** yalnızca seed (yerel hesap) veya `KurumsalHesap:EkRoller` (kurumsal hesap). Ekrandan kimse
+1. **Başkan kimdir:** seed (yerel hesap); kurumsal hesapta fakülte API'sinin `/ayarlar`'ında o bölümün
+   `bolum_baskani_eposta`'sı **veya** `KurumsalHesap:EkRoller:<e-posta>` (iki kaynak birleşir, R26). Ekrandan kimse
    başkan ya da fakülte sekreteri yapılamaz veya bu rolden çıkarılamaz.
 2. **Her istekte kontrol** (`BolumBaskani` politikası): güncel kaynakta başkanlık (yerelde `AspNetUserRoles`, kurumsalda
-   ayrıca canlı `EkRoller`), kullanıcı kaydında dolu `Bolum` ve en çok 15 dakikalık kimlik doğrulama (`auth_time`).
+   ayrıca canlı `EkRoller` veya `/ayarlar` (5 dk önbellek; API kullanılamazsa API kaynaklı başkanlık verilmez,
+   fail-closed)), kullanıcı kaydında dolu `Bolum` ve en çok 15 dakikalık kimlik doğrulama (`auth_time`).
    Çerezdeki rol claim'i yetki için kullanılmaz.
 3. **Kapsam:** bölüm ve fakülte başkanın kendi kaydından gelir; istekten bölüm alınmaz. Hedefin bölümü sunucuda
    yeniden bulunur. Hedef akademisyen veya personel olmalıdır; öğrenciye görev verilemez.
 4. **Başkan kendi görevlerini değiştiremez.**
 5. Her atama ve kaldırma `RolDogrulayici`'dan geçer; ihlal varsa hiçbir şey kaydedilmez ve nedeni gösterilir.
 6. **Saklama:** yerel hesapta `AspNetUserRoles` (`RolDegisikligiIslemi` ile: oturumlar kapanır, Back-Channel Logout).
-   Kurumsal kişide sicille `BolumGorevAtamalari`; kişi her girişte API rolleri + `EkRoller` + bu atamaları alır (tabloda
+   Kurumsal kişide e-postayla `BolumGorevAtamalari` (R26'dan önceki sicil kayıtları migration'la taşındı; taşınamayanlar
+   uygulanmaz); kişi her girişte API rolleri + `EkRoller` + bu atamaları alır (tabloda
    yalnızca atanabilir, aynı fakülte ve bölümdeki, kurallara uyan satırlar uygulanır). Kişinin kaydı varsa değişiklik
    hemen uygulanır.
 7. **Salt okunur roller:** fakülte API'sinden hesaplananlar ("Fakülte sistemi") ve `EkRoller`'dekiler
    ("Yapılandırma") gösterilir, kaldırılamaz. Atanabilir listede olmayan yerel roller de kaldırılamaz.
-8. Kişi listesi: yerel akademisyen ve personel ile (kurumsal giriş açıksa) `GET /birim/{kod}/personel`. API'ye
-   ulaşılamazsa yalnızca yerel kişiler gösterilir ve bunu söyleyen bir not çıkar.
+8. Kişi listesi: yerel akademisyen ve personel ile (kurumsal giriş açıksa) `/ayarlar`'daki başkan ve
+   `GET /birim/{kod}/danismanlar`. API bölüm listesinde **yalnızca danışmanlık öğrencisi olan öğretim elemanlarını**
+   verir; ekranda bunu söyleyen bir not vardır. API'ye ulaşılamazsa yalnızca yerel kişiler gösterilir ve bunu söyleyen
+   bir not çıkar.
 
 Development seed'i, seed kullanıcılarında eksik rolleri açılışta geri ekler: ekrandan kaldırılan bir seed rolü yeniden
 başlatmada geri gelir ([KNOWN_ISSUES](KNOWN_ISSUES.md) R35).

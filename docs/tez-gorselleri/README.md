@@ -57,8 +57,8 @@ sonra yenilendi (R18). Aynı ekranların açık/koyu/mobil hâlleri:
 | 43 | `43-staj-defterim-dar-ekran.png` (aynı ekran, 390 px: tek satırlık üst çubuk, "Uygulamalarım" yalnızca simge) |
 | 44 | `44-hesabim.png` (Hesabım: gezinti yolu, hesap düğmesinde görünen ad) |
 | 45 | `45-kurumsal-danismanlik-ogrenci-listesi.png` (Melez: danışmanın API'deki öğrencileri, öğrenim durumu, GNO uyarısı) |
-| 46 | `46-kurumsal-danisman-atama.png` (Melez: bölümün akademik personeli, öğrenci-danışman eşleşmeleri) |
-| 47 | `47-kurumsal-bolum-kurul-uyeleri.png` (Melez: toplantı ve gündem, API'den kurul üyeleri) |
-| 48 | `48-kurumsal-mezuniyet-adaylar.png` (Melez: komisyonun API'den seçilen mezuniyet adayları) |
+| 46 | `46-kurumsal-danisman-atama.png` (Melez: bölümün danışmanları, öğrenci-danışman eşleşmeleri; API 2.1.0) |
+| 47 | `47-kurumsal-bolum-kurul-uyeleri.png` (Melez: toplantı ve gündem, kurul üyeleri bölümün API'deki danışmanları) |
+| 48 | `48-kurumsal-mezuniyet-adaylar.png` (Melez: son sınıf adayları, API'den AKTS ve GNO, uygunluk bölüm şartıyla; API 2.1.0) |
 | 49 | `49-yonetim-liste.png` (Bölüm yönetimi: bölümün kişileri ve görevleri, kaynağıyla) |
 | 50 | `50-yonetim-kaldirma-onayi.png` (görev kaldırma onayı, görev ekleme formu, son değişiklikler) |

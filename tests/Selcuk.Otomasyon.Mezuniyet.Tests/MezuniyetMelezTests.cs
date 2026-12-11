@@ -8,11 +8,11 @@ using Selcuk.TestYardimcilari;
 
 namespace Selcuk.Otomasyon.Mezuniyet.Tests;
 
-/// <summary>"Melez" mod: yalnızca "Mezuniyet durumum"da GNO ve uygunluk sahte fakülte API'sinden. Ağa çıkılmaz.</summary>
+/// <summary>"Melez" mod: "Mezuniyet durumum"da GNO, AKTS ve hesaplanan uygunluk sahte fakülte API'sinden. Ağa çıkılmaz.</summary>
 public sealed class MezuniyetMelezTests : IDisposable
 {
     private const string Sayfa = "/Ogrenci/Durumum";
-    private const string KaynakNotu = "GANO ve mezuniyet uygunluğu: fakülte API'si";
+    private const string KaynakNotu = "GANO ve AKTS: fakülte API'si";
     private readonly SahteFakulteApi _api = new();
     private readonly MelezFabrika _fabrika;
 
@@ -53,27 +53,29 @@ public sealed class MezuniyetMelezTests : IDisposable
     }
 
     [Fact]
-    public async Task Kurumsal_ogrencide_GNO_ve_uygunluk_APIden_AKTS_ornek_veride_kayit_yok()
+    public async Task Kurumsal_ogrencide_GNO_AKTS_ve_uygunluk_APIden_ders_ayrintisi_ornek_veride_kayit_yok()
     {
         var html = await Html(Ogrenci(SahteFakulteApi.Ogrenci1), Sayfa);
 
         Assert.Contains("<dd data-fakulte=\"gno\">3,40</dd>", html);
+        Assert.Contains("<dd data-fakulte=\"akts\">240</dd>", html);
         Assert.Contains("Mezun olabilir", html);
         Assert.Contains(KaynakNotu, html);
-        Assert.Contains("AKTS ve zorunlu ders ayrıntısı: Kayıt yok.", html);
+        Assert.Contains("Zorunlu ders ayrıntısı: Kayıt yok.", html);
         Assert.Contains("Veri: fakülte API + örnek veri", html);
         Assert.Equal([$"ogrenci/{SahteFakulteApi.Ogrenci1}"], _api.Yollar);
     }
 
     [Fact]
-    public async Task Ornek_kaydi_olan_ogrencide_GNO_APIden_AKTS_ornek_veriden()
+    public async Task Ornek_kaydi_olan_ogrencide_GNO_ve_AKTS_APIden()
     {
-        // 203011001'in örnek kaydında GNO 3,12 ve 242 AKTS; sahte API 1,50 ve "mezun olamaz" veriyor.
+        // 203011001'in örnek kaydında GNO 3,12 ve 242 AKTS; sahte API 1,50 ve 200 AKTS veriyor (mezun olamaz).
         var html = await Html(Ogrenci("203011001"), Sayfa);
 
         Assert.Contains("<dd data-fakulte=\"gno\">1,50</dd>", html);
         Assert.Contains("Henüz mezun olamaz", html);
-        Assert.Contains("242 / 240", html);
+        Assert.Contains("200 / 240", html);
+        Assert.DoesNotContain("242 / 240", html);
         Assert.Contains("1,50", html);
         Assert.DoesNotContain("3,12", html);
         Assert.Contains(KaynakNotu, html);

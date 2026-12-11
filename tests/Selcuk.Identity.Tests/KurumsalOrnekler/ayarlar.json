@@ -1,0 +1,29 @@
+{
+  "son_guncelleme": "2026-12-08T10:15:00+03:00",
+  "bolumler": [
+    {
+      "birimkod": "033001",
+      "bolum": "Bilgisayar Mühendisliği",
+      "fakulte": "Teknoloji Fakültesi",
+      "bolum_baskani": "Prof. Dr. Onur Ekinci",
+      "bolum_baskani_eposta": "oekinci@selcuk.edu.tr",
+      "son_guncelleme": "2026-12-08T10:15:00+03:00"
+    },
+    {
+      "birimkod": "033002",
+      "bolum": "Elektrik-Elektronik Mühendisliği",
+      "fakulte": "Teknoloji Fakültesi",
+      "bolum_baskani": "Doç. Dr. Selin Arı",
+      "bolum_baskani_eposta": "sari@selcuk.edu.tr",
+      "son_guncelleme": "2026-12-05T14:40:00+03:00"
+    },
+    {
+      "birimkod": "033003",
+      "bolum": "Makine Mühendisliği",
+      "fakulte": "Teknoloji Fakültesi",
+      "bolum_baskani": "Prof. Dr. Deniz Uzun",
+      "bolum_baskani_eposta": "duzun@selcuk.edu.tr",
+      "son_guncelleme": "2026-12-01T09:00:00+03:00"
+    }
+  ]
+}

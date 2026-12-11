@@ -17,7 +17,7 @@ public sealed class LisansProjeleriMelezTests : IDisposable
     public void Dispose() => _fabrika.Dispose();
 
     private HttpClient Baskan(string bolum = OtomasyonFactory.Bilgisayar) =>
-        _fabrika.Kurumsal("ekaraca", "akademisyen,bolum_baskani", sicil: "7121", bolum: bolum);
+        _fabrika.Kurumsal("ekaraca", "akademisyen,bolum_baskani", eposta: SahteFakulteApi.Karaca, bolum: bolum);
 
     private static Task<string> Html(HttpClient client, string sayfa) => MelezFabrika<Program>.HtmlAsync(client, sayfa);
 
@@ -27,12 +27,13 @@ public sealed class LisansProjeleriMelezTests : IDisposable
     private static string Satir(string html, string id) => Regex.Match(html, $"<tr data-proje=\"{id}\">[\\s\\S]*?</tr>").Value;
 
     [Fact]
-    public async Task Hocalar_bolumun_akademisyenleri_ogrenciler_dorduncu_sinif()
+    public async Task Hocalar_bolumun_danismanlari_ogrenciler_dorduncu_sinif()
     {
         var html = await Html(Baskan(), Sayfa);
 
         Assert.Equal(["Arş. Gör. Uydurma Araştırmacı", "Doç. Dr. Ecrin Karaca"], Hocalar(html));
-        Assert.DoesNotContain("Uydurma Memur", html);
+        Assert.Equal(["ayarlar", "birim/033001/danismanlar", $"danisman/{SahteFakulteApi.Karaca}",
+            $"danisman/{SahteFakulteApi.Arastirmaci}"], _api.Yollar);
         // 3. ve 1. sınıf öğrenciler listede yok.
         Assert.Equal(["240000001", "240000011", "240000012", "203011001"], OtomasyonFactory.Kayitlar(html, "proje"));
         Assert.Contains("eşleşmedi", Satir(html, "240000001"));

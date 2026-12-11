@@ -17,13 +17,17 @@
                 <dd data-fakulte="gno">@MezuniyetOtomasyonu.Gno(fakulte.Gno)</dd>
             </div>
             <div>
+                <dt>AKTS</dt>
+                <dd data-fakulte="akts">@fakulte.Akts.ToString("0.#", MezuniyetOtomasyonu.Tr)</dd>
+            </div>
+            <div>
                 <dt>Mezuniyet uygunluğu</dt>
                 <dd data-fakulte="uygunluk">
                     <partial name="_DurumRozeti" model='MezuniyetOtomasyonu.SartRozeti(fakulte.MezunOlabilir, "Mezun olabilir", "Henüz mezun olamaz")' />
                 </dd>
             </div>
         </dl>
-        <p class="ipucu">GANO ve mezuniyet uygunluğu: fakülte API'si. AKTS ve zorunlu ders ayrıntısı: örnek veri.</p>
+        <p class="ipucu">GANO ve AKTS: fakülte API'si; uygunluk bunlardan bölüm şartlarıyla hesaplanır. Zorunlu ders ayrıntısı: örnek veri.</p>
     </section>
 }
 else if (Model.FakulteVerisi)
@@ -33,7 +37,7 @@ else if (Model.FakulteVerisi)
 
 @if (aday is null && Model.Fakulte is not null)
 {
-    <p data-ornek="kayit-yok">AKTS ve zorunlu ders ayrıntısı: @FakulteVeriBildirimi.KayitYokMetni</p>
+    <p data-ornek="kayit-yok">Zorunlu ders ayrıntısı: @FakulteVeriBildirimi.KayitYokMetni</p>
 }
 else if (aday is null)
 {

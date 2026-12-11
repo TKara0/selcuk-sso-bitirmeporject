@@ -16,7 +16,7 @@ public sealed class CapYandalMelezTests : IDisposable
     public void Dispose() => _fabrika.Dispose();
 
     private HttpClient Personel(string rol) =>
-        _fabrika.Kurumsal("eem", "akademisyen," + rol, sicil: "9001", bolum: OtomasyonFactory.ElektrikElektronik);
+        _fabrika.Kurumsal("uelektrikci", "akademisyen," + rol, eposta: SahteFakulteApi.Elektrikci, bolum: OtomasyonFactory.ElektrikElektronik);
 
     private HttpClient Ogrenci(string no) => _fabrika.Kurumsal(no, "ogrenci", ogrenciNo: no);
 
@@ -37,6 +37,7 @@ public sealed class CapYandalMelezTests : IDisposable
         Assert.Contains("data-ozet=\"sira\">12 / 80<", html);
         Assert.Contains("Şartları karşılamıyorsun", Sart(html, "cap"));
         Assert.Contains("Genel not ortalaman: fakülte API'si", html);
+        Assert.Equal(["ogrenci/203011001"], _api.Yollar);
 
         var yeni = await Html(Ogrenci(SahteFakulteApi.Ogrenci1), "/Ogrenci/Basvuru");
         Assert.Contains("data-ozet=\"sira\">bilgi yok<", yeni);

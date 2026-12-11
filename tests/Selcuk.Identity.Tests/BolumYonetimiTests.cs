@@ -6,7 +6,9 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -31,8 +33,13 @@ public sealed class BolumYonetimiTests : IDisposable
     private const string DigerBolum = "Makine Mühendisliği";
     private const string BaskanEposta = "ekaraca@selcuk.edu.tr";
     private const string ArasGorEposta = "abayram@selcuk.edu.tr";
-    private const string ArasGorSicil = "17947";
-    private const string DigerBolumSicil = "10552";
+    private const string ArasGorAnahtar = "e:" + ArasGorEposta;
+
+    /// <summary>/ayarlar'da Bilgisayar Mühendisliği'nin başkanı (aynı zamanda danışman); yapılandırmada eşlemesi yok.</summary>
+    private const string ApiBaskanEposta = "oekinci@selcuk.edu.tr";
+
+    /// <summary>Makine Mühendisliği'nin danışman listesinde.</summary>
+    private const string DigerBolumEposta = "oakin@selcuk.edu.tr";
 
     private readonly SahteKurumsalApi _api = new();
     private readonly IleriZaman _zaman = new();
@@ -61,8 +68,8 @@ public sealed class BolumYonetimiTests : IDisposable
         {
             ayarlar["KurumsalHesap:Mod"] = "TestApi";
             ayarlar["KurumsalHesap:ApiAdresi"] = SahteKurumsalApi.Kok;
-            ayarlar["KurumsalHesap:EkRoller:7121:0"] = Roller.BolumBaskani;
-            ayarlar["KurumsalHesap:EkRoller:7121:1"] = Roller.BolumKuruluUyesi;
+            ayarlar["KurumsalHesap:EkRoller:ekaraca@selcuk.edu.tr:0"] = Roller.BolumBaskani;
+            ayarlar["KurumsalHesap:EkRoller:ekaraca@selcuk.edu.tr:1"] = Roller.BolumKuruluUyesi;
         }
 
         var factory = new SelcukIdentityFactory(services =>
@@ -281,7 +288,8 @@ public sealed class BolumYonetimiTests : IDisposable
         var client = await GirisAsync(factory, BaskanEposta, _api.Sifre);
         Assert.Contains($"Bölüm yönetimi: {Bolum}", await MetinAsync(client, Sayfa));
 
-        factory.Services.GetRequiredService<IConfiguration>()["KurumsalHesap:EkRoller:7121:0"] = Roller.MudekKomisyonu;
+        factory.Services.GetRequiredService<IConfiguration>()["KurumsalHesap:EkRoller:ekaraca@selcuk.edu.tr:0"] =
+            Roller.MudekKomisyonu;
 
         // Kullanıcı kaydında rol hâlâ var (yeniden giriş yok); yapılandırma yetmiyor.
         Assert.Contains(Roller.BolumBaskani, await RollerAsync(factory, "ekaraca"));
@@ -480,19 +488,19 @@ public sealed class BolumYonetimiTests : IDisposable
     }
 
     [Fact]
-    public async Task Baska_bolumun_sicili_reddedilir()
+    public async Task Baska_bolumun_danismani_reddedilir()
     {
         var factory = Fabrika(kurumsal: true);
         var client = await GirisAsync(factory, BaskanEposta, _api.Sifre);
-        var token = await TokenAsync(client, "s:" + ArasGorSicil);
+        var token = await TokenAsync(client, ArasGorAnahtar);
 
         var html = await SonucAsync(client,
-            await GonderAsync(client, "Ekle", "s:" + DigerBolumSicil, Roller.StajKomisyonu, token));
+            await GonderAsync(client, "Ekle", "e:" + DigerBolumEposta, Roller.StajKomisyonu, token));
 
         Assert.Contains("Bu kişi bölümünde bulunamadı.", html);
         Assert.Empty(await AtamalarAsync(factory));
         var kayit = await RetAsync(factory, "hedef-bolumde-degil");
-        Assert.Contains($"hedef=sicil:{DigerBolumSicil}", kayit.Ayrinti);
+        Assert.Contains($"hedef=eposta:{DigerBolumEposta}", kayit.Ayrinti);
     }
 
     [Fact]
@@ -518,9 +526,9 @@ public sealed class BolumYonetimiTests : IDisposable
     {
         var factory = Fabrika(kurumsal: true);
         var client = await GirisAsync(factory, BaskanEposta, _api.Sifre);
-        var token = await TokenAsync(client, "s:" + ArasGorSicil);
+        var token = await TokenAsync(client, ArasGorAnahtar);
 
-        await SonucAsync(client, await GonderAsync(client, "Ekle", "s:" + ArasGorSicil, Roller.BolumSekreteri, token));
+        await SonucAsync(client, await GonderAsync(client, "Ekle", ArasGorAnahtar, Roller.BolumSekreteri, token));
 
         Assert.Empty(await AtamalarAsync(factory));
         await RetAsync(factory, "kural-ihlali");
@@ -638,18 +646,19 @@ public sealed class BolumYonetimiTests : IDisposable
         var factory = Fabrika(kurumsal: true);
         var secret = await OidcYardimcisi.DemoObisKaydetAsync(factory);
         var client = await GirisAsync(factory, BaskanEposta, _api.Sifre);
-        var token = await TokenAsync(client, "s:" + ArasGorSicil);
+        var token = await TokenAsync(client, ArasGorAnahtar);
 
         var html = await SonucAsync(client,
-            await GonderAsync(client, "Ekle", "s:" + ArasGorSicil, Roller.StajKomisyonu, token));
+            await GonderAsync(client, "Ekle", ArasGorAnahtar, Roller.StajKomisyonu, token));
 
         Assert.Contains("Staj komisyonu üyesi · Başkan ataması", await MetinAsync(client, Sayfa));
         Assert.Contains("görevi verildi.", html);
+        // Kurumsal kişinin anahtarı e-postadır; sicil yazılmaz.
         var atama = Assert.Single(await AtamalarAsync(factory));
-        Assert.Equal((Fakulte, Bolum, ArasGorSicil, Roller.StajKomisyonu),
-            (atama.Fakulte, atama.Bolum, atama.Sicil, atama.Rol));
+        Assert.Equal((Fakulte, Bolum, ArasGorEposta, (string?)null, Roller.StajKomisyonu),
+            (atama.Fakulte, atama.Bolum, atama.Eposta, atama.Sicil, atama.Rol));
         Assert.Equal((await factory.KullaniciAsync("ekaraca")).Id, atama.AtayanKullaniciId);
-        await KayitAsync(factory, DenetimOlayi.BolumGorevAtandi, "hedef=sicil:" + ArasGorSicil);
+        await KayitAsync(factory, DenetimOlayi.BolumGorevAtandi, "hedef=eposta:" + ArasGorEposta);
 
         var hedef = await GirisAsync(factory, ArasGorEposta, _api.Sifre);
         var pkce = OidcYardimcisi.Pkce.Yeni();
@@ -659,7 +668,7 @@ public sealed class BolumYonetimiTests : IDisposable
         using var json = JsonDocument.Parse(await yanit.Content.ReadAsStringAsync());
         var roller = OidcYardimcisi.JwtGovdesi(json.RootElement.GetProperty("id_token").GetString()!)
             .GetProperty("role").EnumerateArray().Select(r => r.GetString()!).ToArray();
-        Assert.Equal(Sirali(Roller.Akademisyen, Roller.StajKomisyonu), Sirali(roller));
+        Assert.Equal(Sirali(Roller.Akademisyen, Roller.Danisman, Roller.StajKomisyonu), Sirali(roller));
     }
 
     [Fact]
@@ -668,36 +677,38 @@ public sealed class BolumYonetimiTests : IDisposable
         var factory = Fabrika(kurumsal: true);
         var hedef = await GirisAsync(factory, ArasGorEposta, _api.Sifre);
         var client = await GirisAsync(factory, BaskanEposta, _api.Sifre);
-        var token = await TokenAsync(client, "s:" + ArasGorSicil);
+        var token = await TokenAsync(client, ArasGorAnahtar);
 
-        await SonucAsync(client, await GonderAsync(client, "Ekle", "s:" + ArasGorSicil, Roller.MezuniyetKomisyonu, token));
+        await SonucAsync(client, await GonderAsync(client, "Ekle", ArasGorAnahtar, Roller.MezuniyetKomisyonu, token));
 
         Assert.Equal(HttpStatusCode.Redirect, (await hedef.GetAsync("/Account/Hesabim")).StatusCode);
-        Assert.Equal(Sirali(Roller.Akademisyen, Roller.MezuniyetKomisyonu), await RollerAsync(factory, "abayram"));
+        Assert.Equal(Sirali(Roller.Akademisyen, Roller.Danisman, Roller.MezuniyetKomisyonu), await RollerAsync(factory, "abayram"));
         var yeniden = await GirisAsync(factory, ArasGorEposta, _api.Sifre);
         await MetinAsync(yeniden, "/Account/Hesabim");
 
-        await SonucAsync(client, await GonderAsync(client, "Kaldir", "s:" + ArasGorSicil, Roller.MezuniyetKomisyonu, token));
+        await SonucAsync(client, await GonderAsync(client, "Kaldir", ArasGorAnahtar, Roller.MezuniyetKomisyonu, token));
 
         Assert.Equal(HttpStatusCode.Redirect, (await yeniden.GetAsync("/Account/Hesabim")).StatusCode);
-        Assert.Equal([Roller.Akademisyen], await RollerAsync(factory, "abayram"));
+        Assert.Equal(Sirali(Roller.Akademisyen, Roller.Danisman), await RollerAsync(factory, "abayram"));
         Assert.Empty(await AtamalarAsync(factory));
         await GirisAsync(factory, ArasGorEposta, _api.Sifre);
-        Assert.Equal([Roller.Akademisyen], await RollerAsync(factory, "abayram"));
+        Assert.Equal(Sirali(Roller.Akademisyen, Roller.Danisman), await RollerAsync(factory, "abayram"));
     }
 
     [Fact]
     public async Task Fakulte_sistemi_ve_yapilandirma_rolleri_salt_okunurdur()
     {
         var factory = Fabrika(kurumsal: true);
-        _api.Veri[$"danisman/{ArasGorSicil}/ogrenciler"] =
-            """{"danisman_sicil":"17947","danisman":null,"ogrenci_sayisi":1,"ogrenciler":[{}]}""";
-        // Yapılandırma açılışta okunur; ikinci bir sicil için eşleme testte doğrudan eklenir.
+        // Yapılandırma açılışta okunur; ikinci bir kişi için eşleme testte doğrudan eklenir.
         var ekRoller = (Dictionary<string, string[]>)factory.Services.GetRequiredService<KurumsalHesapAyarlari>().EkRoller;
-        ekRoller[ArasGorSicil] = [Roller.MudekKomisyonu];
+        ekRoller[ArasGorEposta] = [Roller.MudekKomisyonu];
         var client = await GirisAsync(factory, BaskanEposta, _api.Sifre);
-        var anahtar = "s:" + ArasGorSicil;
+        var anahtar = ArasGorAnahtar;
         var token = await TokenAsync(client, anahtar);
+
+        // /ayarlar'daki başkanlık da fakülte sistemi kaynağıdır (salt okunur).
+        Assert.Matches(new Regex($"data-gorev=\"{Roller.BolumBaskani}\"[\\s\\S]*?Fakülte sistemi[\\s\\S]*?Buradan değiştirilemez"),
+            await MetinAsync(client, KisiAdresi("e:" + ApiBaskanEposta)));
 
         var panel = await MetinAsync(client, KisiAdresi(anahtar));
         Assert.Matches(new Regex($"data-gorev=\"{Roller.Danisman}\"[\\s\\S]*?Fakülte sistemi[\\s\\S]*?Buradan değiştirilemez"), panel);
@@ -717,7 +728,7 @@ public sealed class BolumYonetimiTests : IDisposable
     }
 
     [Fact]
-    public async Task API_kapaliyken_yalnizca_yerel_kisiler_listelenir_ve_sicille_islem_yapilmaz()
+    public async Task API_kapaliyken_yalnizca_yerel_kisiler_listelenir_ve_epostayla_islem_yapilmaz()
     {
         var factory = Fabrika(kurumsal: true);
         var baskan = await BaskanAsync(factory);
@@ -733,7 +744,7 @@ public sealed class BolumYonetimiTests : IDisposable
         Assert.DoesNotContain("Aleyna Bayram", html);
         var token = await TokenAsync(client, hoca.Anahtar);
         var sonuc = await SonucAsync(client,
-            await GonderAsync(client, "Ekle", "s:" + ArasGorSicil, Roller.Danisman, token));
+            await GonderAsync(client, "Ekle", ArasGorAnahtar, Roller.Danisman, token));
         Assert.Contains("Fakülte sistemine şu an ulaşılamıyor. İşlem yapılmadı.", sonuc);
         Assert.Empty(await AtamalarAsync(factory));
         await RetAsync(factory, "fakulte-sistemine-ulasilamiyor");
@@ -754,17 +765,23 @@ public sealed class BolumYonetimiTests : IDisposable
             {
                 db.BolumGorevAtamalari.Add(new BolumGorevAtamasi
                 {
-                    Fakulte = Fakulte, Bolum = bolum, Sicil = ArasGorSicil, Rol = rol,
+                    Fakulte = Fakulte, Bolum = bolum, Eposta = ArasGorEposta, Rol = rol,
                     AtayanKullaniciId = "deneme", AtamaZamaniUtc = DateTime.UtcNow,
                 });
             }
 
+            // E-postaya taşınamamış eski sicil kaydı hiçbir kişiye uygulanmaz.
+            db.BolumGorevAtamalari.Add(new BolumGorevAtamasi
+            {
+                Fakulte = Fakulte, Bolum = Bolum, Sicil = "17947", Rol = Roller.MudekKomisyonu,
+                AtayanKullaniciId = "deneme", AtamaZamaniUtc = DateTime.UtcNow,
+            });
             return await db.SaveChangesAsync();
         });
 
         await GirisAsync(factory, ArasGorEposta, _api.Sifre);
 
-        Assert.Equal(Sirali(Roller.Akademisyen, Roller.EtikKurulUyesi), await RollerAsync(factory, "abayram"));
+        Assert.Equal(Sirali(Roller.Akademisyen, Roller.Danisman, Roller.EtikKurulUyesi), await RollerAsync(factory, "abayram"));
     }
 
     // ---- Form güvenliği ----
@@ -804,30 +821,205 @@ public sealed class BolumYonetimiTests : IDisposable
             (await GonderAsync(client, "Ekle", hoca.Anahtar, Roller.Danisman, token)).StatusCode);
     }
 
+    // ---- Başkanlık kaynağı: /ayarlar ve yapılandırma ----
+
+    private static void AyarOnbelleginiBosalt(SelcukIdentityFactory factory)
+    {
+        var adres = factory.Services.GetRequiredService<KurumsalHesapAyarlari>().ApiAdresi;
+        var onbellek = factory.Services.GetRequiredService<IMemoryCache>();
+        onbellek.Remove($"kurumsal-ayarlar:{adres}");
+        onbellek.Remove($"kurumsal-ayarlar-hata:{adres}");
+    }
+
+    [Fact]
+    public async Task Ayarlardaki_baskan_epostasi_bolum_baskani_yapar_ve_yapilandirmayla_birlesir()
+    {
+        var factory = Fabrika(kurumsal: true);
+        var ekRoller = (Dictionary<string, string[]>)factory.Services.GetRequiredService<KurumsalHesapAyarlari>().EkRoller;
+        ekRoller[ApiBaskanEposta] = [Roller.BolumKuruluUyesi];
+
+        var client = await GirisAsync(factory, ApiBaskanEposta, _api.Sifre);
+
+        // API: akademisyen + danışman + başkan (/ayarlar); yapılandırma: kurul üyeliği.
+        Assert.Equal(Sirali(Roller.Akademisyen, Roller.Danisman, Roller.BolumBaskani, Roller.BolumKuruluUyesi),
+            await RollerAsync(factory, "oekinci"));
+        Assert.True(BaglantiVar(await MetinAsync(client, "/")));
+        Assert.Contains($"Bölüm yönetimi: {Bolum}", await MetinAsync(client, Sayfa));
+        // /ayarlar önbellekte: girişte ve her sayfa isteğinde yeniden sorulmaz.
+        Assert.Equal(1, _api.Istekler.Count(i => i.Adres.AbsolutePath.EndsWith("/ayarlar", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task API_kullanilamazken_API_kaynakli_baskanlik_verilmez_yapilandirmadaki_gecerli_kalir()
+    {
+        var factory = Fabrika(kurumsal: true);
+        var apiBaskani = await GirisAsync(factory, ApiBaskanEposta, _api.Sifre);
+        var yapilandirmaBaskani = await GirisAsync(factory, BaskanEposta, _api.Sifre);
+        await MetinAsync(apiBaskani, Sayfa);
+        await MetinAsync(yapilandirmaBaskani, Sayfa);
+
+        // Önbellek süresi doldu ve API'ye ulaşılamıyor (fail-closed).
+        AyarOnbelleginiBosalt(factory);
+        _api.Kural = (_, _) => throw new HttpRequestException("bağlantı yok");
+
+        await MetinAsync(apiBaskani, Sayfa, HttpStatusCode.Forbidden);
+        Assert.False(BaglantiVar(await MetinAsync(apiBaskani, "/")));
+        Assert.Contains($"Bölüm yönetimi: {Bolum}", await MetinAsync(yapilandirmaBaskani, Sayfa));
+        await RetAsync(factory, "baskan-degil");
+
+        // Sözleşmeye uymayan yanıtta da aynı.
+        AyarOnbelleginiBosalt(factory);
+        _api.Kural = (_, _) => Task.FromResult<HttpResponseMessage?>(SahteKurumsalApi.Json("{}", HttpStatusCode.UnprocessableEntity));
+        await MetinAsync(apiBaskani, Sayfa, HttpStatusCode.Forbidden);
+
+        // API geri gelince başkanlık yeniden geçerli (yeniden giriş gerekmez).
+        AyarOnbelleginiBosalt(factory);
+        _api.Kural = null;
+        Assert.Contains($"Bölüm yönetimi: {Bolum}", await MetinAsync(apiBaskani, Sayfa));
+    }
+
+    [Fact]
+    public async Task Ayarlarda_baskan_degisince_eski_baskan_cerezle_403_alir()
+    {
+        var factory = Fabrika(kurumsal: true);
+        var client = await GirisAsync(factory, ApiBaskanEposta, _api.Sifre);
+        await MetinAsync(client, Sayfa);
+
+        var ayarlar = SahteKurumsalApi.OrnekDugumu("ayarlar.json");
+        ayarlar["bolumler"]![0]!["bolum_baskani_eposta"] = "yenibaskan@selcuk.edu.tr";
+        _api.Veri["ayarlar"] = ayarlar.ToJsonString();
+        AyarOnbelleginiBosalt(factory);
+
+        // Kullanıcı kaydında rol hâlâ var (yeniden giriş yok); güncel kaynak yetmiyor.
+        Assert.Contains(Roller.BolumBaskani, await RollerAsync(factory, "oekinci"));
+        await MetinAsync(client, Sayfa, HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Kurumsal_listede_bolum_danismanlari_ve_baskan_notla_birlikte_epostasiz_ve_baska_bolum_yok()
+    {
+        var factory = Fabrika(kurumsal: true);
+        var client = await GirisAsync(factory, BaskanEposta, _api.Sifre);
+
+        var html = await MetinAsync(client, Sayfa);
+
+        Assert.Contains("data-not=\"danisman-listesi\"", html);
+        Assert.Contains("yalnızca danışmanlık öğrencisi olan öğretim elemanları listelenir", html);
+        Assert.Contains("Aleyna Bayram", html);
+        Assert.Contains("Onur Ekinci", html);
+        Assert.Contains($"data-kisi=\"{ArasGorAnahtar}\"", html);
+        Assert.DoesNotContain("Epostasız", html);
+        Assert.DoesNotContain("Onur Akın", html);
+        Assert.Contains("GET /testapi/birim/033001/danismanlar",
+            _api.Istekler.Select(i => $"{i.Yontem} {i.Adres.AbsolutePath}"));
+
+        // Yerel (kurumsal giriş kapalı) kurulumda not yok.
+        var yerel = Fabrika();
+        var baskan = await BaskanAsync(yerel);
+        Assert.DoesNotContain("data-not=\"danisman-listesi\"", await MetinAsync(await GirisAsync(yerel, baskan), Sayfa));
+    }
+
     // ---- Migration ----
+
+    /// <summary>Migration'ların SQLite'ta çalıştırılması (EnsureCreated değil): önceki ve bu turun migration'ı.</summary>
+    private static async Task<ApplicationDbContext> MigrationVeritabaniAsync(SqliteConnection baglanti, Func<ApplicationDbContext, Task>? arada = null)
+    {
+        await baglanti.OpenAsync();
+        var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(baglanti).Options);
+        // Taşıma SQL'inin okuduğu iki Identity tablosu (yalnızca gereken sütunlar); önceki migration'ların nvarchar(max)
+        // türlerini SQLite okuyamadığı için Identity migration'ları çalıştırılmaz.
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TABLE AspNetUserClaims (Id INTEGER PRIMARY KEY, UserId TEXT NOT NULL, ClaimType TEXT, ClaimValue TEXT)");
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TABLE AspNetUserLogins (LoginProvider TEXT NOT NULL, ProviderKey TEXT NOT NULL, UserId TEXT NOT NULL, "
+            + "PRIMARY KEY (LoginProvider, ProviderKey))");
+        var uretici = db.GetService<IMigrationsSqlGenerator>();
+        foreach (var komut in uretici.Generate(new BolumGorevAtamalari().UpOperations))
+        {
+            await db.Database.ExecuteSqlRawAsync(komut.CommandText);
+        }
+
+        if (arada is not null)
+        {
+            await arada(db);
+        }
+
+        foreach (var komut in uretici.Generate(new BolumGorevAtamaEpostasi().UpOperations, db.GetService<IDesignTimeModel>().Model))
+        {
+            await db.Database.ExecuteSqlRawAsync(komut.CommandText);
+        }
+
+        return db;
+    }
 
     [Fact]
     public async Task Migration_SQLite_uzerinde_uygulanir_ve_ayni_atama_iki_kez_yazilamaz()
     {
         await using var baglanti = new SqliteConnection("Data Source=:memory:");
-        await baglanti.OpenAsync();
-        await using var db = new ApplicationDbContext(
-            new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(baglanti).Options);
-        // Yalnızca bu turun migration'ı: önceki migration'ların nvarchar(max) türlerini SQLite okuyamaz.
-        var komutlar = db.GetService<IMigrationsSqlGenerator>().Generate(new BolumGorevAtamalari().UpOperations);
-        foreach (var komut in komutlar)
-        {
-            await db.Database.ExecuteSqlRawAsync(komut.CommandText);
-        }
+        await using var db = await MigrationVeritabaniAsync(baglanti);
 
-        BolumGorevAtamasi Atama(int id) => new()
+        BolumGorevAtamasi Atama(int id, string? sicil, string? eposta) => new()
         {
-            Id = id, Fakulte = Fakulte, Bolum = Bolum, Sicil = "1", Rol = Roller.Danisman,
+            Id = id, Fakulte = Fakulte, Bolum = Bolum, Sicil = sicil, Eposta = eposta, Rol = Roller.Danisman,
             AtayanKullaniciId = "deneme", AtamaZamaniUtc = DateTime.UtcNow,
         };
-        db.BolumGorevAtamalari.Add(Atama(1));
+        db.BolumGorevAtamalari.Add(Atama(1, null, ArasGorEposta));
         await db.SaveChangesAsync();
-        db.BolumGorevAtamalari.Add(Atama(2));
+        db.BolumGorevAtamalari.Add(Atama(2, null, ArasGorEposta));
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        db.ChangeTracker.Clear();
+
+        // Eski sicil kayıtlarının tekilliği de sürer; e-postasız iki kayıt (sicil yok) birbirini engellemez.
+        db.BolumGorevAtamalari.Add(Atama(3, "1", null));
+        await db.SaveChangesAsync();
+        db.BolumGorevAtamalari.Add(Atama(4, "1", null));
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Migration_eski_sicil_atamalarini_epostaya_tasir_eslenemeyenleri_silmez()
+    {
+        await using var baglanti = new SqliteConnection("Data Source=:memory:");
+        await using var db = await MigrationVeritabaniAsync(baglanti, async eski =>
+        {
+            foreach (var komut in new[]
+                     {
+                         // u1: kurumsal (ekaraca), iki sicil claim'i; u2: sicil claim'i var, kurumsal bağlantısı yok;
+                         // u3 ve u4: aynı sicil, farklı e-postalar (belirsiz).
+                         "INSERT INTO AspNetUserClaims (UserId, ClaimType, ClaimValue) VALUES ('u1', 'sicil', '7121')",
+                         "INSERT INTO AspNetUserClaims (UserId, ClaimType, ClaimValue) VALUES ('u1', 'sicil', '7122')",
+                         "INSERT INTO AspNetUserClaims (UserId, ClaimType, ClaimValue) VALUES ('u2', 'sicil', '17947')",
+                         "INSERT INTO AspNetUserClaims (UserId, ClaimType, ClaimValue) VALUES ('u3', 'sicil', '5555')",
+                         "INSERT INTO AspNetUserClaims (UserId, ClaimType, ClaimValue) VALUES ('u4', 'sicil', '5555')",
+                         "INSERT INTO AspNetUserLogins (LoginProvider, ProviderKey, UserId) VALUES ('KurumsalHesap', 'ekaraca@selcuk.edu.tr', 'u1')",
+                         "INSERT INTO AspNetUserLogins (LoginProvider, ProviderKey, UserId) VALUES ('KurumsalHesap', 'bir@selcuk.edu.tr', 'u3')",
+                         "INSERT INTO AspNetUserLogins (LoginProvider, ProviderKey, UserId) VALUES ('KurumsalHesap', 'iki@selcuk.edu.tr', 'u4')",
+                         "INSERT INTO AspNetUserLogins (LoginProvider, ProviderKey, UserId) VALUES ('Baska', 'u2@test.local', 'u2')",
+                     })
+            {
+                await eski.Database.ExecuteSqlRawAsync(komut);
+            }
+
+            // Eski şema: Eposta sütunu yok, Sicil zorunlu.
+            foreach (var (id, sicil, rol) in new[]
+                     {
+                         (1, "7121", Roller.StajKomisyonu), (2, "7122", Roller.StajKomisyonu), (3, "7121", Roller.MudekKomisyonu),
+                         (4, "17947", Roller.StajKomisyonu), (5, "999", Roller.StajKomisyonu), (6, "5555", Roller.StajKomisyonu),
+                     })
+            {
+                await eski.Database.ExecuteSqlRawAsync(
+                    "INSERT INTO BolumGorevAtamalari (Id, Fakulte, Bolum, Sicil, Rol, AtayanKullaniciId, AtamaZamaniUtc) "
+                    + "VALUES ({0}, {1}, {2}, {3}, {4}, 'deneme', '2026-12-01 10:00:00')", id, Fakulte, Bolum, sicil, rol);
+            }
+        });
+
+        var kayitlar = await db.BolumGorevAtamalari.AsNoTracking().OrderBy(a => a.Id).ToListAsync();
+
+        // Hiçbir kayıt silinmez; sicil korunur.
+        Assert.Equal([1, 2, 3, 4, 5, 6], kayitlar.Select(a => a.Id));
+        Assert.Equal(["7121", "7122", "7121", "17947", "999", "5555"], kayitlar.Select(a => a.Sicil));
+        // 1 ve 3 taşındı; 2 aynı kişiye aynı görevin tekrarı (en eski kalır); 4 kurumsal değil; 5 eşleşmiyor; 6 belirsiz.
+        Assert.Equal(["ekaraca@selcuk.edu.tr", null, "ekaraca@selcuk.edu.tr", null, null, null], kayitlar.Select(a => a.Eposta));
+        Assert.Equal(4, kayitlar.Count(a => a.Eposta is null));
     }
 }

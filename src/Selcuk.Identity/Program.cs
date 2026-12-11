@@ -174,6 +174,7 @@ builder.Services.AddHttpClient(KurumsalApiIstemcisi.HttpIstemciAdi, (sp, client)
     .AddHttpMessageHandler<YalnizApiSunucusu>()
     .RemoveAllLoggers();
 builder.Services.AddScoped<KurumsalApiIstemcisi>();
+builder.Services.AddScoped<KurumsalAyarKaynagi>();
 builder.Services.AddScoped<KurumsalOturumAcici>();
 builder.Services.AddScoped<KurumsalGiris>();
 
@@ -270,7 +271,7 @@ builder.Services.AddOpenIddict()
             Istemciler.MudekOkuKapsami, Istemciler.MudekYazKapsami, Istemciler.SinavAnaliziOkuKapsami, Istemciler.SinavAnaliziYazKapsami);
         options.RegisterClaims(Claims.Subject, Claims.Name, Claims.Email, Claims.Role,
             OidcKimlik.FakulteClaim, OidcKimlik.BolumClaim, OidcKimlik.SicilClaim, OidcKimlik.OgrenciNoClaim,
-            OidcKimlik.SidClaim, Claims.AuthenticationMethodReference);
+            OidcKimlik.PersonelEpostaClaim, OidcKimlik.SidClaim, Claims.AuthenticationMethodReference);
 
         // TekSifre uyum modu: "kurum" kapsamı ve TekSifre claim'leri (yalnızca TekSifre istemcilerine verilir). AddServer
         // gecikmesiz çalıştığı için mod, yapılandırma tamamlandıktan sonra çalışan Configure içinde okunur.

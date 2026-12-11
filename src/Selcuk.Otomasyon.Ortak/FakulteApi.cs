@@ -66,51 +66,81 @@ public enum FakulteDurumu
     /// <summary>Veri alındı.</summary>
     Var,
 
-    /// <summary>API "böyle bir kayıt yok" dedi (404).</summary>
+    /// <summary>API "böyle bir kayıt yok" dedi (404; sorgu uçlarında "kayıt yok" demektir, hata değildir).</summary>
     Yok,
 
-    /// <summary>Kapalı, zaman aşımı, beklenmeyen durum kodu veya okunamayan yanıt.</summary>
+    /// <summary>Kapalı, bağlantı hatası, zaman aşımı veya 5xx.</summary>
     Ulasilamiyor,
+
+    /// <summary>
+    /// API'den beklenmeyen bir yanıt geldi: 404 ve 5xx dışındaki her 200 olmayan durum (ör. 422, 3xx) veya sözleşmeye
+    /// uymayan gövde. Günlüğe "sözleşme uyuşmuyor" diye yazılır; kullanıcıya ayrıntısız genel metin gösterilir.
+    /// </summary>
+    SozlesmeUyusmuyor,
 }
 
 /// <summary>İstemcinin sonucu: istemci hata fırlatmaz; <see cref="Veri"/> yalnızca <see cref="FakulteDurumu.Var"/> iken dolu.</summary>
-public readonly record struct FakulteSonucu<T>(FakulteDurumu Durum, T? Veri) where T : class;
+public readonly record struct FakulteSonucu<T>(FakulteDurumu Durum, T? Veri) where T : class
+{
+    /// <summary>Veri kullanılamaz (ulaşılamadı veya sözleşme uyuşmadı); "kayıt yok" başarısızlık değildir.</summary>
+    public bool Basarisiz => Durum is FakulteDurumu.Ulasilamiyor or FakulteDurumu.SozlesmeUyusmuyor;
+}
 
+/// <summary>Öğrenci (GET ogrenci/{no}; danışman listesindeki öğrencilerde danisman alanları API'de yoktur).</summary>
 public sealed record FakulteOgrenci(
     [property: JsonRequired, JsonPropertyName("ogrenci_no")] string OgrenciNo,
-    [property: JsonRequired, JsonPropertyName("ad_soyad")] string AdSoyad,
+    [property: JsonRequired, JsonPropertyName("ad")] string Ad,
+    [property: JsonRequired, JsonPropertyName("soyad")] string Soyad,
     [property: JsonRequired, JsonPropertyName("fakulte")] string Fakulte,
     [property: JsonRequired, JsonPropertyName("bolum")] string Bolum,
     [property: JsonRequired, JsonPropertyName("sinif")] int Sinif,
     [property: JsonRequired, JsonPropertyName("gano")] decimal Gano,
-    [property: JsonRequired, JsonPropertyName("mezun_olabilir")] bool MezunOlabilir,
+    [property: JsonRequired, JsonPropertyName("akts")] decimal Akts,
     [property: JsonRequired, JsonPropertyName("ogrenim_durumu")] string OgrenimDurumu,
-    [property: JsonPropertyName("danisman_sicil")] string? DanismanSicil = null,
-    [property: JsonPropertyName("danisman")] string? Danisman = null)
+    [property: JsonPropertyName("birimkod")] string? BirimKod = null,
+    [property: JsonPropertyName("danisman")] string? Danisman = null,
+    [property: JsonPropertyName("danisman_eposta")] string? DanismanEposta = null)
 {
-    internal bool Gecerli => new[] { OgrenciNo, AdSoyad, Fakulte, Bolum, OgrenimDurumu }.All(d => !string.IsNullOrWhiteSpace(d));
+    public string AdSoyad => $"{Ad.Trim()} {Soyad.Trim()}";
+
+    internal bool Gecerli => new[] { OgrenciNo, Ad, Soyad, Fakulte, Bolum, OgrenimDurumu }.All(d => !string.IsNullOrWhiteSpace(d));
 }
 
-public sealed record FakulteDanismanListesi(
-    [property: JsonRequired, JsonPropertyName("danisman_sicil")] string DanismanSicil,
-    [property: JsonPropertyName("danisman")] string? Danisman,
+/// <summary>Danışman ve öğrencileri (GET danisman/{eposta}).</summary>
+public sealed record FakulteDanisman(
+    [property: JsonRequired, JsonPropertyName("unvan_ad_soyad")] string UnvanAdSoyad,
+    [property: JsonRequired, JsonPropertyName("eposta")] string Eposta,
+    [property: JsonRequired, JsonPropertyName("ogrenci_sayisi")] int OgrenciSayisi,
     [property: JsonRequired, JsonPropertyName("ogrenciler")] IReadOnlyList<FakulteOgrenci> Ogrenciler);
 
-public sealed record FakultePersonel(
-    [property: JsonRequired, JsonPropertyName("sicil")] string Sicil,
-    [property: JsonRequired, JsonPropertyName("unvan")] string Unvan,
-    [property: JsonRequired, JsonPropertyName("ad_soyad")] string AdSoyad);
+/// <summary>Bölüm danışman listesinin bir satırı; e-posta henüz eşleştirilmemişse null.</summary>
+public sealed record FakulteBirimDanismani(
+    [property: JsonRequired, JsonPropertyName("unvan_ad_soyad")] string UnvanAdSoyad,
+    [property: JsonPropertyName("eposta")] string? Eposta,
+    [property: JsonRequired, JsonPropertyName("ogrenci_sayisi")] int OgrenciSayisi);
 
-public sealed record FakulteBirim(
+/// <summary>Bölümün danışmanları (GET birim/{birimkod}/danismanlar): yalnızca öğrencisi olan öğretim elemanları.</summary>
+public sealed record FakulteBirimDanismanlari(
     [property: JsonRequired, JsonPropertyName("birimkod")] string BirimKod,
-    [property: JsonRequired, JsonPropertyName("birim_adi")] string BirimAdi,
+    [property: JsonRequired, JsonPropertyName("bolum")] string Bolum,
     [property: JsonRequired, JsonPropertyName("fakulte")] string Fakulte,
-    [property: JsonPropertyName("personel")] IReadOnlyList<FakultePersonel>? Personel = null);
+    [property: JsonRequired, JsonPropertyName("danismanlar")] IReadOnlyList<FakulteBirimDanismani> Danismanlar);
+
+/// <summary>Bir bölümün ayarı (GET ayarlar).</summary>
+public sealed record FakulteBolumAyari(
+    [property: JsonRequired, JsonPropertyName("birimkod")] string BirimKod,
+    [property: JsonRequired, JsonPropertyName("bolum")] string Bolum,
+    [property: JsonRequired, JsonPropertyName("fakulte")] string Fakulte,
+    [property: JsonPropertyName("bolum_baskani")] string? BolumBaskani = null,
+    [property: JsonPropertyName("bolum_baskani_eposta")] string? BolumBaskaniEposta = null);
+
+public sealed record FakulteAyarlari(
+    [property: JsonRequired, JsonPropertyName("bolumler")] IReadOnlyList<FakulteBolumAyari> Bolumler);
 
 /// <summary>
-/// Fakülte test API'sinin (kurgusal veri) salt okunur istemcisi: yalnızca GET. Hata fırlatmaz (isteği yapan iptal
-/// etmedikçe); yanıtlar ve adresler loglanmaz. Alınan veri ve "kayıt yok" yanıtı <see cref="OnbellekSuresi"/> boyunca
-/// bellekte tutulur; hatalar tutulmaz. Yönlendirme izlenmez, istek yalnızca yapılandırılmış sunucuya gider.
+/// Fakülte test API'sinin (kurgusal veri, sürüm 2.1.0) salt okunur istemcisi: yalnızca GET. Hata fırlatmaz (isteği
+/// yapan iptal etmedikçe); yanıtlar ve adresler loglanmaz. Alınan veri ve "kayıt yok" yanıtı <see cref="OnbellekSuresi"/>
+/// boyunca bellekte tutulur; hatalar tutulmaz. Yönlendirme izlenmez, istek yalnızca yapılandırılmış sunucuya gider.
 /// </summary>
 public sealed class FakulteApiIstemcisi(
     IHttpClientFactory fabrika, FakulteApiAyarlari ayarlar, ILogger<FakulteApiIstemcisi> logger) : IDisposable
@@ -124,127 +154,159 @@ public sealed class FakulteApiIstemcisi(
     private int _istekSayisi;
 
     public Task<FakulteSonucu<FakulteOgrenci>> GetOgrenciAsync(string ogrenciNo, CancellationToken cancellationToken = default) =>
-        GetAsync<FakulteOgrenci>("ogrenci/", ogrenciNo, string.Empty,
-            o => o.Gecerli && o.OgrenciNo == ogrenciNo, cancellationToken);
+        OgrenciNoGecerli(ogrenciNo)
+            ? GetAsync<FakulteOgrenci>("ogrenci/" + ogrenciNo, o => o.Gecerli && o.OgrenciNo == ogrenciNo, cancellationToken)
+            : Task.FromResult(new FakulteSonucu<FakulteOgrenci>(FakulteDurumu.Yok, null));
 
-    public Task<FakulteSonucu<FakulteDanismanListesi>> GetDanismanOgrencileriAsync(
-        string sicil, CancellationToken cancellationToken = default) =>
-        GetAsync<FakulteDanismanListesi>("danisman/", sicil, "/ogrenciler",
-            l => l.DanismanSicil == sicil && l.Ogrenciler is not null && l.Ogrenciler.All(o => o is { Gecerli: true }),
+    /// <summary>Danışmanın bilgileri ve öğrencileri; danışman değilse <see cref="FakulteDurumu.Yok"/>.</summary>
+    public Task<FakulteSonucu<FakulteDanisman>> GetDanismanAsync(string eposta, CancellationToken cancellationToken = default)
+    {
+        var anahtar = Eposta(eposta);
+        return anahtar is null
+            ? Task.FromResult(new FakulteSonucu<FakulteDanisman>(FakulteDurumu.Yok, null))
+            : GetAsync<FakulteDanisman>("danisman/" + anahtar,
+                d => string.Equals(d.Eposta?.Trim(), anahtar, StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(d.UnvanAdSoyad)
+                    && d.Ogrenciler is not null && d.Ogrenciler.All(o => o is { Gecerli: true }),
+                cancellationToken);
+    }
+
+    public Task<FakulteSonucu<FakulteAyarlari>> GetAyarlarAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<FakulteAyarlari>("ayarlar",
+            a => a.Bolumler is not null && a.Bolumler.All(b => b is not null
+                && !string.IsNullOrWhiteSpace(b.BirimKod) && !string.IsNullOrWhiteSpace(b.Bolum) && !string.IsNullOrWhiteSpace(b.Fakulte)),
             cancellationToken);
 
-    public Task<FakulteSonucu<IReadOnlyList<FakulteBirim>>> GetBirimlerAsync(CancellationToken cancellationToken = default) =>
-        GetAsync<IReadOnlyList<FakulteBirim>>("birimler", null, string.Empty,
-            l => l.All(b => b is not null && !string.IsNullOrWhiteSpace(b.BirimKod)), cancellationToken);
-
-    public Task<FakulteSonucu<FakulteBirim>> GetBirimPersoneliAsync(string birimKod, CancellationToken cancellationToken = default) =>
-        GetAsync<FakulteBirim>("birim/", birimKod, "/personel",
-            b => b.Personel is not null && b.Personel.All(p => p is not null && !string.IsNullOrWhiteSpace(p.Sicil)
-                && !string.IsNullOrWhiteSpace(p.Unvan) && !string.IsNullOrWhiteSpace(p.AdSoyad)),
-            cancellationToken);
+    /// <summary>Bölümün danışmanları; birim kodu tanımlı değilse <see cref="FakulteDurumu.Yok"/>.</summary>
+    public Task<FakulteSonucu<FakulteBirimDanismanlari>> GetBirimDanismanlariAsync(
+        string birimKod, CancellationToken cancellationToken = default) =>
+        birimKod.Length is > 0 and <= 10 && birimKod.All(char.IsAsciiDigit)
+            ? GetAsync<FakulteBirimDanismanlari>($"birim/{birimKod}/danismanlar",
+                b => b.BirimKod == birimKod && !string.IsNullOrWhiteSpace(b.Bolum) && !string.IsNullOrWhiteSpace(b.Fakulte)
+                    && b.Danismanlar is not null && b.Danismanlar.All(d => d is not null && !string.IsNullOrWhiteSpace(d.UnvanAdSoyad)),
+                cancellationToken)
+            : Task.FromResult(new FakulteSonucu<FakulteBirimDanismanlari>(FakulteDurumu.Yok, null));
 
     // ---------- Bölüm ve fakülte yardımcıları ----------
-    // API'de "bölümün öğrencileri" ucu yoktur: birimin akademik personelinin danışmanlık listeleri birleştirilir.
-    // İstekler sırayla atılır, her biri önbelleğe alınır; ilk ulaşılamayan istekte durulur. Danışmanı olmayan öğrenci
-    // bu yolla görülemez.
+    // API'de "bölümün öğrencileri" ucu yoktur: ayarlar → bölümün birim kodu → bölümün danışmanları → her danışmanın
+    // öğrencileri. İstekler sırayla atılır, her biri önbelleğe alınır; ilk başarısız istekte durulur. Danışmanı olmayan
+    // öğrenci ve öğrencisi olmayan öğretim elemanı bu yolla görülemez.
 
-    /// <summary>Bölümün birimindeki akademik personel. Böyle bir birim yoksa <see cref="FakulteDurumu.Yok"/>.</summary>
-    public async Task<FakulteSonucu<IReadOnlyList<FakultePersonel>>> GetBolumAkademikPersoneliAsync(
+    /// <summary>
+    /// Bölümün danışmanları (e-postası olanlar). Böyle bir bölüm yoksa <see cref="FakulteDurumu.Yok"/>. Listede
+    /// yalnızca danışmanlık öğrencisi olan öğretim elemanları vardır.
+    /// </summary>
+    public async Task<FakulteSonucu<IReadOnlyList<FakulteBirimDanismani>>> GetBolumDanismanlariAsync(
         string? bolum, string? fakulte, CancellationToken cancellationToken = default)
     {
-        var (durum, birimler) = await BirimleriSecAsync(b => BolumBirimi(b, bolum, fakulte), cancellationToken);
+        var (durum, bolumler) = await BolumleriSecAsync(b => BolumMu(b, bolum, fakulte), cancellationToken);
         if (durum != FakulteDurumu.Var)
         {
             return new(durum, null);
         }
 
-        var (personelDurumu, personel) = await AkademisyenlerAsync(birimler, cancellationToken);
-        return new(personelDurumu, personel);
+        var (danismanDurumu, danismanlar) = await DanismanlarAsync(bolumler, cancellationToken);
+        return new(danismanDurumu, danismanlar);
     }
 
     /// <summary>Bölümün öğrencileri (numaraya göre tekil ve sıralı, danışman bilgisiyle).</summary>
     public Task<FakulteSonucu<IReadOnlyList<FakulteOgrenci>>> GetBolumOgrencileriAsync(
         string? bolum, string? fakulte, CancellationToken cancellationToken = default) =>
-        OgrencileriBirlestirAsync(b => BolumBirimi(b, bolum, fakulte),
+        OgrencileriBirlestirAsync(b => BolumMu(b, bolum, fakulte),
             o => Esit(FakulteKurallari.BolumAdi(o.Bolum), bolum) && (string.IsNullOrEmpty(fakulte) || Esit(o.Fakulte, fakulte)),
             cancellationToken);
 
-    /// <summary>Fakültenin bütün birimlerinin öğrencileri (numaraya göre tekil ve sıralı, danışman bilgisiyle).</summary>
+    /// <summary>Fakültenin bütün bölümlerinin öğrencileri (numaraya göre tekil ve sıralı, danışman bilgisiyle).</summary>
     public Task<FakulteSonucu<IReadOnlyList<FakulteOgrenci>>> GetFakulteOgrencileriAsync(
         string? fakulte, CancellationToken cancellationToken = default) =>
         OgrencileriBirlestirAsync(b => Esit(b.Fakulte, fakulte), o => Esit(o.Fakulte, fakulte), cancellationToken);
 
+    /// <summary>Danışman e-postası adrese girecek biçimdeyse küçük harfli hâli, değilse null.</summary>
+    public static string? Eposta(string? eposta)
+    {
+        var deger = eposta?.Trim().ToLowerInvariant();
+        return deger is { Length: >= 3 and <= 254 } && deger.Count(c => c == '@') == 1
+            && deger[0] != '@' && deger[^1] != '@'
+            && deger.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '.' or '_' or '-' or '@')
+            ? deger
+            : null;
+    }
+
+    private static bool OgrenciNoGecerli(string ogrenciNo) =>
+        ogrenciNo.Length is >= 5 and <= 15 && ogrenciNo.All(char.IsAsciiDigit);
+
     private static bool Esit(string? a, string? b) =>
         !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b) && string.Equals(a.Trim(), b.Trim(), StringComparison.Ordinal);
 
-    private static bool BolumBirimi(FakulteBirim birim, string? bolum, string? fakulte) =>
-        Esit(FakulteKurallari.BirimdenBolum(birim.BirimAdi), bolum)
-        && (string.IsNullOrEmpty(fakulte) || Esit(birim.Fakulte, fakulte));
+    private static bool BolumMu(FakulteBolumAyari ayar, string? bolum, string? fakulte) =>
+        Esit(FakulteKurallari.BolumAdi(ayar.Bolum), bolum)
+        && (string.IsNullOrEmpty(fakulte) || Esit(ayar.Fakulte, fakulte));
 
-    private async Task<(FakulteDurumu, IReadOnlyList<FakulteBirim>)> BirimleriSecAsync(
-        Func<FakulteBirim, bool> secim, CancellationToken cancellationToken)
+    private async Task<(FakulteDurumu, IReadOnlyList<FakulteBolumAyari>)> BolumleriSecAsync(
+        Func<FakulteBolumAyari, bool> secim, CancellationToken cancellationToken)
     {
-        var birimler = await GetBirimlerAsync(cancellationToken);
-        if (birimler.Veri is null)
+        var ayarlar = await GetAyarlarAsync(cancellationToken);
+        if (ayarlar.Veri is null)
         {
-            return (birimler.Durum, []);
+            return (ayarlar.Durum, []);
         }
 
-        var secilen = birimler.Veri.Where(b => b.BirimAdi is not null && b.Fakulte is not null && secim(b)).ToList();
+        var secilen = ayarlar.Veri.Bolumler.Where(secim).ToList();
         return (secilen.Count == 0 ? FakulteDurumu.Yok : FakulteDurumu.Var, secilen);
     }
 
-    private async Task<(FakulteDurumu, IReadOnlyList<FakultePersonel>?)> AkademisyenlerAsync(
-        IReadOnlyList<FakulteBirim> birimler, CancellationToken cancellationToken)
+    private async Task<(FakulteDurumu, IReadOnlyList<FakulteBirimDanismani>?)> DanismanlarAsync(
+        IReadOnlyList<FakulteBolumAyari> bolumler, CancellationToken cancellationToken)
     {
-        var akademisyenler = new Dictionary<string, FakultePersonel>(StringComparer.Ordinal);
-        foreach (var birim in birimler)
+        var danismanlar = new Dictionary<string, FakulteBirimDanismani>(StringComparer.Ordinal);
+        foreach (var bolum in bolumler)
         {
-            var sonuc = await GetBirimPersoneliAsync(birim.BirimKod, cancellationToken);
-            if (sonuc.Durum == FakulteDurumu.Ulasilamiyor)
+            var sonuc = await GetBirimDanismanlariAsync(bolum.BirimKod.Trim(), cancellationToken);
+            if (sonuc.Basarisiz)
             {
-                return (FakulteDurumu.Ulasilamiyor, null);
+                return (sonuc.Durum, null);
             }
 
-            foreach (var personel in sonuc.Veri?.Personel?.Where(p => FakulteKurallari.AkademikMi(p.Unvan)) ?? [])
+            foreach (var danisman in sonuc.Veri?.Danismanlar ?? [])
             {
-                akademisyenler.TryAdd(personel.Sicil, personel);
+                if (Eposta(danisman.Eposta) is { } eposta)
+                {
+                    danismanlar.TryAdd(eposta, danisman with { Eposta = eposta });
+                }
             }
         }
 
-        return (FakulteDurumu.Var, [.. akademisyenler.Values]);
+        return (FakulteDurumu.Var, [.. danismanlar.Values]);
     }
 
     private async Task<FakulteSonucu<IReadOnlyList<FakulteOgrenci>>> OgrencileriBirlestirAsync(
-        Func<FakulteBirim, bool> birimSecimi, Func<FakulteOgrenci, bool> ogrenciSecimi, CancellationToken cancellationToken)
+        Func<FakulteBolumAyari, bool> bolumSecimi, Func<FakulteOgrenci, bool> ogrenciSecimi, CancellationToken cancellationToken)
     {
-        var (durum, birimler) = await BirimleriSecAsync(birimSecimi, cancellationToken);
+        var (durum, bolumler) = await BolumleriSecAsync(bolumSecimi, cancellationToken);
         if (durum != FakulteDurumu.Var)
         {
             return new(durum, null);
         }
 
-        var (personelDurumu, akademisyenler) = await AkademisyenlerAsync(birimler, cancellationToken);
-        if (akademisyenler is null)
+        var (danismanDurumu, danismanlar) = await DanismanlarAsync(bolumler, cancellationToken);
+        if (danismanlar is null)
         {
-            return new(personelDurumu, null);
+            return new(danismanDurumu, null);
         }
 
         var ogrenciler = new SortedDictionary<string, FakulteOgrenci>(StringComparer.Ordinal);
-        foreach (var akademisyen in akademisyenler)
+        foreach (var danisman in danismanlar)
         {
-            var liste = await GetDanismanOgrencileriAsync(akademisyen.Sicil, cancellationToken);
-            if (liste.Durum == FakulteDurumu.Ulasilamiyor)
+            var liste = await GetDanismanAsync(danisman.Eposta!, cancellationToken);
+            if (liste.Basarisiz)
             {
-                return new(FakulteDurumu.Ulasilamiyor, null);
+                return new(liste.Durum, null);
             }
 
-            var danisman = liste.Veri?.Danisman?.Trim() is { Length: > 0 } ad
-                ? ad
-                : $"{akademisyen.Unvan.Trim()} {akademisyen.AdSoyad.Trim()}";
+            var ad = liste.Veri?.UnvanAdSoyad.Trim() is { Length: > 0 } unvanAd ? unvanAd : danisman.UnvanAdSoyad.Trim();
             foreach (var ogrenci in liste.Veri?.Ogrenciler.Where(ogrenciSecimi) ?? [])
             {
-                ogrenciler.TryAdd(ogrenci.OgrenciNo, ogrenci with { DanismanSicil = akademisyen.Sicil, Danisman = danisman });
+                ogrenciler.TryAdd(ogrenci.OgrenciNo, ogrenci with { Danisman = ad, DanismanEposta = danisman.Eposta });
             }
         }
 
@@ -253,8 +315,12 @@ public sealed class FakulteApiIstemcisi(
 
     public void Dispose() => _onbellek.Dispose();
 
-    private async Task<FakulteSonucu<T>> GetAsync<T>(string onek, string? kimlik, string sonek, Func<T, bool> gecerli,
-        CancellationToken cancellationToken)
+    /// <summary>
+    /// Durum ayrımı: 200 ve sözleşmeye uyan gövde → Var; 404 → Yok; bağlantı hatası, zaman aşımı ve 5xx → Ulasilamiyor;
+    /// diğer her durum kodu (ör. 422, 3xx) ve sözleşmeye uymayan gövde → SozlesmeUyusmuyor. Yol, adres ve gövde loglanmaz;
+    /// yalnızca durum kodu veya hata türü.
+    /// </summary>
+    private async Task<FakulteSonucu<T>> GetAsync<T>(string yol, Func<T, bool> gecerli, CancellationToken cancellationToken)
         where T : class
     {
         if (!ayarlar.Etkin)
@@ -262,13 +328,6 @@ public sealed class FakulteApiIstemcisi(
             return new(FakulteDurumu.Ulasilamiyor, null);
         }
 
-        // Adrese yalnızca harf ve rakamdan oluşan kimlik girer.
-        if (kimlik is not null && (kimlik.Length is 0 or > 32 || !kimlik.All(char.IsAsciiLetterOrDigit)))
-        {
-            return new(FakulteDurumu.Yok, null);
-        }
-
-        var yol = onek + kimlik + sonek;
         if (_onbellek.TryGetValue(yol, out FakulteSonucu<T> saklanan))
         {
             return saklanan;
@@ -280,36 +339,48 @@ public sealed class FakulteApiIstemcisi(
         {
             using var istemci = fabrika.CreateClient(HttpIstemciAdi);
             using var yanit = await istemci.GetAsync(yol, cancellationToken);
+            var kod = (int)yanit.StatusCode;
             if (yanit.StatusCode == HttpStatusCode.NotFound)
             {
                 return _onbellek.Set(yol, new FakulteSonucu<T>(FakulteDurumu.Yok, null), OnbellekSuresi);
             }
 
+            if (kod >= 500)
+            {
+                logger.LogWarning("Fakülte verisine ulaşılamadı: HTTP {Durum}.", kod);
+                return new(FakulteDurumu.Ulasilamiyor, null);
+            }
+
             if (yanit.StatusCode != HttpStatusCode.OK)
             {
-                logger.LogWarning("Fakülte verisi alınamadı: HTTP {Durum}.", (int)yanit.StatusCode);
-                return new(FakulteDurumu.Ulasilamiyor, null);
+                logger.LogError("Fakülte API sözleşmesi uyuşmuyor: HTTP {Durum}.", kod);
+                return new(FakulteDurumu.SozlesmeUyusmuyor, null);
             }
 
             var veri = await yanit.Content.ReadFromJsonAsync<T>(cancellationToken);
             if (veri is null || !gecerli(veri))
             {
-                logger.LogWarning("Fakülte verisi alınamadı: beklenmeyen yanıt.");
-                return new(FakulteDurumu.Ulasilamiyor, null);
+                logger.LogError("Fakülte API sözleşmesi uyuşmuyor: beklenmeyen yanıt gövdesi.");
+                return new(FakulteDurumu.SozlesmeUyusmuyor, null);
             }
 
             return _onbellek.Set(yol, new FakulteSonucu<T>(FakulteDurumu.Var, veri), OnbellekSuresi);
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException
-            or NotSupportedException or InvalidOperationException
-            && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            logger.LogError("Fakülte API sözleşmesi uyuşmuyor: {Hata}.", ex.GetType().Name);
+            return new(FakulteDurumu.SozlesmeUyusmuyor, null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException
+            || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             // Yalnızca hata türü loglanır (adres ve yanıt gövdesi yazılmaz).
-            logger.LogWarning("Fakülte verisi alınamadı: {Hata}.", ex.GetType().Name);
+            logger.LogWarning("Fakülte verisine ulaşılamadı: {Hata}.", ex.GetType().Name);
             return new(FakulteDurumu.Ulasilamiyor, null);
         }
     }
 }
+
 
 /// <summary>Fakülte istemcisinden çıkan her isteğin yapılandırılmış https sunucusuna giden bir GET olduğunu denetler.</summary>
 public sealed class FakulteApiKorumasi(FakulteApiAyarlari ayarlar) : DelegatingHandler

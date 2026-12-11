@@ -12,7 +12,7 @@ namespace Selcuk.Otomasyon.Danismanlik.Pages.Baskan;
 public class DanismanAtamaModel(
     IDanismanlikVeriKaynagi veri, BolumSartlari<DanismanlikSartlari> sartlar, FakulteVeriBildirimi fakulte) : PageModel
 {
-    /// <summary>Yalnızca fakülte verisinde dolu: bölümün akademik personeli.</summary>
+    /// <summary>Yalnızca fakülte verisinde dolu: bölümün danışmanları.</summary>
     public IReadOnlyList<DanismanAdayi>? Adaylar { get; private set; }
 
     public bool FakulteVerisi => fakulte.FakulteVerisi;

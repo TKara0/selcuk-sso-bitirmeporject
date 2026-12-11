@@ -52,6 +52,7 @@ public class IndexModel(FakulteApiIstemcisi fakulteApi, FakulteApiAyarlari fakul
         FakulteNotu = sonuc.Durum switch
         {
             FakulteDurumu.Ulasilamiyor => "Fakülte verisine şu an ulaşılamıyor; örnek veri gösteriliyor.",
+            FakulteDurumu.SozlesmeUyusmuyor => "Fakülte verisi şu an kullanılamıyor; örnek veri gösteriliyor.",
             FakulteDurumu.Yok => "Kayıt yok.",
             _ => null,
         };

@@ -15,30 +15,33 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
     `Selcuk.Roller`; açılışta hepsi oluşturulur, bir kullanıcının birden çok rolü olabilir), şifre politikası, hesap
     kilitleme.
   - **Kurumsal hesapla giriş** (`Kurumsal/`, ayar `KurumsalHesap`: `Mod` Kapali|TestApi, `ApiAdresi`, `ZamanAsimi`,
-    `OgrenciAlanAdi`, `PersonelAlanAdi`, `EkRoller` sicil → rol): appsettings.json'da Kapali, yalnızca
+    `OgrenciAlanAdi`, `PersonelAlanAdi`, `EkRoller` personel e-postası → rol, `OgrenciGirisi` varsayılan false): appsettings.json'da Kapali, yalnızca
     appsettings.Development.json'da TestApi; açılışta doğrulanır (https, süre > 0, Development/Testing dışında TestApi
     yok). Giriş alanı "Kullanıcı adı veya üniversite e-postası" (`YerlesimTests` giriş sayfasında "kurumsal" kelimesini
     yasaklar); iki alan adından biriyle biten değer `KurumsalGiris`'e gider, diğer her şey yerel yoldur. Şifreyi fakülte
     test API'si doğrular (POST `hesap/dogrula`), hiçbir yerde saklanmaz, her girişte yeniden sorulur. İlk girişte
     `PasswordHash` boş kullanıcı + `AspNetUserLogins` kaydı (`KurumsalHesap`, e-posta); kullanıcı adı öğrenci numarası
-    veya e-postanın yerel kısmı; ad, fakülte, bölüm (sondaki " Bölümü" atılır) her girişte API'den. Personel–e-posta
-    eşleşmesi tahmindir: adın ilk harfi + soyadı, ASCII (`KurumsalKurallar`); birden çok kişi uyarsa ret. Roller her
-    girişte hesaplanır (öğrenci; akademik unvan → akademisyen, değilse personel; danışmanlık öğrencisi varsa danisman;
-    `EkRoller`), değişirse `RolDegisikligiIslemi`. Kilit (kilitliyse API'ye sorulmaz), istek sınırı (API'den önce) ve 2FA
+    veya e-postanın yerel kısmı; ad, fakülte, bölüm (sondaki " Bölümü" atılır) her girişte API'den. API 2.1.0 (R26):
+    personelin kimliği küçük harfli e-posta; kişi `/danisman/{eposta}` + `/birim/{kod}/danismanlar` ile tam bir bölümde
+    bulunmalı (bulunamazsa/birden çoksa ret); öğrenci girişi API belgesi e-posta→numara kuralı vermediği için kapalı.
+    Roller her girişte hesaplanır (öğrenci; akademik unvan → akademisyen, değilse personel; danışmanlık öğrencisi varsa
+    danisman; `/ayarlar` `bolum_baskani_eposta` → o bölümde bolum_baskani (5 dk önbellek, API kapalıyken verilmez);
+    `EkRoller`), değişirse `RolDegisikligiIslemi`. Sorgu ucunda 404 kayıt yok; ağ/zaman aşımı/5xx ulaşılamıyor; 422 ve
+    beklenmeyen kod ayrı "sözleşme uyuşmuyor" logu (`KurumsalApiIstemcisi`). Kilit (kilitliyse API'ye sorulmaz), istek sınırı (API'den önce) ve 2FA
     yerel girişteki gibi (`KurumsalOturumAcici`); servis hatasında ret + ayrı mesaj. Denetim: `KurumsalGirisBasarili`,
     `KurumsalGirisBasarisiz`, `KurumsalServisHatasi`. Yerel şifresi olmayan hesaba şifremi unuttum, sıfırlama ve
     değiştirme kapalıdır; 2FA kapatma ve kurtarma kodu yenileme şifreyi API'ye sorar. HttpClient yönlendirme izlemez,
     yalnızca `ApiAdresi` sunucusuna gider (`YalnizApiSunucusu`), istek loglamaz. Yerel hesap hiçbir zaman devralınmaz.
     `EngelliOgrenimDurumlari` (varsayılan Pasif, Mezun, İlişiği Kesilmiş) içindeki öğrenci giremez (genel mesaj, denetim
-    `KurumsalGirisEngellendi`). Her girişte `sicil` veya `ogrenci_no` kullanıcı claim'i (AspNetUserClaims) yenilenir;
+    `KurumsalGirisEngellendi`). Her girişte `personel_eposta` veya `ogrenci_no` kullanıcı claim'i (AspNetUserClaims) yenilenir (eski `sicil` claim'i silinmez, yazılmaz; TekSifre `personnel_no` yalnızca ondan);
     yalnızca `profile` kapsamıyla id_token ve userinfo'da, access token'da yok.
   - **Bölüm yönetimi** (`Yonetim/`, sayfa `Pages/Yonetim/Bolum`): bölüm başkanı kendi bölümündeki akademisyen ve
     personele `Roller.BolumBaskaniAtayabilir` (danisman, bolum_sekreteri, intibak/staj/mezuniyet/mudek komisyonu,
     etik_kurul_uyesi, bolum_kurulu_uyesi) görevlerini verir/kaldırır; `bolum_baskani` ve `fakulte_sekreteri` yalnızca
-    seed veya `KurumsalHesap:EkRoller` ile. "BolumBaskani" politikası her GET/POST'ta üç şart ister: güncel kaynakta
+    seed, `KurumsalHesap:EkRoller` veya (başkanlık) fakülte API'sinin `/ayarlar`'ı ile. "BolumBaskani" politikası her GET/POST'ta üç şart ister: güncel kaynakta
     başkanlık (çerez claim'i değil), kullanıcı kaydında dolu `Bolum` (istekten bölüm alınmaz), en çok 15 dk `auth_time`
     (yalnızca şifre, girişin ikinci adımı ve kurumsal giriş yeniler). Yerel atama `RolDegisikligiIslemi`; kurumsal atama
-    sicille `BolumGorevAtamalari` tablosunda, her girişte hesaplanan roller + `EkRoller` + atamalar. Fakülte sistemi ve
+    e-postayla `BolumGorevAtamalari` tablosunda (migration `BolumGorevAtamaEpostasi` eski sicil kayıtlarını taşır, eşlenemeyeni silmez ve göstermez; kişi listesi `/birim/{kod}/danismanlar`, ekranda yalnızca danışmanlar notu), her girişte hesaplanan roller + `EkRoller` + atamalar. Fakülte sistemi ve
     yapılandırma rolleri salt okunur; başkan kendi rollerini değiştiremez. Denetim: `BolumGorevAtandi`,
     `BolumGorevKaldirildi`, `BolumYonetimReddedildi`. Bağlantı yalnızca başkana (hesap menüsü, Uygulamalarım). Genel bir
     yönetici rolü yoktur. **Uygulama erişimi** sekmesi (`Pages/Yonetim/Bolum/Erisim`, tablo `BolumErisimKisitlari`):
@@ -314,7 +317,7 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
   `docs/api-sozlesmeleri/danismanlik.md`, `iskur.md`, `mudek.md`, `sinav-analizi.md`.
 - **Melez veri kaynağı** (`VeriKaynagi:Mod=Melez`, `FakulteApi:Adres`/`ZamanAsimi`; Development'ta yalnızca
   Danışmanlık, Mezuniyet, ÇAP-Yandal, Lisans Projeleri, Bölüm Kurul Karar ve Demo OBİS; bölüm/fakülte öğrencileri
-  istemci yardımcılarıyla danışmanlık listelerinden birleştirilir; "Temsili ekran" bandı bu modda kaynağı söyler): kişi bilgisi fakülte test API'sinden, iş kayıtları örnek veriden; sicil/
+  istemci yardımcılarıyla danışmanlık listelerinden birleştirilir; "Temsili ekran" bandı bu modda kaynağı söyler): kişi bilgisi fakülte test API'sinden, iş kayıtları örnek veriden; personel_eposta/
   ogrenci_no claim'i olmayan (yerel) kullanıcıda Mock gibi. İstemci `Selcuk.Otomasyon.Ortak/FakulteApi.cs`
   (`FakulteApiIstemcisi`; yalnızca GET, hata fırlatmaz, 5 dk önbellek; Demo OBİS aynı dosyayı bağlantıyla derler).
   Ayrıntı `docs/api-sozlesmeleri/fakulte-test-api.md`.

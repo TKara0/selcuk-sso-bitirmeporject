@@ -1,0 +1,12 @@
+{
+  "birimkod": "033001",
+  "bolum": "Bilgisayar Mühendisliği",
+  "fakulte": "Teknoloji Fakültesi",
+  "danisman_sayisi": 4,
+  "danismanlar": [
+    { "unvan_ad_soyad": "Doç. Dr. Ecrin Karaca", "eposta": "ekaraca@selcuk.edu.tr", "ogrenci_sayisi": 2 },
+    { "unvan_ad_soyad": "Prof. Dr. Onur Ekinci", "eposta": "oekinci@selcuk.edu.tr", "ogrenci_sayisi": 1 },
+    { "unvan_ad_soyad": "Arş. Gör. Aleyna Bayram", "eposta": "abayram@selcuk.edu.tr", "ogrenci_sayisi": 1 },
+    { "unvan_ad_soyad": "Öğr. Gör. Yusuf Epostasız", "eposta": null, "ogrenci_sayisi": 1 }
+  ]
+}

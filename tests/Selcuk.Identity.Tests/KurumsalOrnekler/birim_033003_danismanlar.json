@@ -1,0 +1,10 @@
+{
+  "birimkod": "033003",
+  "bolum": "Makine Mühendisliği",
+  "fakulte": "Teknoloji Fakültesi",
+  "danisman_sayisi": 2,
+  "danismanlar": [
+    { "unvan_ad_soyad": "Dr. Öğr. Üyesi Onur Akın", "eposta": "oakin@selcuk.edu.tr", "ogrenci_sayisi": 1 },
+    { "unvan_ad_soyad": "Dr. Öğr. Üyesi Ayşe Belirsiz", "eposta": "abelirsiz@selcuk.edu.tr", "ogrenci_sayisi": 1 }
+  ]
+}

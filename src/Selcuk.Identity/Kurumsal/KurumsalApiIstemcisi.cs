@@ -6,37 +6,55 @@ using System.Text.Json.Serialization;
 namespace Selcuk.Identity.Kurumsal;
 
 /// <summary>
-/// Servise ulaşılamadı, zaman aşımı, beklenmeyen durum kodu veya beklenmeyen gövde. <see cref="Neden"/> denetim kaydına
-/// ve loga yazılabilecek kısa bir koddur; istek veya yanıt içeriği taşımaz.
+/// Kurumsal servis kullanılamadı. <see cref="Neden"/> denetim kaydına ve loga yazılabilecek kısa bir koddur; istek veya
+/// yanıt içeriği taşımaz. <see cref="SozlesmeUyusmuyor"/>: servis yanıt verdi ama beklenmeyen bir durum kodu (404 ve 5xx
+/// dışı, ör. 422) veya sözleşmeye uymayan gövde döndü; değilse ağ hatası, zaman aşımı ya da 5xx (ulaşılamıyor).
 /// </summary>
-public sealed class KurumsalServisException(string neden, Exception? ic = null)
+public sealed class KurumsalServisException(string neden, bool sozlesmeUyusmuyor = false, Exception? ic = null)
     : Exception($"Kurumsal hesap doğrulama servisi hatası: {neden}", ic)
 {
     public string Neden { get; } = neden;
+
+    public bool SozlesmeUyusmuyor { get; } = sozlesmeUyusmuyor;
 }
 
 public sealed record KurumsalOgrenci(
     [property: JsonPropertyName("ogrenci_no")] string? OgrenciNo,
-    [property: JsonPropertyName("ad_soyad")] string? AdSoyad,
+    [property: JsonPropertyName("ad")] string? Ad,
+    [property: JsonPropertyName("soyad")] string? Soyad,
     [property: JsonPropertyName("fakulte")] string? Fakulte,
     [property: JsonPropertyName("bolum")] string? Bolum,
-    [property: JsonPropertyName("ogrenim_durumu")] string? OgrenimDurumu);
+    [property: JsonPropertyName("ogrenim_durumu")] string? OgrenimDurumu)
+{
+    public string AdSoyad => $"{Ad?.Trim()} {Soyad?.Trim()}";
+}
 
-public sealed record KurumsalBirim(
+/// <summary>GET ayarlar: bir bölümün birim kodu, adı, fakültesi ve başkanı.</summary>
+public sealed record KurumsalBolumAyari(
     [property: JsonPropertyName("birimkod")] string? BirimKod,
-    [property: JsonPropertyName("birim_adi")] string? BirimAdi,
+    [property: JsonPropertyName("bolum")] string? Bolum,
     [property: JsonPropertyName("fakulte")] string? Fakulte,
-    [property: JsonPropertyName("personel")] IReadOnlyList<KurumsalPersonel>? Personel);
+    [property: JsonPropertyName("bolum_baskani")] string? BolumBaskani,
+    [property: JsonPropertyName("bolum_baskani_eposta")] string? BolumBaskaniEposta);
 
-public sealed record KurumsalPersonel(
-    [property: JsonPropertyName("sicil")] string? Sicil,
-    [property: JsonPropertyName("unvan")] string? Unvan,
-    [property: JsonPropertyName("ad_soyad")] string? AdSoyad);
+/// <summary>GET birim/{kod}/danismanlar satırı: yalnızca danışmanlık öğrencisi olan öğretim elemanları.</summary>
+public sealed record KurumsalDanisman(
+    [property: JsonPropertyName("unvan_ad_soyad")] string? UnvanAdSoyad,
+    [property: JsonPropertyName("eposta")] string? Eposta,
+    [property: JsonPropertyName("ogrenci_sayisi")] int? OgrenciSayisi);
+
+public sealed record KurumsalBirimDanismanlari(
+    [property: JsonPropertyName("birimkod")] string? BirimKod,
+    [property: JsonPropertyName("bolum")] string? Bolum,
+    [property: JsonPropertyName("fakulte")] string? Fakulte,
+    [property: JsonPropertyName("danismanlar")] IReadOnlyList<KurumsalDanisman>? Danismanlar);
 
 /// <summary>
-/// Fakülte test API'sinin istemcisi. Şifre yalnızca POST /hesap/dogrula gövdesindedir; istek ve yanıt hiç loglanmaz,
-/// yanıtlar önbelleğe alınmaz. Yönlendirme izlenmez ve istek yalnızca yapılandırılmış sunucuya gidebilir
-/// (<see cref="YalnizApiSunucusu"/>).
+/// Fakülte test API'sinin (sürüm 2.1.0) istemcisi. Şifre yalnızca POST /hesap/dogrula gövdesindedir; istek ve yanıt hiç
+/// loglanmaz, yanıtlar burada önbelleğe alınmaz (/ayarlar'ın önbelleği <see cref="KurumsalAyarKaynagi"/>'ndadır).
+/// Yönlendirme izlenmez ve istek yalnızca yapılandırılmış sunucuya gidebilir (<see cref="YalnizApiSunucusu"/>).
+/// Durum ayrımı: 200 → veri; sorgu uçlarında 404 → "kayıt yok" (null); ağ hatası, zaman aşımı, 5xx → ulaşılamıyor;
+/// diğer her kod (422, 3xx, kayıt sorgusu olmayan uçta 404) ve sözleşmeye uymayan gövde → sözleşme uyuşmuyor (ayrı log).
 /// </summary>
 public sealed class KurumsalApiIstemcisi(
     IHttpClientFactory fabrika, KurumsalHesapAyarlari ayarlar, ILogger<KurumsalApiIstemcisi> logger)
@@ -53,12 +71,13 @@ public sealed class KurumsalApiIstemcisi(
         [property: JsonPropertyName("eposta")] string? Eposta,
         [property: JsonPropertyName("dogrulandi")] bool? Dogrulandi);
 
-    public sealed record BirimOzeti(
-        [property: JsonPropertyName("birimkod")] string? BirimKod,
-        [property: JsonPropertyName("birim_adi")] string? BirimAdi,
-        [property: JsonPropertyName("fakulte")] string? Fakulte);
+    private sealed record AyarlarYaniti(
+        [property: JsonPropertyName("bolumler")] IReadOnlyList<KurumsalBolumAyari>? Bolumler);
 
-    private sealed record DanismanYaniti([property: JsonPropertyName("ogrenciler")] IReadOnlyList<JsonElement>? Ogrenciler);
+    private sealed record DanismanYaniti(
+        [property: JsonPropertyName("eposta")] string? Eposta,
+        [property: JsonPropertyName("ogrenci_sayisi")] int? OgrenciSayisi,
+        [property: JsonPropertyName("ogrenciler")] IReadOnlyList<JsonElement>? Ogrenciler);
 
     public async Task<bool> DogrulaAsync(string eposta, string sifre, CancellationToken cancellationToken)
     {
@@ -67,7 +86,7 @@ public sealed class KurumsalApiIstemcisi(
             yoksaNull: false, cancellationToken);
         return yanit is { Dogrulandi: { } sonuc } && string.Equals(yanit.Eposta, eposta, StringComparison.OrdinalIgnoreCase)
             ? sonuc
-            : throw new KurumsalServisException("beklenmeyen-yanit");
+            : throw Sozlesme("beklenmeyen-yanit");
     }
 
     /// <summary>Öğrenci yoksa (404) null.</summary>
@@ -81,57 +100,65 @@ public sealed class KurumsalApiIstemcisi(
             return null;
         }
 
-        return ogrenci.OgrenciNo == ogrenciNo && Dolu(ogrenci.AdSoyad, ogrenci.Fakulte, ogrenci.Bolum, ogrenci.OgrenimDurumu)
+        return ogrenci.OgrenciNo == ogrenciNo && Dolu(ogrenci.Ad, ogrenci.Soyad, ogrenci.Fakulte, ogrenci.Bolum, ogrenci.OgrenimDurumu)
             ? ogrenci
-            : throw new KurumsalServisException("beklenmeyen-yanit");
+            : throw Sozlesme("beklenmeyen-yanit");
     }
 
-    /// <summary>Bütün birimler, personel listeleriyle (sırayla; paralel istek atılmaz).</summary>
-    public async Task<IReadOnlyList<KurumsalBirim>> BirimlerAsync(CancellationToken cancellationToken)
+    /// <summary>Bölümler ve başkanları (GET ayarlar).</summary>
+    public async Task<IReadOnlyList<KurumsalBolumAyari>> AyarlarAsync(CancellationToken cancellationToken)
     {
-        var birimler = new List<KurumsalBirim>();
-        foreach (var ozet in await BirimOzetleriAsync(cancellationToken))
+        var yanit = await AlAsync<AyarlarYaniti>(
+            istemci => istemci.GetAsync("ayarlar", cancellationToken), yoksaNull: false, cancellationToken);
+        return yanit!.Bolumler is { } bolumler && bolumler.All(b => b is not null && Dolu(b.BirimKod, b.Bolum, b.Fakulte))
+            ? bolumler
+            : throw Sozlesme("beklenmeyen-yanit");
+    }
+
+    /// <summary>Bölümün danışmanları (GET birim/{kod}/danismanlar); birim tanımlı değilse (404) null.</summary>
+    public async Task<KurumsalBirimDanismanlari?> BirimDanismanlariAsync(string birimKodu, CancellationToken cancellationToken)
+    {
+        var birim = await AlAsync<KurumsalBirimDanismanlari>(
+            istemci => istemci.GetAsync($"birim/{Uri.EscapeDataString(birimKodu)}/danismanlar", cancellationToken),
+            yoksaNull: true, cancellationToken);
+        if (birim is null)
         {
-            birimler.Add(await BirimPersoneliAsync(ozet.BirimKod!, cancellationToken));
+            return null;
         }
 
-        return birimler;
-    }
-
-    /// <summary>Birim listesi (GET birimler).</summary>
-    public async Task<IReadOnlyList<BirimOzeti>> BirimOzetleriAsync(CancellationToken cancellationToken)
-    {
-        var ozetler = await AlAsync<List<BirimOzeti>>(
-            istemci => istemci.GetAsync("birimler", cancellationToken), yoksaNull: false, cancellationToken);
-        return ozetler!.All(ozet => Dolu(ozet?.BirimKod))
-            ? ozetler!
-            : throw new KurumsalServisException("beklenmeyen-yanit");
-    }
-
-    /// <summary>Bir birimin personeli (GET birim/{kod}/personel).</summary>
-    public async Task<KurumsalBirim> BirimPersoneliAsync(string birimKodu, CancellationToken cancellationToken)
-    {
-        var birim = await AlAsync<KurumsalBirim>(
-            istemci => istemci.GetAsync($"birim/{Uri.EscapeDataString(birimKodu)}/personel", cancellationToken),
-            yoksaNull: false, cancellationToken);
-        return birim?.Personel is not null && Dolu(birim.Fakulte)
-            && birim.Personel.All(p => p is not null && Dolu(p.Sicil, p.Unvan, p.AdSoyad))
+        return birim.Danismanlar is not null && Dolu(birim.Fakulte, birim.Bolum)
+            && birim.Danismanlar.All(d => d is not null && Dolu(d.UnvanAdSoyad) && d.OgrenciSayisi is not null)
             ? birim
-            : throw new KurumsalServisException("beklenmeyen-yanit");
+            : throw Sozlesme("beklenmeyen-yanit");
     }
 
-    /// <summary>Sicilin en az bir danışmanlık öğrencisi var mı (404 = danışman değil).</summary>
-    public async Task<bool> DanismanMiAsync(string sicil, CancellationToken cancellationToken)
+    /// <summary>
+    /// Danışmanın öğrenci sayısı (GET danisman/{eposta}); bu e-postayla eşleşmiş danışman yoksa (404) null. "Kayıt yok"
+    /// hata değildir: kişi danışman değildir.
+    /// </summary>
+    public async Task<int?> DanismanOgrenciSayisiAsync(string eposta, CancellationToken cancellationToken)
     {
         var yanit = await AlAsync<DanismanYaniti>(
-            istemci => istemci.GetAsync($"danisman/{Uri.EscapeDataString(sicil)}/ogrenciler", cancellationToken),
+            istemci => istemci.GetAsync($"danisman/{eposta}", cancellationToken),
             yoksaNull: true, cancellationToken);
-        return yanit is null
-            ? false
-            : yanit.Ogrenciler is { } ogrenciler ? ogrenciler.Count > 0 : throw new KurumsalServisException("beklenmeyen-yanit");
+        if (yanit is null)
+        {
+            return null;
+        }
+
+        return string.Equals(yanit.Eposta?.Trim(), eposta, StringComparison.OrdinalIgnoreCase) && yanit.Ogrenciler is { } ogrenciler
+            ? ogrenciler.Count
+            : throw Sozlesme("beklenmeyen-yanit");
     }
 
     private static bool Dolu(params string?[] degerler) => degerler.All(d => !string.IsNullOrWhiteSpace(d));
+
+    private KurumsalServisException Sozlesme(string neden, Exception? ic = null)
+    {
+        // Yalnızca neden kodu: adres, gövde ve şifre loglanmaz.
+        logger.LogError("Fakülte API sözleşmesi uyuşmuyor: {Neden}", neden);
+        return new KurumsalServisException(neden, sozlesmeUyusmuyor: true, ic);
+    }
 
     private async Task<T?> AlAsync<T>(Func<HttpClient, Task<HttpResponseMessage>> istek, bool yoksaNull,
         CancellationToken cancellationToken)
@@ -144,35 +171,56 @@ public sealed class KurumsalApiIstemcisi(
 
         // Yalnızca sayaç (Debug): adres, gövde ve sonuç loglanmaz.
         logger.LogDebug("Kurumsal API isteği sayısı: {Sayi}.", Interlocked.Increment(ref _istekSayisi));
+        HttpResponseMessage yanit;
         try
         {
             using var istemci = fabrika.CreateClient(HttpIstemciAdi);
-            using var yanit = await istek(istemci);
+            yanit = await istek(istemci);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new KurumsalServisException("zaman-asimi", ic: ex);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new KurumsalServisException("ulasilamiyor", ic: ex);
+        }
+
+        using (yanit)
+        {
+            var kod = (int)yanit.StatusCode;
             if (yoksaNull && yanit.StatusCode == HttpStatusCode.NotFound)
             {
                 return null;
             }
 
-            // Yalnızca 200: yönlendirme (3xx) izlenmez, 4xx ve 5xx de servis hatasıdır.
-            if (yanit.StatusCode != HttpStatusCode.OK)
+            if (kod >= 500)
             {
-                throw new KurumsalServisException($"http-{(int)yanit.StatusCode}");
+                throw new KurumsalServisException($"http-{kod}");
             }
 
-            return await yanit.Content.ReadFromJsonAsync<T>(cancellationToken)
-                ?? throw new KurumsalServisException("beklenmeyen-yanit");
-        }
-        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new KurumsalServisException("zaman-asimi", ex);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new KurumsalServisException("ulasilamiyor", ex);
-        }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
-        {
-            throw new KurumsalServisException("beklenmeyen-yanit", ex);
+            // Yalnızca 200: yönlendirme izlenmez; 422 ve diğer kodlar (kayıt sorgusu olmayan uçta 404 dahil) sözleşme dışıdır.
+            if (yanit.StatusCode != HttpStatusCode.OK)
+            {
+                throw Sozlesme($"http-{kod}");
+            }
+
+            try
+            {
+                return await yanit.Content.ReadFromJsonAsync<T>(cancellationToken) ?? throw Sozlesme("beklenmeyen-yanit");
+            }
+            catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                throw new KurumsalServisException("zaman-asimi", ic: ex);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new KurumsalServisException("ulasilamiyor", ic: ex);
+            }
+            catch (Exception ex) when (ex is JsonException or NotSupportedException or InvalidOperationException)
+            {
+                throw Sozlesme("beklenmeyen-yanit", ex);
+            }
         }
     }
 }

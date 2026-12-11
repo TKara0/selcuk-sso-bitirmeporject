@@ -48,8 +48,8 @@ public sealed record Toplanti(
     IReadOnlyList<GundemMaddesi> Maddeler,
     bool TutanakHazir = false);
 
-/// <summary>Kurul üyesi (Melez modda bölümün akademik personeli): "unvan ad soyad".</summary>
-public sealed record KurulUyesi(string Sicil, string Ad);
+/// <summary>Kurul üyesi (Melez modda bölümün danışmanları; kimlik e-postadır): "unvan ad soyad".</summary>
+public sealed record KurulUyesi(string Eposta, string Ad);
 
 /// <summary>POST /api/bolum-kurul/toplantilar gövdesi (bölüm token'daki kullanıcıdan belirlenir).</summary>
 public sealed record ToplantiFormu(DateOnly Tarih, string Yer);

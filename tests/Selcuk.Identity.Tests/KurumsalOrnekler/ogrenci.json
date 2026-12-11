@@ -1,13 +1,18 @@
 {
   "ogrenci_no": "202633001",
-  "ad_soyad": "Erkan Yavuz",
+  "ad": "Erkan",
+  "soyad": "Yavuz",
+  "cinsiyet": "E",
   "fakulte": "Teknoloji Fakültesi",
-  "bolum": "Bilgisayar Mühendisliği Bölümü",
+  "birimkod": "033001",
+  "bolum": "Bilgisayar Mühendisliği",
+  "ogretim_turu": "NO",
+  "okul_turu": "GOK",
   "sinif": 1,
   "gano": 0.0,
-  "mezun_olabilir": false,
-  "ogrenim_durumu": "Aktif",
-  "uyruk": "T.C.",
-  "danisman_sicil": "7121",
-  "danisman": "Doç. Dr. Ecrin Karaca"
+  "akts": 0.0,
+  "ogrenim_durumu": "OKUYOR",
+  "uyruk": "TÜRKİYE CUMHURİYETİ",
+  "danisman": "Doç. Dr. Ecrin Karaca",
+  "danisman_eposta": "ekaraca@selcuk.edu.tr"
 }

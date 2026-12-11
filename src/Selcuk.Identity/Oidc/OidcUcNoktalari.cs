@@ -184,7 +184,7 @@ public static class OidcUcNoktalari
 
             foreach (var claim in await userManager.GetClaimsAsync(user))
             {
-                if (claim.Type is OidcKimlik.SicilClaim or OidcKimlik.OgrenciNoClaim)
+                if (claim.Type is OidcKimlik.SicilClaim or OidcKimlik.OgrenciNoClaim or OidcKimlik.PersonelEpostaClaim)
                 {
                     claims[claim.Type] = claim.Value;
                 }

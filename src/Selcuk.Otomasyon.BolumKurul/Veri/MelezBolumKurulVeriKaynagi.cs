@@ -4,7 +4,8 @@ using Selcuk.Otomasyon.Ortak;
 namespace Selcuk.Otomasyon.BolumKurul.Veri;
 
 /// <summary>
-/// "Melez" veri kaynağı: kurul üyeleri (kullanıcının bölümünün akademik personeli) fakülte test API'sinden; toplantı,
+/// "Melez" veri kaynağı: kurul üyeleri (kullanıcının bölümünün danışmanları, GET birim/{kod}/danismanlar) fakülte test
+/// API'sinden; toplantı,
 /// karar ve katılım kayıtları örnek veriden.
 /// </summary>
 public sealed class MelezBolumKurulVeriKaynagi(
@@ -24,19 +25,19 @@ public sealed class MelezBolumKurulVeriKaynagi(
     {
         var k = KullaniciKapsami.Oku(
             httpContextAccessor.HttpContext?.User ?? throw new InvalidOperationException("İstek dışında veri okunamaz."));
-        if (!ayarlar.Etkin || k.Sicil is null)
+        if (!ayarlar.Etkin || k.PersonelEposta is null)
         {
             return null;
         }
 
-        var sonuc = await api.GetBolumAkademikPersoneliAsync(k.Bolum, k.Fakulte, cancellationToken);
-        if (sonuc.Durum == FakulteDurumu.Ulasilamiyor)
+        var sonuc = await api.GetBolumDanismanlariAsync(k.Bolum, k.Fakulte, cancellationToken);
+        if (sonuc.Basarisiz)
         {
-            bildirim.Ulasilamiyor();
+            bildirim.Hata(sonuc.Durum);
             return null;
         }
 
         bildirim.Fakulteden();
-        return [.. (sonuc.Veri ?? []).Select(p => new KurulUyesi(p.Sicil, $"{p.Unvan.Trim()} {p.AdSoyad.Trim()}"))];
+        return [.. (sonuc.Veri ?? []).Select(d => new KurulUyesi(d.Eposta!, d.UnvanAdSoyad.Trim()))];
     }
 }

@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Selcuk.Identity.Data;
 using Selcuk.Identity.Kurumsal;
-using Selcuk.Identity.Oidc;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
 namespace Selcuk.Identity.Yonetim;
@@ -41,31 +40,44 @@ public sealed class BolumSarti : IAuthorizationRequirement;
 public sealed class TazeKimlikSarti : IAuthorizationRequirement;
 
 /// <summary>
-/// Kullanıcı şu anda bölüm başkanı mı. Çerezdeki role claim'ine bakılmaz: yerel hesapta AspNetUserRoles, kurumsal
-/// hesapta hem canlı yapılandırmadaki KurumsalHesap:EkRoller:{sicil} (dosya değişince yeniden okunur) hem
-/// AspNetUserRoles.
+/// Kullanıcı şu anda bölüm başkanı mı. Çerezdeki role claim'ine bakılmaz: yerel hesapta AspNetUserRoles; kurumsal
+/// hesapta AspNetUserRoles ve iki kaynaktan biri: canlı yapılandırmadaki KurumsalHesap:EkRoller:{e-posta} (dosya
+/// değişince yeniden okunur) veya fakülte API'sinin /ayarlar'ında kullanıcının bölümü için bolum_baskani_eposta (5 dk
+/// önbellek). API kullanılamazsa API kaynaklı başkanlık verilmez (fail-closed); yapılandırmadaki geçerli kalır.
 /// </summary>
 public sealed class BolumBaskanligi(
     UserManager<ApplicationUser> userManager,
     KurumsalHesapAyarlari ayarlar,
+    KurumsalAyarKaynagi ayarKaynagi,
     IConfiguration configuration)
 {
-    public async Task<bool> GuncelBaskanMiAsync(ApplicationUser user)
+    public async Task<bool> GuncelBaskanMiAsync(ApplicationUser user, CancellationToken cancellationToken = default)
     {
         if (!await userManager.IsInRoleAsync(user, Roller.BolumBaskani))
         {
             return false;
         }
 
-        if (!(await userManager.GetLoginsAsync(user)).Any(l => l.LoginProvider == KurumsalGiris.Saglayici))
+        var kurumsal = (await userManager.GetLoginsAsync(user)).FirstOrDefault(l => l.LoginProvider == KurumsalGiris.Saglayici);
+        if (kurumsal is null)
         {
             return true;
         }
 
-        var sicil = (await userManager.GetClaimsAsync(user)).FirstOrDefault(c => c.Type == OidcKimlik.SicilClaim)?.Value;
-        return ayarlar.Etkin && sicil is not null
-            && (configuration.GetSection($"{KurumsalHesapAyarlari.Bolum}:EkRoller:{sicil}").Get<string[]>() ?? [])
-                .Contains(Roller.BolumBaskani, StringComparer.Ordinal);
+        if (!ayarlar.Etkin)
+        {
+            return false;
+        }
+
+        // Kurumsal hesabın anahtarı normalize edilmiş e-postadır (AspNetUserLogins.ProviderKey).
+        var eposta = kurumsal.ProviderKey;
+        if ((configuration.GetSection($"{KurumsalHesapAyarlari.Bolum}:EkRoller:{eposta}").Get<string[]>() ?? [])
+            .Contains(Roller.BolumBaskani, StringComparer.Ordinal))
+        {
+            return true;
+        }
+
+        return await ayarKaynagi.BaskanMiAsync(eposta, user.Fakulte, user.Bolum, cancellationToken);
     }
 }
 

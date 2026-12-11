@@ -16,20 +16,20 @@ public sealed class AdayTablosuTests
     {
         using var fabrika = new MelezFabrika<Program>(new SahteFakulteApi { EkOgrenciler = true });
         var html = await MelezFabrika<Program>.HtmlAsync(
-            fabrika.Kurumsal("ekaraca", "akademisyen,mezuniyet_komisyonu", sicil: "7121"), "/Komisyon/Adaylar");
+            fabrika.Kurumsal("ekaraca", "akademisyen,mezuniyet_komisyonu", eposta: SahteFakulteApi.Karaca), "/Komisyon/Adaylar");
 
         TabloyuDenetle(html, ["Öğrenci", "AKTS, GNO ve uygunluk", "Kontrol sonucu", "İşlem"]);
         Assert.Contains("data-kaynak=\"fakulte\"", html);
 
-        // Örnek kaydı olan aday: AKTS örnek veriden, GNO ve uygunluk API'den.
+        // Örnek kaydı olan aday: AKTS, GNO ve uygunluk API'den; eksik ders ve staj örnek veriden.
         var ornekli = Satir(html, "203011001");
         Assert.Contains("Uydurma Aday", ornekli);
-        Assert.Contains("<li>AKTS: 242 / 240</li>", ornekli);
+        Assert.Contains("<li>AKTS: 240 / 240</li>", ornekli);
         Assert.Contains("<li>GNO: 1,50</li>", ornekli);
         Assert.Contains("data-durum=\"olumsuz\">Henüz mezun olamaz</span>", ornekli);
 
         var orneksiz = Satir(html, SahteFakulteApi.Ogrenci1);
-        Assert.Contains("<li>AKTS: bilgi yok</li>", orneksiz);
+        Assert.Contains("<li>AKTS: 240 / 240</li>", orneksiz);
         Assert.Contains("<li>GNO: 3,40</li>", orneksiz);
         Assert.Contains("data-durum=\"olumlu\">Mezun olabilir</span>", orneksiz);
         Assert.Contains("Eksik ders: bilgi yok", orneksiz);

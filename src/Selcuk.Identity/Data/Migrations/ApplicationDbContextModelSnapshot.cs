@@ -17,7 +17,7 @@ namespace Selcuk.Identity.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -509,6 +509,10 @@ namespace Selcuk.Identity.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("Eposta")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
                     b.Property<string>("Fakulte")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -520,14 +524,18 @@ namespace Selcuk.Identity.Data.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("Sicil")
-                        .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Fakulte", "Bolum", "Eposta", "Rol")
+                        .IsUnique()
+                        .HasFilter("[Eposta] IS NOT NULL");
+
                     b.HasIndex("Fakulte", "Bolum", "Sicil", "Rol")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Sicil] IS NOT NULL");
 
                     b.ToTable("BolumGorevAtamalari", (string)null);
                 });

@@ -19,8 +19,8 @@
         .OrderBy(g => g.Key, StringComparer.Create(MezuniyetOtomasyonu.Tr, false)).ToList();
     IReadOnlyList<SayiKarti> sayilar = [new("Aday", fakulteAdaylari.Count, "aday"), new("Bölüm", bolumler.Count, "bolum")];
     <p class="ipucu" data-kaynak="fakulte">
-        Adaylar, bölüm, GNO ve mezuniyet uygunluğu: fakülte API'si (mezun olabilir olanlar). Dönem ve diploma hazırlığı:
-        örnek veri.
+        Adaylar, bölüm ve GNO: fakülte API'si (AKTS ve GNO şartını karşılayan son sınıf öğrencileri). Dönem ve diploma
+        hazırlığı: örnek veri.
     </p>
     <partial name="_SayiKartlari" model="sayilar" />
     @if (bolumler.Count == 0)

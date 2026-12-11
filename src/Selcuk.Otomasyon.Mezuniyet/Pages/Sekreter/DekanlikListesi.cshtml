@@ -20,13 +20,13 @@
 @if (Model.FakulteAdaylari is { } fakulteAdaylari)
 {
     <p class="ipucu" data-kaynak="fakulte">
-        Gönderilecek adaylar, GNO ve mezuniyet uygunluğu: fakülte API'si (mezun olabilir olanlar). AKTS, dönem ve
-        gönderilenler: örnek veri.
+        Gönderilecek adaylar, AKTS ve GNO: fakülte API'si (AKTS ve GNO şartını karşılayan son sınıf öğrencileri). Dönem
+        ve gönderilenler: örnek veri.
     </p>
     <partial name="_KayitTablosu" model="@(KayitTablosu.Olustur("Gönderilecek adaylar", fakulteAdaylari, a => a.OgrenciNo, "mezuniyet",
         new KayitSutunu<FakulteAdayi>("Öğrenci", a => $"{a.OgrenciAdi} ({a.OgrenciNo})"),
         new KayitSutunu<FakulteAdayi>("Dönem", a => a.Ornek?.Donem ?? "bilgi yok"),
-        new KayitSutunu<FakulteAdayi>("AKTS", a => a.Ornek?.ToplamAkts.ToString() ?? "bilgi yok", Sayi: true),
+        new KayitSutunu<FakulteAdayi>("AKTS", a => a.Akts.ToString("0.#", MezuniyetOtomasyonu.Tr), Sayi: true),
         new KayitSutunu<FakulteAdayi>("GNO", a => MezuniyetOtomasyonu.Gno(a.Gno), Sayi: true)))" />
 }
 else

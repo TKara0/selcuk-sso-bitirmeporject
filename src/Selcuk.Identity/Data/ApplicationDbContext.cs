@@ -34,7 +34,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<BolumGorevAtamasi>(entity =>
         {
             entity.ToTable("BolumGorevAtamalari");
-            entity.HasIndex(a => new { a.Fakulte, a.Bolum, a.Sicil, a.Rol }).IsUnique();
+            // Eski sicil kayıtları ve yeni e-posta kayıtları ayrı ayrı benzersizdir (boş anahtar dizine girmez).
+            entity.HasIndex(a => new { a.Fakulte, a.Bolum, a.Sicil, a.Rol }).IsUnique().HasFilter("[Sicil] IS NOT NULL");
+            entity.HasIndex(a => new { a.Fakulte, a.Bolum, a.Eposta, a.Rol }).IsUnique().HasFilter("[Eposta] IS NOT NULL");
         });
 
         builder.Entity<BolumSartDegeri>(entity =>

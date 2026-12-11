@@ -82,6 +82,22 @@ public sealed class ObisFakulteTests : IDisposable
         Assert.DoesNotContain(">GANO<", kesik);
     }
 
+    [Theory]
+    [InlineData("422")]
+    [InlineData("bozuk")]
+    public async Task Beklenmeyen_yanitta_genel_not_ve_ornek_veri_ayrinti_yok(string tur)
+    {
+        _api.Kes(tur);
+        var html = await Html(Ogrenci(Fabrika(), SahteFakulteApi.Ogrenci1, kurumsal: true));
+
+        Assert.Contains("Fakülte verisi şu an kullanılamıyor; örnek veri gösteriliyor.", html);
+        Assert.DoesNotContain("ulaşılamıyor", html);
+        Assert.DoesNotContain("422", html);
+        Assert.DoesNotContain("value_error", html);
+        Assert.Contains(Satir("Danışman", "Örnek Akademisyen"), html);
+        Assert.Equal([$"ogrenci/{SahteFakulteApi.Ogrenci1}"], _api.Yollar);
+    }
+
     [Fact]
     public async Task Mock_modda_APIye_istek_ve_rozet_yok()
     {

@@ -23,7 +23,17 @@ public static class FakulteKurallari
         return ad.EndsWith(BolumEki, StringComparison.Ordinal) ? ad[..^BolumEki.Length].TrimEnd() : ad;
     }
 
-    /// <summary>Birim bölüm değilse (ör. dekanlık) null.</summary>
-    public static string? BirimdenBolum(string? birimAdi) =>
-        birimAdi?.Trim().EndsWith(BolumEki, StringComparison.Ordinal) == true ? BolumAdi(birimAdi) : null;
+    /// <summary>
+    /// API 2.1.0 unvanı ve adı tek alanda verir ("Doç. Dr. Ecrin Karaca"). Baştaki akademik unvan (en uzun eşleşen)
+    /// ayrılır; tanınan bir unvan yoksa unvan null, metnin tamamı addır.
+    /// </summary>
+    public static (string? Unvan, string AdSoyad) UnvanAyir(string unvanAdSoyad)
+    {
+        var metin = string.Join(' ', unvanAdSoyad.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var unvan = AkademikUnvanlar
+            .Where(u => metin.StartsWith(u + " ", StringComparison.Ordinal))
+            .OrderByDescending(u => u.Length)
+            .FirstOrDefault();
+        return unvan is null ? (null, metin) : (unvan, metin[(unvan.Length + 1)..]);
+    }
 }

@@ -7,8 +7,8 @@ using System.Text.Json.Nodes;
 namespace Selcuk.Identity.Tests;
 
 /// <summary>
-/// Fakülte test API'sinin yerine geçen sahte HTTP handler (ağa çıkılmaz). Yanıtlar KurumsalOrnekler/*.json'dandır
-/// (kurgusal); şifre her örnekte çalışma anında üretilir. <see cref="Kural"/> bir yolu başka yanıtla değiştirir.
+/// Fakülte test API'sinin (sözleşme 2.1.0) yerine geçen sahte HTTP handler (ağa çıkılmaz). Yanıtlar
+/// KurumsalOrnekler/*.json'dandır (kurgusal); şifre her örnekte çalışma anında üretilir. Tanımsız yol 404 verir. <see cref="Kural"/> bir yolu başka yanıtla değiştirir.
 /// </summary>
 public sealed class SahteKurumsalApi : HttpMessageHandler
 {
@@ -31,6 +31,29 @@ public sealed class SahteKurumsalApi : HttpMessageHandler
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "KurumsalOrnekler", dosya));
 
     public static JsonNode OrnekDugumu(string dosya) => JsonNode.Parse(Ornek(dosya))!;
+
+    private static string OrnekYolu(string dosya) => Path.Combine(AppContext.BaseDirectory, "KurumsalOrnekler", dosya);
+
+    /// <summary>Bu e-postanın bölüm danışman listelerindeki ilk satırı (API'deki gibi büyük/küçük harf duyarsız).</summary>
+    private static JsonNode? DanismanSatiri(string eposta) =>
+        Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "KurumsalOrnekler"), "birim_*_danismanlar.json")
+            .Order(StringComparer.Ordinal)
+            .SelectMany(dosya => JsonNode.Parse(File.ReadAllText(dosya))!["danismanlar"]!.AsArray())
+            .FirstOrDefault(d => string.Equals((string?)d!["eposta"], eposta, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>GET danisman/{eposta}: listedeki öğrenci sayısı kadar (örnek öğrenciden kopyalanmış) öğrenci.</summary>
+    private static string DanismanYaniti(JsonNode satir)
+    {
+        var sayi = (int)satir["ogrenci_sayisi"]!;
+        var ogrenciler = new JsonArray([.. Enumerable.Range(0, sayi).Select(_ => OrnekDugumu("ogrenci.json"))]);
+        return new JsonObject
+        {
+            ["unvan_ad_soyad"] = (string?)satir["unvan_ad_soyad"],
+            ["eposta"] = (string?)satir["eposta"],
+            ["ogrenci_sayisi"] = sayi,
+            ["ogrenciler"] = ogrenciler,
+        }.ToJsonString();
+    }
 
     public static HttpResponseMessage Json(string govde, HttpStatusCode durum = HttpStatusCode.OK) =>
         new(durum) { Content = new StringContent(govde, Encoding.UTF8, "application/json") };
@@ -63,16 +86,11 @@ public sealed class SahteKurumsalApi : HttpMessageHandler
 
         return yol.Split('/') switch
         {
-            ["birimler"] => Json(Ornek("birimler.json")),
-            ["birim", var kod, "personel"] => Json(Ornek($"birim_{kod}_personel.json")),
-            ["danisman", "7121", "ogrenciler"] => Json(Ornek("danisman_7121_ogrenciler.json")),
-            ["danisman", var sicil, "ogrenciler"] => Json(JsonSerializer.Serialize(new
-            {
-                danisman_sicil = sicil,
-                danisman = (string?)null,
-                ogrenci_sayisi = 0,
-                ogrenciler = Array.Empty<object>(),
-            })),
+            ["ayarlar"] => Json(Ornek("ayarlar.json")),
+            ["birim", var kod, "danismanlar"] when File.Exists(OrnekYolu($"birim_{kod}_danismanlar.json")) =>
+                Json(Ornek($"birim_{kod}_danismanlar.json")),
+            ["danisman", "ekaraca@selcuk.edu.tr"] => Json(Ornek("danisman_ekaraca.json")),
+            ["danisman", var eposta] when DanismanSatiri(eposta) is { } satir => Json(DanismanYaniti(satir)),
             ["ogrenci", var no] when no == (string?)OrnekDugumu("ogrenci.json")["ogrenci_no"] => Json(Ornek("ogrenci.json")),
             _ => Json("""{"detail":"bulunamadı"}""", HttpStatusCode.NotFound),
         };

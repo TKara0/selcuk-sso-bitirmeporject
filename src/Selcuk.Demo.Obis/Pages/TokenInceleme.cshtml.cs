@@ -41,7 +41,8 @@ public class TokenIncelemeModel(IWebHostEnvironment environment) : PageModel
     {
         // Başlık (header)
         ["alg"] = "İmza algoritması",
-        ["sicil"] = "Kurumsal hesapta personel sicil numarası",
+        ["sicil"] = "Eski kurumsal hesaplarda kalmış personel sicil numarası (artık kimlik değil)",
+        ["personel_eposta"] = "Kurumsal hesapta personelin üniversite e-postası (personel kimliği)",
         ["ogrenci_no"] = "Kurumsal hesapta öğrenci numarası",
         ["kid"] = "İmzalayan anahtarın kimliği (JWKS'te aranır)",
         ["typ"] = "Token türü",

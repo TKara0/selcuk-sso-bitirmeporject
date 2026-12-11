@@ -20,11 +20,17 @@ public static class OidcKimlik
     public const string BolumClaim = "bolum";
 
     /// <summary>
-    /// Kurumsal hesabın sicili veya öğrenci numarası (kullanıcı claim'i; yerel hesaplarda yoktur). Profil bilgisidir:
-    /// yalnızca profile kapsamıyla id_token ve userinfo'ya girer, access token'a girmez.
+    /// Kurumsal hesabın kimliği (kullanıcı claim'i; yerel hesaplarda yoktur): personelde küçük harfli e-posta
+    /// (personel_eposta, fakülte API 2.1.0), öğrencide öğrenci numarası. "sicil" eski kurumsal hesaplarda kalmış olabilir
+    /// (silinmez, artık yazılmaz). Profil bilgisidir: yalnızca profile kapsamıyla id_token ve userinfo'ya girer, access
+    /// token'a girmez.
     /// </summary>
     public const string SicilClaim = "sicil";
     public const string OgrenciNoClaim = "ogrenci_no";
+    public const string PersonelEpostaClaim = "personel_eposta";
+
+    /// <summary>Kullanıcı claim'i olarak saklanan kurumsal kimlik türleri.</summary>
+    public static readonly string[] KurumsalKimlikClaimleri = [SicilClaim, OgrenciNoClaim, PersonelEpostaClaim];
 
     /// <summary>Kimlik sunucusu oturum kimliği (OIDC Back-Channel Logout 1.0, "sid").</summary>
     public const string SidClaim = "sid";
@@ -68,7 +74,7 @@ public static class OidcKimlik
         ClaimsIdentity identity, ApplicationUser user, UserManager<ApplicationUser> userManager)
     {
         var kullaniciClaimleri = await userManager.GetClaimsAsync(user);
-        foreach (var tur in new[] { SicilClaim, OgrenciNoClaim })
+        foreach (var tur in KurumsalKimlikClaimleri)
         {
             // Değer yoksa SetClaim önceki token'dan kalan claim'i de siler.
             identity.SetClaim(tur, kullaniciClaimleri.FirstOrDefault(c => c.Type == tur)?.Value);
@@ -121,7 +127,8 @@ public static class OidcKimlik
                 }
                 yield break;
 
-            case Claims.Name or Claims.PreferredUsername or FakulteClaim or BolumClaim or SicilClaim or OgrenciNoClaim:
+            case Claims.Name or Claims.PreferredUsername or FakulteClaim or BolumClaim or SicilClaim or OgrenciNoClaim
+                or PersonelEpostaClaim:
                 if (claim.Subject!.HasScope(Scopes.Profile))
                 {
                     yield return Destinations.IdentityToken;
