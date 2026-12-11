@@ -165,13 +165,26 @@ yoksa veya ortam Development değilse hiçbir şey yapılmaz.
 
 ## Örnek istemciler (çözüm dışı)
 
+Kitin dosyaları (paketler, test aracı), örneklerin derleme çıktısı, `node_modules` ve git dışı `teksifre-istemci.json`
+dosyaları **deponun dışındaki kit klasörüne** iner (R27): varsayılan `%LOCALAPPDATA%\selcuk-sso\teksifre`, iki betikte de
+`-KitKlasoru <klasör>` veya `SELCUK_TEKSIFRE_KIT` ortam değişkeniyle değişir (depo içi klasör reddedilir). `.gitignore`
+satırları yalnızca güvenlik ağıdır.
+
 - `ornekler/teksifre-ornek-istemci`: .NET, kitin `TekSifre.Client.AspNetCore` 0.2.1 paketi, `http://localhost:5401`.
-  `indir.ps1` paketi git dışı `indirilenler/`'e indirir, `teksifre-istemci.json`'u (git dışı) ve user-secrets'taki sırrı
-  üretir. `Properties/launchSettings.json` Development ortamını verir (user-secrets yalnızca o ortamda okunur).
+  `indir.ps1` paketi `<kit>\dotnet\paketler`'e, test aracını `<kit>\dotnet`'e indirir (SHA256 doğrulamasıyla),
+  `<kit>\dotnet\teksifre-istemci.json`'u ve user-secrets'taki sırrı üretir, `dotnet restore` yapar. Proje paketi
+  `Directory.Build.props`'taki `RestoreAdditionalProjectSources` ile bulur, derleme çıktısı (`bin`/`obj`, kitin dll'i dahil)
+  `<kit>\dotnet\artifacts`'e yazılır (`ArtifactsPath`). Çalıştırma: `dotnet run --project ornekler/teksifre-ornek-istemci`
+  (kit klasörünü değiştirdiysen `SELCUK_TEKSIFRE_KIT` de verilmeli). `Properties/launchSettings.json` Development ortamını
+  verir (user-secrets yalnızca o ortamda okunur).
 - `ornekler/teksifre-ornek-node`: Node, kitin `@teksifre/client` 0.1.0 paketi + Express, `http://localhost:5403`.
-  `kur.ps1` paketi ve aracı SHA256 doğrulamasıyla git dışı `indirilenler/`'e indirir, `npm install` yapar (bağımlılıklar
-  yalnızca bu klasörde; `node_modules` ve `package-lock.json` git dışı) ve sırrı rastgele üreten git dışı
-  `teksifre-istemci.json`'u yazar. Çalıştırma: `node ornekler/teksifre-ornek-node/sunucu.mjs`.
+  `kur.ps1` paketi ve aracı `<kit>\node`'a indirir, örneğin kaynağını (`sunucu.mjs`, `package.json`; bağımlılık
+  `file:teksifre-client-0.1.0.tgz`) oraya kopyalar ve `npm install`'ı orada yapar (Node modülleri betiğin klasöründen
+  arar), `<kit>\node\teksifre-istemci.json`'u yazar. Çalıştırma: `node "%LOCALAPPDATA%\selcuk-sso\teksifre\node\sunucu.mjs"`;
+  depodaki `sunucu.mjs` değişirse `kur.ps1` yeniden çalıştırılır.
+- İkisi birden: `python start.py --teksifre "%LOCALAPPDATA%\selcuk-sso\teksifre"` (klasör kuralı: bir alt düzeydeki
+  `dotnet\` ve `node\` dosyalarını bulur). Test aracı kendi klasöründe varsayılan argümanlarla:
+  `node teksifre-dogrula.mjs teksifre-istemci.json`.
 
 ## Doğrulama (2026-12-11)
 
@@ -181,7 +194,7 @@ yoksa veya ortam Development değilse hiçbir şey yapılmaz.
   veritabanı): varsayılan argümanlarla .NET örneği **9/9**, Node örneği **9/9**.
 - Tek giriş/çıkış: Node örneğine girildikten sonra Demo OBİS parola sorulmadan açıldı (yalnızca demo-obis'in kendi onay
   ekranı); Node örneğinden çıkınca Demo OBİS oturumu kapandı ve yeniden girişte parola soruldu.
-- Klasör: `--teksifre ornekler` iki örneği bir alt düzeyden buldu.
+- Klasör: `--teksifre ornekler` iki örneği bir alt düzeyden buldu (R27'den beri aynı kural kit klasörüyle: `--teksifre <kit>`).
 - Devralma: `staj-otomasyonu` kimlikli bir kopya dosyayla açılışta tek satır uyarı, kayıt TekSifre istemcisine geçti,
   R22 ekranında staj yoktu (diğer 10 otomasyon vardı); mod kapalı açılışta kayıt koddaki hâline döndü ve Staj'a
   `https://localhost:5001` üzerinden giriş çalıştı; mod kopyasız yeniden açılınca kayıt bizde kaldı.
@@ -190,6 +203,11 @@ yoksa veya ortam Development değilse hiçbir şey yapılmaz.
   `http://localhost:5000/`; baskan.test'in değiştirdiği şart "bölüm değeri" etiketiyle göründü; R22 kısıtı uyum modunda
   da çalıştı (oturum kapandı, 403 + kısıt cümlesi, açınca giriş). DemoParola rastgele değerden kitin parolasına
   değiştirilip yeniden başlatılınca 7 demo hesabın parolası eşitlendi; kitin aracı iki örnekte yine 9/9 ve 9/9.
+- R27 (2026-12-12, kit klasörü deponun dışında): `indir.ps1` ve `kur.ps1` varsayılan klasöre bir kez çalıştırıldı; geçici
+  LocalDB veritabanı (`--migration-uygula`), DemoParola yalnızca ortam değişkeninden, `run-all.ps1 -TekSifreIstemci <kit>
+  -ArkaPlan` (klasör kuralı iki dosyayı buldu). Test aracı her iki örneğin kit klasöründe varsayılan argümanlarla:
+  .NET **9/9**, Node **9/9**. Ardından depoda kit dosyası yok (`git status --ignored ornekler`: yalnızca izlenen
+  dosyalar), uygulamalar `durdur-hepsi.ps1` ile durduruldu, portlar boş, veritabanı silindi.
 
 ## Test
 

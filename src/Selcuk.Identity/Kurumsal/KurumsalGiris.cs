@@ -84,8 +84,9 @@ public sealed class KurumsalGiris(
         var mevcut = await userManager.FindByLoginAsync(Saglayici, eposta) ?? await userManager.FindByEmailAsync(eposta);
         var ogrenciAdresi = eposta.EndsWith("@" + ayarlar.OgrenciAlanAdi, StringComparison.Ordinal);
 
-        // Öğrenci e-postasından öğrenci numarasına geçiş kuralı doğrulanana kadar öğrenci e-postası API'ye gönderilmez.
-        if (ogrenciAdresi && !ayarlar.OgrenciGirisi)
+        // Öğrenci e-postası yalnızca öğrenci girişi açık VE numara kuralı seçili iken API'ye gönderilir
+        // (KurumsalHesap:OgrenciGirisi + OgrenciNoKurali=EpostaYerelKismi; varsayılan kapalı).
+        if (ogrenciAdresi && !ayarlar.OgrenciGirisiEtkin)
         {
             Reddet(mevcut, eposta, "ogrenci-girisi-kapali");
             return KurumsalGirisSonucu.OgrenciGirisiKapali;
@@ -103,6 +104,12 @@ public sealed class KurumsalGiris(
             || sifre.Length > KurumsalApiIstemcisi.EnUzunSifre)
         {
             return Reddet(mevcut, eposta, "gecersiz-bicim");
+        }
+
+        // EpostaYerelKismi kuralı: numaraya çevrilemeyen öğrenci adresi için şifre API'ye hiç gönderilmez.
+        if (ogrenciAdresi && OgrenciNumarasi(yerel) is null)
+        {
+            return Reddet(mevcut, eposta, "kisi-bulunamadi");
         }
 
         Kisi? kisi;
@@ -204,10 +211,19 @@ public sealed class KurumsalGiris(
 
     private string Ozet(string eposta) => denetim.KullaniciAdiOzeti(userManager.NormalizeName(eposta));
 
-    private async Task<(Kisi?, string?)> OgrenciBulAsync(string ogrenciNo, CancellationToken cancellationToken)
+    /// <summary>
+    /// EpostaYerelKismi kuralı: yerel kısım tamamen rakamsa ve API'nin öğrenci numarası kalıbına (5-15 hane) uyuyorsa
+    /// öğrenci numarasıdır; değilse null. Varsayım: Selçuk'ta öğrenci e-postası numara@ogr.selcuk.edu.tr biçimindedir
+    /// (gerçek test hesabıyla doğrulanmadı).
+    /// </summary>
+    public static string? OgrenciNumarasi(string yerelKisim) =>
+        yerelKisim.Length is >= 5 and <= 15 && yerelKisim.All(char.IsAsciiDigit) ? yerelKisim : null;
+
+    private async Task<(Kisi?, string?)> OgrenciBulAsync(string yerel, CancellationToken cancellationToken)
     {
-        // Varsayım: öğrenci e-postasının yerel kısmı öğrenci numarasıdır.
-        if (!ogrenciNo.All(char.IsAsciiDigit) || await api.OgrenciAsync(ogrenciNo, cancellationToken) is not { } ogrenci)
+        // Şifre API'de doğrulandıktan sonra: GET /ogrenci/{no} 200 dönmeli (404 → ret).
+        if (OgrenciNumarasi(yerel) is not { } ogrenciNo
+            || await api.OgrenciAsync(ogrenciNo, cancellationToken) is not { } ogrenci)
         {
             return (null, "kisi-bulunamadi");
         }

@@ -44,8 +44,12 @@ public sealed class KurumsalGirisTests : IDisposable
         ["KurumsalHesap:EkRoller:ekaraca@selcuk.edu.tr:1"] = Roller.BolumKuruluUyesi,
     };
 
-    /// <summary>Öğrenci e-postasıyla giriş varsayılan kapalı; öğrenci yolunu sınayan testler açar.</summary>
-    private SelcukIdentityFactory OgrenciAcik() => Fabrika(("KurumsalHesap:OgrenciGirisi", "true"));
+    /// <summary>
+    /// Öğrenci e-postasıyla giriş varsayılan kapalı; öğrenci yolunu sınayan testler açar. R27'den beri açmak iki ayar
+    /// ister: OgrenciGirisi=true ve OgrenciNoKurali=EpostaYerelKismi (yalnızca biri açıkken: OgrenciNoKuraliTests).
+    /// </summary>
+    private SelcukIdentityFactory OgrenciAcik() => Fabrika(("KurumsalHesap:OgrenciGirisi", "true"),
+        ("KurumsalHesap:OgrenciNoKurali", KurumsalHesapAyarlari.KuralEpostaYerelKismi));
 
     private IEnumerable<string> Yollar => _api.Istekler.Select(i => $"{i.Yontem} {i.Adres.AbsolutePath["/testapi/".Length..]}");
 
@@ -766,6 +770,8 @@ public sealed class KurumsalGirisTests : IDisposable
     [InlineData("KurumsalHesap:EkRoller:7121:0", "bolum_baskani", "Development", "sicil kullanılamaz")]
     [InlineData("KurumsalHesap:EkRoller:biri@ogr.selcuk.edu.tr:0", "bolum_baskani", "Development", "personel e-postası")]
     [InlineData("KurumsalHesap:OgrenciGirisi", "evet", "Development", "OgrenciGirisi")]
+    [InlineData("KurumsalHesap:OgrenciNoKurali", "Tahmin", "Development", "OgrenciNoKurali")]
+    [InlineData("KurumsalHesap:OgrenciNoKurali", "epostayerelkismi", "Development", "OgrenciNoKurali")]
     public void Gecersiz_ayar_Turkce_hatayla_reddedilir(string anahtar, string deger, string ortam, string beklenen)
     {
         var ayarlar = Ayarlar();

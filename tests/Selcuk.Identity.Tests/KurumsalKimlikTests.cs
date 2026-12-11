@@ -35,6 +35,8 @@ public sealed class KurumsalKimlikTests : IDisposable
             ["KurumsalHesap:Mod"] = "TestApi",
             ["KurumsalHesap:ApiAdresi"] = SahteKurumsalApi.Kok,
             ["KurumsalHesap:OgrenciGirisi"] = "true",
+            // R27: öğrenci girişi yalnızca numara kuralıyla birlikte açılır.
+            ["KurumsalHesap:OgrenciNoKurali"] = KurumsalHesapAyarlari.KuralEpostaYerelKismi,
         });
 
     public void Dispose() => _factory.Dispose();

@@ -36,19 +36,23 @@
 //   yürür). Ör. --ekranlar giris,hesabim,staj-ana --cikti TestResults\onizleme
 //
 // Ne yapar:
-//   - 4545, 5001, 5101, 5102, 5201, 5301-5311 portlarından biri doluysa durur (kullanıcının uygulamalarına dokunmaz).
-//   - Kimlik sunucusu için geçici bir LocalDB veritabanı (SelcukSSO_Ekran_<rastgele>) kurar; test kullanıcılarının
+//   - 4545, 5001, 5101, 5102, 5201, 5301-5311 portlarından biri doluysa veya logs/run-all.pids'teki süreçler hâlâ
+//     çalışıyorsa durur (kullanıcının uygulamalarına dokunmaz).
+//   - Kimlik sunucusu için geçici bir LocalDB veritabanı (SelcukSSO_Ekran_<rastgele>) kurar (şema: kimlik sunucusunun
+//     --migration-uygula seçeneği; çıkış kodu 4 bağlanılamadı, 5 uygulanamadı); test kullanıcılarının
 //     şifreleri ve demo istemci sırrı bu çalıştırma için rastgele üretilir, yalnızca bellekte ve başlatılan süreçlerin
 //     ortam değişkenlerinde durur (yazdırılmaz, dosyaya yazılmaz). Yalnızca test kullanıcıları (203011001,
 //     203011002, hoca.test, personel.test, komisyon.test, baskan.test, koordinator.test, etik.test, iskur.test,
 //     mudek.test) kullanılır.
-//   - Uygulamaları scripts/run-all.ps1 -TarayiciAcma ile başlatır; Tek Kapı'yı GEÇİCİ bir veri klasörüyle
+//   - Uygulamaları scripts/run-all.ps1 -TarayiciAcma -ArkaPlan ile başlatır (pencere açılmaz, çıktılar
+//     logs/<uygulama>.log, PID'ler logs/run-all.pids); Tek Kapı'yı GEÇİCİ bir veri klasörüyle
 //     (PORTAL_DATA_DIR) SSO modunda kendisi başlatır. Gerçek kasaya (araclar/tek-kapi/data) dokunmaz, okumaz.
 //     Tek Kapı'da yalnızca portal ekranları çekilir: hiçbir sistem "Aç"ılmaz, yönetilen tarayıcı başlatılmaz; kasaya
 //     yalnızca test/mock-sites.js'teki sahte bilgiler girilir.
 //   - QR kod, doğrulayıcı anahtarı ve kurtarma kodları çekimden önce örnek değerlerle değiştirilir (D1'deki gibi);
 //     her çekimden önce sayfada bu çalıştırmanın sırlarından (şifreler, anahtar, kodlar) biri var mı diye bakılır.
-//   - Bitince yalnızca kendi başlattığı süreçleri durdurur, geçici veritabanını ve veri klasörünü siler.
+//   - Bitince (hata olsa da) yalnızca kendi başlattığı süreçleri durdurur (PID kaydından scripts/durdur-hepsi.ps1 ve
+//     kendi başlattığı Tek Kapı), portların boşaldığını denetler, geçici veritabanını ve veri klasörünü siler.
 //
 // Bağımlılık: araclar/tek-kapi'deki Playwright (yeni paket kurulmaz). TLS doğrulaması kapatılmaz: tarayıcı ve Tek
 // Kapı .NET geliştirme sertifikasına Windows sertifika deposu üzerinden güvenir (dotnet dev-certs https --trust).
@@ -172,8 +176,35 @@ function calistir(komut, argumanlar, ortam = process.env) {
   if (sonuc.status !== 0) throw new Error(`${komut} ${argumanlar[0]} başarısız (çıkış kodu ${sonuc.status})`);
 }
 
-function powershell(betik) {
-  return spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', betik], { cwd: KOK, encoding: 'utf8' });
+// run-all.ps1 -ArkaPlan'ın PID kaydı: bu betiğin başlattığı uygulamalar yalnızca bu kayıttan (PID + başlangıç zamanı)
+// scripts/durdur-hepsi.ps1 ile kapatılır. Eskiden pencereler komut satırı eşleştirmesiyle bulunuyordu; kapatma komutunu
+// çalıştıran powershell'in kendi komut satırı da aynı kalıbı içerdiği için kendini öldürüyor, sıraya göre hiçbir
+// pencereyi kapatamıyordu ("0 pencere").
+const PID_DOSYASI = path.join(KOK, 'logs', 'run-all.pids');
+
+// Kayıttaki PID'lerden hâlâ çalışan var mı (kullanıcının kendi -ArkaPlan çalıştırması: ona dokunulmaz).
+function kayittaCalisanVarMi() {
+  if (!fs.existsSync(PID_DOSYASI)) return false;
+  return fs.readFileSync(PID_DOSYASI, 'utf8').split(/\r?\n/).some((satir) => {
+    const pid = Number(satir.split('\t')[0]);
+    if (!Number.isInteger(pid) || pid <= 0) return false;
+    try { process.kill(pid, 0); return true; } catch { return false; }
+  });
+}
+
+// Kimlik sunucusunun --migration-uygula seçeneği (dotnet-ef gerekmez). Çıkış kodları: 0 tamam, 4 veritabanına
+// bağlanılamadı, 5 migration uygulanamadı; diğerleri beklenmeyen hata. Bağlantı dizesi yazdırılmaz.
+function migrationUygula(ortam) {
+  const sonuc = spawnSync('dotnet', ['run', '--no-build', '--project', 'src/Selcuk.Identity', '--', '--migration-uygula'],
+    { cwd: KOK, env: ortam, stdio: 'inherit', shell: false });
+  switch (sonuc.status) {
+    case 0: return;
+    case 4: throw new Error('Migration uygulanamadı: LocalDB\'ye bağlanılamadı (çıkış kodu 4). '
+      + 'sqllocaldb info MSSQLLocalDB ile LocalDB\'nin çalıştığını denetle (sqllocaldb start MSSQLLocalDB).');
+    case 5: throw new Error('Migration uygulanamadı: veritabanı şemaya geçirilemedi (çıkış kodu 5). Ayrıntı yukarıdaki çıktıda.');
+    default: throw new Error(`Migration komutu beklenmeyen biçimde bitti (çıkış kodu ${sonuc.status}). `
+      + 'dotnet build SelcukSSO.sln ile derleme hatası var mı bak.');
+  }
 }
 
 const portDoluMu = (port, host) => new Promise((tamam) => {
@@ -1025,6 +1056,11 @@ async function main() {
       process.exit(1);
     }
   }
+  if (kayittaCalisanVarMi()) {
+    console.error('logs/run-all.pids içindeki uygulamalar hâlâ çalışıyor (run-all.ps1 -ArkaPlan). Önce onları kapat '
+      + '(scripts/durdur-hepsi.ps1 veya python start.py --durdur); bu betik onları kapatmaz.');
+    process.exit(1);
+  }
 
   fs.mkdirSync(D2, { recursive: true });
   if (TEZ) fs.mkdirSync(TEZ, { recursive: true });
@@ -1038,21 +1074,24 @@ async function main() {
     }
   }
 
-  const baslangic = new Date();
   const tekKapiVeri = fs.mkdtempSync(path.join(os.tmpdir(), 'tekkapi-ekran-'));
   if (path.resolve(tekKapiVeri).startsWith(path.join(TEK_KAPI, 'data'))) throw new Error('Geçici veri klasörü gerçek kasanın içinde olamaz.');
   let tekKapi = null;
   let tarayici = null;
   let veritabaniKuruldu = false;
+  let uygulamalarBaslatildi = false;
   try {
     console.log('Çözüm derleniyor ve geçici veritabanı kuruluyor...');
     calistir('dotnet', ['build', 'SelcukSSO.sln', '--nologo', '-v', 'q']);
+    // dotnet-ef yalnızca sondaki geçici veritabanı silme adımı için.
     calistir('dotnet', ['tool', 'restore']);
     veritabaniKuruldu = true;
-    calistir('dotnet', ['ef', 'database', 'update', '--no-build', '--project', 'src/Selcuk.Identity'], ORTAM);
+    migrationUygula(ORTAM);
 
-    console.log('Uygulamalar başlatılıyor (run-all.ps1 -TarayiciAcma)...');
-    calistir('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join('scripts', 'run-all.ps1'), '-TarayiciAcma'], ORTAM);
+    console.log('Uygulamalar başlatılıyor (run-all.ps1 -TarayiciAcma -ArkaPlan; çıktılar logs/<uygulama>.log)...');
+    uygulamalarBaslatildi = true;
+    calistir('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join('scripts', 'run-all.ps1'),
+      '-TarayiciAcma', '-ArkaPlan'], ORTAM);
 
     tekKapi = spawn(process.execPath, ['--use-system-ca', 'src/server.js', '--no-browser'], {
       cwd: TEK_KAPI,
@@ -1082,15 +1121,23 @@ async function main() {
   } finally {
     if (tarayici) await tarayici.close();
     if (tekKapi) tekKapi.kill();
-    // Yalnızca run-all.ps1'in bu çalıştırmada açtığı pencereler (ve içlerindeki dotnet süreçleri).
-    const kapat = powershell(
-      `$baslangic = [datetime]::Parse('${baslangic.toISOString()}').ToLocalTime(); ` +
-      `Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { ` +
-      `$_.CommandLine -like '*dotnet run --no-build --project*' -and $_.CommandLine -like '*${KOK.replace(/'/g, "''")}*' -and ` +
-      `$_.CreationDate -ge $baslangic } | ForEach-Object { taskkill /PID $_.ProcessId /T /F | Out-Null; $_.ProcessId }`);
-    const kapanan = (kapat.stdout || '').trim().split(/\s+/).filter(Boolean).length;
-    console.log(`Uygulamalar durduruldu (${kapanan} pencere).`);
+    // Yalnızca bu çalıştırmanın run-all.ps1 -ArkaPlan ile başlattığı süreçler (logs/run-all.pids: PID + başlangıç
+    // zamanı ve alt süreçleri). Başlangıçta kayıtta çalışan süreç yoktu; kayıt bu çalıştırmada yeniden yazıldı.
+    if (uygulamalarBaslatildi && fs.existsSync(PID_DOSYASI)) {
+      const durdur = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+        path.join('scripts', 'durdur-hepsi.ps1')], { cwd: KOK, encoding: 'utf8' });
+      const satirlar = (durdur.stdout || '').split(/\r?\n/);
+      const durdurulan = satirlar.filter((s) => s.includes(': durduruldu.')).length;
+      console.log(`Uygulamalar durduruldu (${durdurulan} süreç${durdur.status === 0 ? '' : '; durdur-hepsi.ps1 çıkış kodu ' + durdur.status}).`);
+      if (durdur.status !== 0) sorunlar.push('Bazı uygulamalar kapatılamadı: ' + satirlar.filter((s) => s.includes('kapatılamadı')).join(' '));
+    }
     await bekle(1500);
+    const acikPortlar = [];
+    for (const port of PORTLAR) {
+      if (await portDoluMu(port, '127.0.0.1') || await portDoluMu(port, '::1')) acikPortlar.push(port);
+    }
+    console.log(acikPortlar.length ? `Dikkat: şu portlar hâlâ dolu: ${acikPortlar.join(', ')}` : 'Bütün portlar boş.');
+    if (acikPortlar.length) sorunlar.push(`Bitişte dolu portlar: ${acikPortlar.join(', ')}`);
     if (veritabaniKuruldu) {
       const silme = spawnSync('dotnet', ['ef', 'database', 'drop', '--force', '--no-build', '--project', 'src/Selcuk.Identity'],
         { cwd: KOK, env: ORTAM, stdio: 'ignore' });

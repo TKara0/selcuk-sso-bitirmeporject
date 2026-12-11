@@ -38,6 +38,21 @@ public sealed class KurumsalHesapAyarlari
     public bool OgrenciGirisi { get; private init; }
 
     /// <summary>
+    /// Öğrenci e-postasından öğrenci numarasına geçiş kuralı ("KurumsalHesap:OgrenciNoKurali"): <see cref="KuralYok"/>
+    /// (varsayılan) veya <see cref="KuralEpostaYerelKismi"/>. Öğrenci girişi yalnızca <see cref="OgrenciGirisi"/> açık VE
+    /// kural <see cref="KuralEpostaYerelKismi"/> iken yapılır; aksi hâlde öğrenci e-postası API'ye gönderilmez.
+    /// Kural, Selçuk'ta öğrenci e-postasının numara@ogr.selcuk.edu.tr biçiminde olduğu varsayımına dayanır ve gerçek test
+    /// hesabıyla doğrulanmamıştır.
+    /// </summary>
+    public string OgrenciNoKurali { get; private init; } = KuralYok;
+
+    public const string KuralYok = "Yok";
+    public const string KuralEpostaYerelKismi = "EpostaYerelKismi";
+
+    /// <summary>Öğrenci e-postasıyla kurumsal giriş gerçekten yapılabilir mi (iki ayar birlikte).</summary>
+    public bool OgrenciGirisiEtkin => OgrenciGirisi && OgrenciNoKurali == KuralEpostaYerelKismi;
+
+    /// <summary>
     /// Bu öğrenim durumundaki öğrenci kurumsal hesapla giremez ("KurumsalHesap:EngelliOgrenimDurumlari"). Ayar yoksa
     /// <see cref="VarsayilanEngelliDurumlar"/>. API'de bugün görülen engelli durum yalnızca "Pasif"tir.
     /// </summary>
@@ -115,6 +130,12 @@ public sealed class KurumsalHesapAyarlari
             throw Hata("OgrenciGirisi true veya false olmalıdır.");
         }
 
+        var ogrenciNoKurali = bolum["OgrenciNoKurali"] ?? KuralYok;
+        if (ogrenciNoKurali is not (KuralYok or KuralEpostaYerelKismi))
+        {
+            throw Hata($"OgrenciNoKurali '{KuralYok}' veya '{KuralEpostaYerelKismi}' olmalıdır (verilen: '{ogrenciNoKurali}').");
+        }
+
         var durumBolumu = bolum.GetSection("EngelliOgrenimDurumlari");
         if (durumBolumu.Value is { Length: > 0 })
         {
@@ -143,6 +164,7 @@ public sealed class KurumsalHesapAyarlari
             PersonelAlanAdi = personel,
             EkRoller = ekRoller,
             OgrenciGirisi = ogrenciGirisi,
+            OgrenciNoKurali = ogrenciNoKurali,
         };
     }
 

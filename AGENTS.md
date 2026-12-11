@@ -15,7 +15,7 @@ alt uygulamalara OpenID Connect üzerinden giriş yapar. Oturum yönetimi token 
     `Selcuk.Roller`; açılışta hepsi oluşturulur, bir kullanıcının birden çok rolü olabilir), şifre politikası, hesap
     kilitleme.
   - **Kurumsal hesapla giriş** (`Kurumsal/`, ayar `KurumsalHesap`: `Mod` Kapali|TestApi, `ApiAdresi`, `ZamanAsimi`,
-    `OgrenciAlanAdi`, `PersonelAlanAdi`, `EkRoller` personel e-postası → rol, `OgrenciGirisi` varsayılan false): appsettings.json'da Kapali, yalnızca
+    `OgrenciAlanAdi`, `PersonelAlanAdi`, `EkRoller` personel e-postası → rol, `OgrenciGirisi` varsayılan false, `OgrenciNoKurali` Yok|EpostaYerelKismi varsayılan Yok; öğrenci girişi ikisi birlikte açıkken, yerel kısım 5-15 rakamsa numara, önce `hesap/dogrula` sonra `/ogrenci/{no}`; R27: ekran/ölçüm betikleri `-ArkaPlan` + PID kaydıyla kapatır ve `--migration-uygula` kullanır, TekSifre örnek kitleri depo dışında `%LOCALAPPDATA%\selcuk-sso\teksifre`): appsettings.json'da Kapali, yalnızca
     appsettings.Development.json'da TestApi; açılışta doğrulanır (https, süre > 0, Development/Testing dışında TestApi
     yok). Giriş alanı "Kullanıcı adı veya üniversite e-postası" (`YerlesimTests` giriş sayfasında "kurumsal" kelimesini
     yasaklar); iki alan adından biriyle biten değer `KurumsalGiris`'e gider, diğer her şey yerel yoldur. Şifreyi fakülte

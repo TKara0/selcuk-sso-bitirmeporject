@@ -1,6 +1,8 @@
 ﻿# Otomatik SSO ölçümü: çözümü derler, uygulamaları (kimlik sunucusu, Demo OBİS, Demo Yemekhane, Demo API)
-# run-all.ps1 -TarayiciAcma ile ölçüm modunda başlatır, tools/Selcuk.Olcum'u çalıştırır ve sonunda yalnızca bu betiğin
-# başlattığı uygulama pencerelerini kapatır. Sonuçlar docs/olcumler/sso-olcumler-<tarih>.csv/.json/.md.
+# run-all.ps1 -TarayiciAcma -ArkaPlan ile ölçüm modunda başlatır (önce kimlik sunucusunun --migration-uygula
+# seçeneğiyle bekleyen migration'ları uygular), tools/Selcuk.Olcum'u çalıştırır ve sonunda (hata olsa da) yalnızca bu
+# betiğin başlattığı süreçleri logs\run-all.pids kaydından kapatır, portların boşaldığını denetler.
+# Sonuçlar docs/olcumler/sso-olcumler-<tarih>.csv/.json/.md.
 # Kullanım (proje kökünden):
 #   powershell -ExecutionPolicy Bypass -File scripts\olcum-calistir.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts\olcum-calistir.ps1 -Tekrar 20 -Eszamanlilik "1,10"
@@ -32,6 +34,17 @@ if ($dolu) {
     exit 1
 }
 
+# run-all.ps1 -ArkaPlan'ın PID kaydında hâlâ çalışan süreç varsa (kullanıcının kendi çalıştırması) ölçüm başlamaz.
+$pidDosyasi = Join-Path $kok 'logs\run-all.pids'
+if (Test-Path -LiteralPath $pidDosyasi) {
+    $calisan = @(Get-Content -LiteralPath $pidDosyasi | Where-Object { $_ -match '^\d+\t' } | Where-Object {
+        Get-Process -Id ([int]($_ -split "`t")[0]) -ErrorAction SilentlyContinue })
+    if ($calisan.Count -gt 0) {
+        Write-Host 'logs\run-all.pids içindeki uygulamalar hâlâ çalışıyor. Önce onları kapat (scripts\durdur-hepsi.ps1 veya python start.py --durdur); bu betik onları kapatmaz.' -ForegroundColor Red
+        exit 1
+    }
+}
+
 Write-Host "Çözüm derleniyor (dotnet build SelcukSSO.sln -c $Yapilandirma)..."
 & dotnet build (Join-Path $kok 'SelcukSSO.sln') -c $Yapilandirma --nologo
 if ($LASTEXITCODE -ne 0) {
@@ -39,12 +52,41 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+# Bekleyen migration varsa kimlik sunucusu açılmaz: önce kimlik sunucusunun --migration-uygula seçeneği (dotnet-ef
+# gerekmez; yapılandırılmış veritabanına, python start.py --kurulum ile aynı adım). Bağlantı dizesi yazdırılmaz.
+Write-Host 'Veritabanı migration''ları denetleniyor (--migration-uygula)...'
+Push-Location $kok
+try {
+    & dotnet run --no-build -c $Yapilandirma --project 'src/Selcuk.Identity' -- --migration-uygula
+    $migrationKodu = $LASTEXITCODE
+} finally {
+    Pop-Location
+}
+switch ($migrationKodu) {
+    0 { }
+    4 {
+        Write-Host 'Migration uygulanamadı: LocalDB''ye bağlanılamadı (çıkış kodu 4). sqllocaldb info MSSQLLocalDB ile denetle (sqllocaldb start MSSQLLocalDB). Ölçüm başlatılmadı.' -ForegroundColor Red
+        exit 4
+    }
+    5 {
+        Write-Host 'Migration uygulanamadı: veritabanı şemaya geçirilemedi (çıkış kodu 5; ayrıntı yukarıda). Ölçüm başlatılmadı.' -ForegroundColor Red
+        exit 5
+    }
+    default {
+        Write-Host "Migration komutu beklenmeyen biçimde bitti (çıkış kodu $migrationKodu). Ölçüm başlatılmadı." -ForegroundColor Red
+        exit 1
+    }
+}
+
 $baslangic = Get-Date
 $cikisKodu = 1
+$uygulamalarBaslatildi = $false
 try {
-    # Bu betiğin başlattığı pencereler ortam değişkenlerini devralır.
+    # Bu betiğin başlattığı süreçler ortam değişkenlerini devralır.
     $env:Olcum__HizSiniriGevset = 'true'
-    & (Join-Path $PSScriptRoot 'run-all.ps1') -TarayiciAcma -Yapilandirma $Yapilandirma
+    # -ArkaPlan: PID'ler (başlangıç zamanıyla) logs\run-all.pids'e yazılır; kapatma yalnızca o kayıttan yapılır.
+    $uygulamalarBaslatildi = $true
+    & (Join-Path $PSScriptRoot 'run-all.ps1') -TarayiciAcma -ArkaPlan -Yapilandirma $Yapilandirma
 
     # Port açık olsa da açılıştaki seed (ölçüm kullanıcıları) bitmeden discovery yanıt vermeyebilir.
     $hazir = $false
@@ -73,17 +115,24 @@ try {
 } finally {
     Remove-Item Env:\Olcum__HizSiniriGevset -ErrorAction SilentlyContinue
 
-    # Yalnızca run-all.ps1'in bu çalıştırmada açtığı pencereler (ve içlerindeki dotnet süreçleri) kapatılır.
-    $pencereler = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" |
-        Where-Object {
-            $_.CommandLine -like '*dotnet run --no-build --project*' -and
-            $_.CommandLine -like "*$kok*" -and
-            $_.CreationDate -ge $baslangic
+    # Yalnızca bu çalıştırmanın başlattığı süreçler: logs\run-all.pids (PID + başlangıç zamanı ve alt süreçleri).
+    # Eskiden pencereler komut satırı eşleştirmesiyle bulunuyordu (ekran-goruntuleri.mjs'te kendi powershell'ini de
+    # eşleştirip öldürüyordu); PID kaydı yalnızca kendi süreçlerimizi kapatır.
+    if ($uygulamalarBaslatildi -and (Test-Path -LiteralPath $pidDosyasi)) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'durdur-hepsi.ps1')
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host 'Bazı uygulamalar kapatılamadı (yukarıya bak).' -ForegroundColor Red
         }
-    foreach ($p in $pencereler) {
-        & taskkill /PID $p.ProcessId /T /F | Out-Null
     }
-    Write-Host "Uygulamalar durduruldu ($(@($pencereler).Count) pencere). Süre: $([int]((Get-Date) - $baslangic).TotalMinutes) dk."
+    Start-Sleep -Milliseconds 1500
+    $kalan = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in $portlar } |
+        Select-Object -ExpandProperty LocalPort -Unique)
+    if ($kalan.Count -gt 0) {
+        Write-Host "Dikkat: şu portlar hâlâ dolu: $($kalan -join ', ')" -ForegroundColor Yellow
+    } else {
+        Write-Host 'Bütün portlar boş.'
+    }
+    Write-Host "Süre: $([int]((Get-Date) - $baslangic).TotalMinutes) dk."
 }
 
 exit $cikisKodu

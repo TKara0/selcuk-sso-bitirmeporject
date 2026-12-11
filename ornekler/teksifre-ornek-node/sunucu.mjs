@@ -2,7 +2,8 @@
 // kitin node.md ve kayit.md'sindeki yollar). Elle doğrulama içindir; ana çözümün parçası değildir.
 //
 // Ayarlar kitin varsayılanlarıdır: issuer TEKSIFRE_ISSUER yoksa http://localhost:5000. İstemci kimliği, sır ve adresler
-// git dışı teksifre-istemci.json'dan okunur (kur.ps1 üretir); sır hiçbir yere yazdırılmaz.
+// teksifre-istemci.json'dan okunur (kur.ps1 üretir); sır hiçbir yere yazdırılmaz. kur.ps1 bu dosyayı deponun dışındaki
+// kit klasörüne (%LOCALAPPDATA%\selcuk-sso\teksifre\node) kopyalar; örnek oradan, json ve node_modules'un yanından çalışır.
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import express from 'express';

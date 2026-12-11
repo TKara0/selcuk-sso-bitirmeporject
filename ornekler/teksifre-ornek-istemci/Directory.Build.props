@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    Kit klasörü (deponun DIŞINDA): SELCUK_TEKSIFRE_KIT ortam değişkeni, yoksa %LOCALAPPDATA%\selcuk-sso\teksifre.
+    indir.ps1 paketi <kit>\dotnet\paketler'e indirir; derleme çıktısı (bin/obj, kitin dll'i dahil) <kit>\dotnet\artifacts'e
+    yazılır, depoda kit dosyası kalmaz. Yalnızca bu örnek klasörü için geçerlidir (SelcukSSO.sln etkilenmez).
+  -->
+  <PropertyGroup>
+    <TekSifreKitKlasoru>$([MSBuild]::ValueOrDefault('$(SELCUK_TEKSIFRE_KIT)', '$(LOCALAPPDATA)\selcuk-sso\teksifre'))</TekSifreKitKlasoru>
+    <ArtifactsPath>$(TekSifreKitKlasoru)\dotnet\artifacts</ArtifactsPath>
+    <RestoreAdditionalProjectSources>$(TekSifreKitKlasoru)\dotnet\paketler</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+</Project>

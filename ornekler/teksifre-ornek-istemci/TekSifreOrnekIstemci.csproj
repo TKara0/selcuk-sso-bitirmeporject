@@ -3,7 +3,8 @@
   <!--
     Elle doğrulama örneği: TekSifre kitinin yayınlanmış .NET paketiyle yazılmış en küçük uygulama.
     Bu proje SelcukSSO.sln içinde DEĞİLDİR; derleme ve testlere girmez. Paket (yalnızca bu örnek için onaylandı)
-    depoya konmaz: indir.ps1 kitin Releases sayfasından indirip git dışı indirilenler/ klasörüne koyar.
+    depoya konmaz: indir.ps1 kitin Releases sayfasından deponun DIŞINDAKİ kit klasörüne indirir
+    (%LOCALAPPDATA%\selcuk-sso\teksifre\dotnet; Directory.Build.props). Derleme çıktısı da oradadır.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

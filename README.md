@@ -2,89 +2,121 @@
 
 ## Hızlı başlangıç
 
-Projeyi ilk kez açan biri için tek komutla bütün sistem (kimlik sunucusu, iki demo, Demo API ve on bir otomasyon).
+Tek komutla bütün sistem açılır: kimlik sunucusu, iki demo, Demo API ve on bir bölüm otomasyonu. Toplam 15 uygulamadır.
+Ayrıntılı komutlar [Kurulum](#kurulum) ve [Çalıştırma](#çalıştırma) bölümlerindedir.
 
-**Gereksinimler (Windows):** Python 3.10+, .NET 10 SDK, SQL Server LocalDB, HTTPS geliştirme sertifikası.
-Ayrıntı ve kurulum komutları: [Kurulum](#kurulum). Python tarafında yalnızca standart kütüphane kullanılır (`pip` yok).
+### Gereksinimler (Windows)
 
-**İlk kurulum (bir kez):**
+| Araç | Sürüm | Ne için |
+|---|---|---|
+| .NET SDK | 10 (10.0.402 SDK ve 10.0.13 çalışma zamanıyla doğrulandı; paketler 10.0.16) | bütün uygulamalar ve testler |
+| Python | 3.10 veya üstü, yalnızca standart kütüphane (`pip` yok) | `start.py`, kapsam ve ölçüm betikleri |
+| SQL Server LocalDB | `(localdb)\MSSQLLocalDB` | kimlik sunucusu veritabanı (`SelcukSSO`) |
+| HTTPS geliştirme sertifikası | `dotnet dev-certs https --trust` | uygulamalar birbirine https ile bağlanır |
+| Node.js | 22.15 veya üstü (yalnızca Tek Kapı ve ekran görüntüleri için; `engines` ve `--use-system-ca`) | `araclar/tek-kapi`, `scripts/ekran-goruntuleri.mjs` |
 
-```powershell
-python start.py --kurulum --deneme   # önce ne yapacağını göster (hiçbir şey yazmaz/uygulamaz; anahtar adları ve uygulanacak migration'lar)
-python start.py --kurulum            # eksik user-secrets değerlerini üretip yazar ve bekleyen migration'ları uygular (veritabanı)
-dotnet dev-certs https --trust       # sertifikaya güven (Windows onay penceresi açar)
-```
-
-Veritabanı için önerilen yol `python start.py --kurulum`'dur (dotnet-ef aracı gerekmez); `dotnet tool restore` ve
-`dotnet ef database update --project src/Selcuk.Identity` aynı işi yapan alternatiftir. **Uygulanmamış migration varken sistem
-açılmaz**: kimlik sunucusu açılışta bunu fark eder, bekleyen migration'ları adlarıyla ve çözümle birlikte yazıp
-sıfırdan farklı kodla (3) durur; `python start.py` da ön kontrolde aynı durumu gösterip hiçbir şey başlatmaz. Elle:
-`dotnet run --project src/Selcuk.Identity -- --migration-durumu` (bekleyenleri listeler; çıkış kodu 0 güncel, 3 bekleyen
-var, 4 veritabanına bağlanılamadı) ve `-- --migration-uygula` (bekleyenleri `Database.Migrate()` ile uygular; 0 tamam,
-4 bağlanılamadı, 5 uygulanamadı). İkisi de işini yapıp çıkar, web sunucusunu başlatmaz.
-
-`--kurulum` istemci sırlarını README'deki [Sırlar](#sırlar-user-secrets) kuralıyla (32 rastgele bayt, base64) üretir;
-kimlik sunucusundaki istemci sırrı ile uygulamadaki `Kimlik:ClientSecret` aynı değer olur. **Var olan hiçbir değeri
-değiştirmez**, değerleri ekrana, loga veya dosyaya yazmaz (yalnızca anahtar adlarını gösterir) ve sertifikayı kendiliğinden
-güvenilir yapmaz (komutu önerir).
-
-**Çalıştırma:**
+### Kurulum ve çalıştırma
 
 ```powershell
-python start.py
+python start.py --kurulum --deneme   # ne yapacağını gösterir; hiçbir şey yazmaz veya uygulamaz
+python start.py --kurulum            # eksik user-secrets değerlerini üretir, bekleyen migration'ları uygular
+dotnet dev-certs https --trust       # bir kez; Windows onay penceresi açar
+python start.py                      # ön kontroller, 15 uygulama, tarayıcıda https://localhost:5001
+python start.py --durdur             # başka bir oturumdan durdurur (çalışan pencerede Ctrl+C de olur)
 ```
 
-Betik ön kontrolleri yapar (Python, .NET 10, LocalDB ve veritabanı, sertifika, user-secrets anahtar adları, portlar; her
-biri ✓/✗ satırı, eksikse ne yapılacağını söyler ve durur), `scripts/run-all.ps1 -ArkaPlan` ile uygulamaları başlatır,
-her portun https ile cevap vermesini bekler, uygulama/adres/durum tablosunu ve test kullanıcılarının hangi uygulamaları
-gördüğünü yazar (şifre yazmaz), tarayıcıda https://localhost:5001 (Uygulamalarım) adresini açar ve açık kalır.
-Şifreleri görmek için: `dotnet user-secrets list --project src/Selcuk.Identity`.
+`--kurulum` var olan hiçbir değeri değiştirmez ve değerleri ekrana, loga ya da dosyaya yazmaz; yalnızca anahtar
+adlarını gösterir. Uygulanmamış migration varken kimlik sunucusu açılmaz (çıkış kodu 3) ve `start.py` de hiçbir şey
+başlatmaz. Elle denetlemek için `dotnet run --project src/Selcuk.Identity -- --migration-durumu` (0 güncel, 3 bekleyen
+var, 4 bağlanılamadı), uygulamak için `-- --migration-uygula` (0 tamam, 4 bağlanılamadı, 5 uygulanamadı) kullanılır.
+Diğer seçenekler: `--sadece staj,obis`, `--tarayici-acma`, `--zaman-asimi SN`. Cevap vermeyen uygulamanın
+`logs/<ad>.log` dosyasının son satırları gösterilir.
 
-**Gösterim hesapları:** her kullanıcı kategorisinden birer tane olan altı test hesabı ve şifreleri `TEST_KULLANICILARI.md`
-dosyasındadır (`start.py` her çalıştırmada üretir, git'e girmez; yalnızca dosyayı üretmek için `python start.py --hesaplar`).
-Dosya şifreleri bu bilgisayarın user-secrets'ından okur ve konsola yazmaz; `git check-ignore` dosyanın yok sayıldığını
-doğrulamazsa yazılmaz.
+### Demo hesaplar
 
-**Kurumsal hesapla deneme (yalnızca Development):** giriş sayfasındaki "Kullanıcı adı veya üniversite e-postası"
-alanına `ekaraca@selcuk.edu.tr` yazın; şifre fakülte test API'sinin sayfasındaki (https://tf.selcuk.edu.tr/testapi/)
-örnektedir (`start.py` onu git dışı `TEST_KULLANICILARI.md`'ye de yazar). Şifreyi API doğrular, kimlik sunucusu saklamaz.
-Hesap ilk girişte oluşturulur; personelin kimliği küçük harfli e-postasıdır (API 2.1.0 sicil vermez). Ad, bölüm
-(danışman listesinden) ve unvandan gelen roller (akademisyen, danışman) API'den; `/ayarlar`'daki bölüm başkanı e-postası
-o bölümün başkanlığını verir. Bölüm kurulu üyesi ve mezuniyet komisyonu üyesi (ve yapılandırmadan başkanlık)
-`appsettings.Development.json` > `KurumsalHesap:EkRoller` eşlemesinden gelir (anahtar personel e-postası). Uygulamalarım'da 12 kart görünür (İŞKUR yoktur). Veriler kurgusaldır. API'ye ulaşılamazsa
-yalnızca kurumsal giriş çalışmaz; yerel test hesapları etkilenmez. Kapatmak için `KurumsalHesap:Mod` = `Kapali`.
-Kurallar: [docs/DECISIONS.md](docs/DECISIONS.md), sınırlamalar: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
-Öğrenci e-postasıyla giriş varsayılan kapalıdır (`KurumsalHesap:OgrenciGirisi`): API 2.1.0 belgesi öğrenci e-postasından
-numaraya kuralı vermiyor. Açılırsa, öğrenim durumu engelli listede olan (ayar: `KurumsalHesap:EngelliOgrenimDurumlari`) öğrenci giremez.
+Bütün hesaplar kurgusaldır (`@test.local`). Şifreler depoda yoktur. `start.py` her çalıştırmada bu bilgisayardaki
+user-secrets'tan git dışı `TEST_KULLANICILARI.md` dosyasını üretir (yalnızca dosyayı üretmek için
+`python start.py --hesaplar`). Bu dosya `git check-ignore` ile doğrulanmadan yazılmaz.
 
-**Kurumsal hesapla hangi ekranlar API verisi gösterir** (Development'ta `VeriKaynagi:Mod=Melez`; otomasyonlarda
-alt bilgi "Kişi bilgileri fakülte test API'sinden, diğer veriler örnektir." ve rozet "Veri: fakülte API + örnek veri"):
+| Tür | Kullanıcı adı | Neyi gösterir |
+|---|---|---|
+| Öğrenci | `203011002` | öğrenci ekranları, Demo OBİS |
+| Akademisyen ve danışman | `hoca.test` | danışmanlık, ders ekranları |
+| Bölüm başkanı | `baskan.test` | bölüm yönetimi, onay ekranları |
+| Bölüm sekreteri | `sekreter.test` | evrak ve liste ekranları |
+| Fakülte sekreteri | `fakultesekreter.test` | fakülte kapsamlı listeler |
+| Komisyon üyesi | `komisyon.test` | intibak, staj, mezuniyet komisyonları, bölüm kurulu |
+
+Bu altı gösterim hesabının yanında 13 test kullanıcısı daha vardır. Rolleri ve hangi uygulamayı gördükleri
+[Roller ve test kullanıcıları](#roller-ve-test-kullanıcıları) bölümündedir.
+
+### Fakülte test API'si (2.1.0) ve kurumsal giriş
+
+Kurumsal giriş yalnızca Development'ta açıktır. Giriş alanına `ekaraca@selcuk.edu.tr` yazılır. Şifre fakülte test
+API'sinin herkese açık sayfasındaki örnektir (https://tf.selcuk.edu.tr/testapi/); `start.py` onu `TEST_KULLANICILARI.md`
+dosyasına da yazar. Şifreyi API doğrular, kimlik sunucusu saklamaz. Personelin kimliği küçük harfli e-postasıdır.
+Ad, bölüm ve unvandan gelen roller API'den, başkanlık `/ayarlar`'dan, ek görevler `KurumsalHesap:EkRoller`'dan gelir.
+API'ye ulaşılamazsa yalnızca kurumsal giriş çalışmaz. Kapatmak için `KurumsalHesap:Mod` = `Kapali`.
+
+Öğrenci e-postasıyla giriş varsayılan olarak kapalıdır. Açmak için iki ayar birlikte gerekir:
+`KurumsalHesap:OgrenciGirisi=true` ve `KurumsalHesap:OgrenciNoKurali=EpostaYerelKismi`. Bu kuralda
+`@ogr.selcuk.edu.tr` adresinin yerel kısmı 5-15 haneli bir rakam dizisiyse öğrenci numarası sayılır. Şifre önce
+`/hesap/dogrula` ile doğrulanır, sonra `/ogrenci/{no}` 200 dönmelidir. Öğrenim durumu engelli listedeyse giriş
+reddedilir. Selçuk'ta öğrenci e-postası numara@ogr.selcuk.edu.tr biçimindedir; kural bu varsayıma dayanır ve gerçek test
+hesabıyla doğrulanmamıştır.
+
+Development'ta (`VeriKaynagi:Mod=Melez`) kurumsal hesapla girildiğinde şu ekranlar kişi bilgisini API'den, iş
+kayıtlarını örnek veriden gösterir:
 
 | Ekran | Kim | API'den | Örnek veriden |
 |---|---|---|---|
-| Danışmanlık > Öğrenci listesi | danışman | öğrenciler, sınıf, GNO, öğrenim durumu | son görüşme |
-| Danışmanlık > Görüşme notları | danışman | not formundaki öğrenci listesi | notlar |
-| Danışmanlık > Danışmanım | öğrenci | danışman, sınıf, GNO | görüşme |
-| Danışmanlık > Danışman atama | bölüm başkanı | bölümün danışmanları, öğrencileri | kontenjan şartı |
-| Mezuniyet > Mezuniyet durumum | öğrenci | GNO, AKTS (uygunluk bölüm şartıyla) | zorunlu dersler, staj |
-| Mezuniyet > Mezuniyet adayları, Dekanlığa gidecek liste | komisyon, bölüm sekreteri | son sınıf adayları, AKTS, GNO | ders, staj, dönem |
-| Mezuniyet > Gelen mezuniyet listeleri | fakülte sekreteri | bütün bölümlerin adayları | dönem, diploma hazırlığı |
-| ÇAP-Yandal > Başvuru | öğrenci | GNO | başarı sırası, programlar |
-| ÇAP-Yandal > Gelen başvurular, Öğrenci takibi, Başvuru onayı | koordinatör, bölüm başkanı | başvuranın GNO ve sınıfı (API'de varsa) | başvuru ve ilerleme |
-| Lisans Projeleri > Eşleştirme | bölüm başkanı | hocalar (bölümün danışmanları), 4. sınıf öğrencileri | eşleşmeler, kontenjan |
-| Bölüm Kurul > Toplantı ve gündem, Gündem, Oylama | bölüm başkanı, kurul üyesi | kurul üyeleri (bölümün danışmanları), üye ve yeter sayı | toplantı, karar, katılım |
+| Danışmanlık > Öğrenci listesi, Görüşme notları, Danışmanım, Danışman atama | danışman, öğrenci, bölüm başkanı | öğrenciler, sınıf, GNO, öğrenim durumu, danışman | görüşmeler, notlar, kontenjan şartı |
+| Mezuniyet > Mezuniyet durumum, adaylar, listeler | öğrenci, komisyon, sekreterler | GNO, AKTS, son sınıf adayları | zorunlu dersler, staj, dönem |
+| ÇAP-Yandal > Başvuru ve takip ekranları | öğrenci, koordinatör, bölüm başkanı | GNO ve sınıf | başarı sırası, programlar, ilerleme |
+| Lisans Projeleri > Eşleştirme | bölüm başkanı | hocalar, 4. sınıf öğrencileri | eşleşmeler, kontenjan |
+| Bölüm Kurul > Toplantı, Gündem, Oylama | bölüm başkanı, kurul üyesi | kurul üyeleri, yeter sayı | toplantı, karar, katılım |
 | Demo OBİS > Anasayfa tablosu | öğrenci | öğrenci no, sınıf, danışman, GANO | diğer sekmeler |
 
-Diğer ekranlar ve altı otomasyon (İntibak, Staj, Etik Kurul, İŞKUR, MÜDEK, Sınav Analizi) örnek veri gösterir; yerel test hesaplarında hiçbir şey değişmez. Ayrıntı:
+Diğer ekranlar örnek veri gösterir; yerel test hesaplarında hiçbir şey değişmez. Ayrıntı:
 [docs/api-sozlesmeleri/fakulte-test-api.md](docs/api-sozlesmeleri/fakulte-test-api.md).
 
-**Durdurma:** çalışan pencerede `Ctrl+C` (`scripts/durdur-hepsi.ps1` çağrılır, portların kapandığı doğrulanır) ya da
-başka bir oturumdan `python start.py --durdur`.
+### Bölüm başkanı yönetimi
 
-Seçenekler: `--sadece staj,obis` (yalnızca seçili uygulamalar; kimlik sunucusu her zaman başlar), `--tarayici-acma`
-(tarayıcıyı açma), `--zaman-asimi SN` (uygulama başına cevap bekleme süresi, varsayılan 120). Cevap vermeyen uygulamanın
-`logs/<ad>.log` son satırları gösterilir ve kalan uygulamalar kapatılır. Tek Kapı başlatılmaz. `scripts/run-all.ps1`
-doğrudan da kullanılabilir ([Çalıştırma](#çalıştırma)).
+Bölüm başkanı `/Yonetim/Bolum` adresinde üç sekme kullanır. **Görevler** sekmesinde kendi bölümündeki akademisyen ve
+personele görev ve komisyon verir. **Uygulama erişimi** sekmesinde bir rolün bir bölüm otomasyonuna girişini kapatır
+(yalnızca daraltır). **Şart değerleri** sekmesinde otomasyonların bölüme göre değişen şartlarını tanımlı sınırlar
+içinde değiştirir. Her istekte güncel başkanlık ve son 15 dakikada giriş şartı aranır. Genel bir yönetici paneli
+yoktur. Kurallar: [docs/roller.md](docs/roller.md).
+
+### TekSifre uyum modu
+
+Fakülte grubunun TekSifre kitiyle yazılmış otomasyonlar, ayarlarını değiştirmeden bu sunucuya bağlanabilir. Mod
+isteğe bağlıdır, yalnızca Development'ta açılır ve varsayılan olarak kapalıdır. Örnek istemcilerin betikleri
+(`ornekler/teksifre-ornek-istemci/indir.ps1`, `ornekler/teksifre-ornek-node/kur.ps1`) kit dosyalarını deponun dışına,
+`%LOCALAPPDATA%\selcuk-sso\teksifre` klasörüne indirir. Klasör `-KitKlasoru` parametresiyle veya `SELCUK_TEKSIFRE_KIT`
+ortam değişkeniyle değiştirilebilir. Ayrıntı: [docs/teksifre-uyumu.md](docs/teksifre-uyumu.md).
+
+### Testler ve kapsam
+
+`dotnet test` 18 test projesinde 1560 test çalıştırır ve ağa çıkmaz. Tek Kapı'nın `npm test` komutu 35 + 14 kontrol
+çalıştırır. 2026-12-12'de ölçülen kod kapsamı (coverlet, migration'lar hariç) satırda %93,3, dalda %80,7'dir.
+Proje proje dağılım [docs/test-kapsami.md](docs/test-kapsami.md) dosyasındadır.
+
+### Bilinen kısıtlar (özet)
+
+Tam liste [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) dosyasındadır.
+
+- **Öğrenci kurumsal girişi doğrulanmadı** ([R24](docs/KNOWN_ISSUES.md)): kural varsayılan olarak kapalıdır ve gerçek
+  bir öğrenci test hesabıyla denenmemiştir.
+- **Yönetim ekranında 2FA zorunlu değil** ([R34](docs/KNOWN_ISSUES.md)): bölüm başkanı için 15 dakikalık yeniden
+  giriş şartı ve denetim kaydı vardır, ikinci aşama şartı yoktur.
+- **TekSifre kitiyle port çakışmaları** ([R38](docs/KNOWN_ISSUES.md)): kitin örnek uygulamaları 5101-5103 portlarını
+  kullanır, kit tablosunda 5301, 5310 ve 5311 de geçer. Uyum modunda portu çakışan uygulamamız o koşuda başlatılmaz ve
+  bir uyarı yazılır. Portlar değiştirilmedi.
+- **Bilgisayar Mühendisliği'nde iki başkan** ([R48](docs/KNOWN_ISSUES.md)): Development'ta API'nin `/ayarlar`'ı ve
+  yapılandırmadaki `EkRoller` başkanlığı birlikte geçerlidir.
+
+## Proje
 
 Bitirme projesi: fakülte ve bölüm web uygulamaları için merkezi kimlik sunucusu.
 
@@ -1441,7 +1473,8 @@ Varsayılan olarak yalnızca kimlik sunucusu (5000) ve Demo OBİS başlar; portu
 atlanır. Neyin uyumlu olduğu, yerel TekSifre ile farklar, devralma, rol atamaları ve portlar:
 [docs/teksifre-uyumu.md](docs/teksifre-uyumu.md). Kitin ve yerel TekSifre'nin hiçbir dosyası bu depoda yoktur; iki örnek
 istemci (`ornekler/teksifre-ornek-istemci`, .NET; `ornekler/teksifre-ornek-node`, Node) çözüm dışıdır ve kitin paketlerini
-kendi betikleriyle (`indir.ps1`, `kur.ps1`) git dışı klasöre indirir.
+kendi betikleriyle (`indir.ps1`, `kur.ps1`) **deponun dışına**, `%LOCALAPPDATA%\selcuk-sso\teksifre` klasörüne indirir
+(`-KitKlasoru` veya `SELCUK_TEKSIFRE_KIT` ile değişir).
 
 ## Yeni bir uygulamayı sisteme bağlamak
 
@@ -2106,7 +2139,9 @@ yakalanır.
 | `TestSifresiEsitlemeTests` (6, Identity: Fact 3 + Theory ×3) | Development açılışında gösterim hesabının değişen şifresi: yeni şifreyle giriş olur, eskisi reddedilir, kimlik sunucusu oturumu, refresh token ve istemci oturumu (Back-Channel Logout) kapanır, `neden=test-sifresi-esitleme` denetim kaydı yazılır, şifre denetim tablosunda ve logda yok; aynı değerle tekrar açılışta hiçbir şey olmaz; Testing, Staging ve Production'da eşitleme çalışmaz; listede olmayan kullanıcı, ölçüm kullanıcısı ve gösterim dışı test kullanıcıları etkilenmez; eksik veya politikaya uymayan değer hiçbir şeyi değiştirmez; 2FA açık kalır |
 | `Start_py_gosterim_hesaplari_koddakiyle_ayni`, `Hesap_listesi_dosyasi_gitignore_da_ve_izlenen_dosyalar_arasinda_yok` (StartPyTutarlilikTests) | start.py `GOSTERIM_HESAPLARI` ile `BaslangicVerisi.GosterimHesaplari` ve görünen adlar aynı, önerilen iki hesap en üstte; `TEST_KULLANICILARI.md` `.gitignore`'da, git yok sayıyor, hiçbir klasörde izlenen kopyası yok, start.py yazmadan önce `git check-ignore` çalıştırıyor |
 | `CsrfTests` (Identity: Fact 3 + Theory ×14) | Çalışan uygulamadan toplanan her POST işleyicisi (Login, IkiAdim, EkDogrulama, IkiAdimDogrulama Baslat/Etkinlestir/KodlariYenile/Kapat, SifreDegistir, SifremiUnuttum, SifreSifirla, Authorize, Logout) antiforgery'siz 400 alır, yan etki yok (oturum açılmaz, şifre/2FA/damga değişmez, e-posta gitmez, onay kaydı oluşmaz, çıkış yapılmaz), token'la aynı istek 400 almaz; işleyici listesi ve `[IgnoreAntiforgeryToken]` denetimi; protokol uçları (`/connect/token`, `/connect/revoke`, `/connect/userinfo`) antiforgery beklemez |
-| `KurumsalGirisTests` (76, Identity; sahte API, ağ yok) | Kapalı modda API'ye istek yok; personel kimliği küçük harfli e-posta, bölüm danışman listesinden, `/ayarlar`'dan başkanlık; öğrenci girişi varsayılan kapalı (API'ye istek gitmez); yerel test hesapları aynen giriyor; öğrenci ve personel girişinde şifresiz kullanıcı, API'den profil, bölüm adı normalleştirmesi; unvandan rol, danışman, `EkRoller`; ikinci girişte yenileme ve oturum kapatma; yanlış şifre, bulunamayan, belirsiz kişi; sorgu ucunda 404 kayıt yok; 5xx/bağlantı/zaman aşımında ulaşılamıyor, 422/beklenmeyen kod/yönlendirme/bozuk JSON'da ayrı "sözleşme uyuşmuyor" logu ve genel mesaj; var/yok sızmıyor; kilitte API'ye sorulmuyor; istek sınırı API'den önce; 2FA isteniyor, kapatma ve kod yenileme API'ye soruyor; yerel şifre atanamıyor; yerel hesap devralınmıyor; şifre log/denetim/veritabanında yok; token'da `role` ve `preferred_username`; ayar doğrulaması |
+| `OgrenciNoKuraliTests` (28, Identity; sahte API, ağ yok) | `OgrenciGirisi` ve `OgrenciNoKurali=EpostaYerelKismi` birlikte açık değilse eski davranış (kapalı mesajı, API'ye istek yok); varsayılan `Yok`; rakamsız veya 5-15 hane dışındaki yerel kısımda API'ye sorulmadan ret; şifre doğrulanmazsa öğrenci sorgulanmaz; `/ogrenci/{no}` 404 → ret; engelli öğrenim durumu → ret; geçerli durumda kabul ve istek sırası |
+| `BetikTutarlilikTests` (4) | `ekran-goruntuleri.mjs` ve `olcum-calistir.ps1`: `--migration-uygula` run-all'dan önce, `dotnet ef` yok, 0/4/5 kodları için mesaj; `-ArkaPlan` ve PID kaydıyla kapatma (`durdur-hepsi.ps1`), komut satırı eşleştirmesi ve `taskkill` yok; son `finally`'de kapatma ve port denetimi |
+| `KurumsalGirisTests` (78, Identity; sahte API, ağ yok) | Kapalı modda API'ye istek yok; personel kimliği küçük harfli e-posta, bölüm danışman listesinden, `/ayarlar`'dan başkanlık; öğrenci girişi varsayılan kapalı (API'ye istek gitmez); yerel test hesapları aynen giriyor; öğrenci ve personel girişinde şifresiz kullanıcı, API'den profil, bölüm adı normalleştirmesi; unvandan rol, danışman, `EkRoller`; ikinci girişte yenileme ve oturum kapatma; yanlış şifre, bulunamayan, belirsiz kişi; sorgu ucunda 404 kayıt yok; 5xx/bağlantı/zaman aşımında ulaşılamıyor, 422/beklenmeyen kod/yönlendirme/bozuk JSON'da ayrı "sözleşme uyuşmuyor" logu ve genel mesaj; var/yok sızmıyor; kilitte API'ye sorulmuyor; istek sınırı API'den önce; 2FA isteniyor, kapatma ve kod yenileme API'ye soruyor; yerel şifre atanamıyor; yerel hesap devralınmıyor; şifre log/denetim/veritabanında yok; token'da `role` ve `preferred_username`; ayar doğrulaması |
 | `KurumsalKimlikTests` (19, Identity; sahte API) | `personel_eposta`/`ogrenci_no` id_token ve userinfo'da, access token'da ve profile kapsamı olmadan yok; yerel hesapta claim yok; her girişte yenileniyor, eski `sicil` claim'i silinmiyor; engelli öğrenim durumunda genel mesaj ve ayrı denetim olayı; devam eden OBS durumları (OKUYOR, KAYIT DONDURMA…) giriyor; liste ayardan ve doğrulanıyor |
 | `FakulteApiTests` (21, Otomasyon.Ortak) | İstemci yalnızca GET (2.1.0 uçları: `/ayarlar`, `/birim/{kod}/danismanlar`, `/danisman/{eposta}`, `/ogrenci/{no}`), önbellek, 404 kayıt yok, 422 sözleşme uyuşmuyor, 500/yönlendirme/bozuk/zaman aşımı/bağlantı hatasında fırlatmıyor; başka sunucuya gitmiyor; ayar doğrulaması; "Melez" mod; claim okuma ve eşleme |
 | `DanismanlikMelezTests` (14), `MezuniyetMelezTests` (4), `ObisFakulteTests` (8) | Sahte fakülte API'siyle: danışman, öğrenci ve başkan ekranları, kapsam, kesintide not ve 200, yerel hesaplarda eski davranış ve istek yok, Mezuniyet'te GNO ve AKTS kaynağı, OBİS anasayfa, Melez rozeti |

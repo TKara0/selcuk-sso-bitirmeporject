@@ -2,7 +2,7 @@
   "name": "teksifre-ornek-node",
   "version": "0.0.0",
   "private": true,
-  "description": "TekSifre kitinin Node paketiyle yazılmış örnek istemci (elle doğrulama). Ana çözümün parçası değildir.",
+  "description": "TekSifre kitinin Node paketiyle yazılmış örnek istemci (elle doğrulama). Ana çözümün parçası değildir. kur.ps1 bu dosyayı ve sunucu.mjs'yi deponun dışındaki kit klasörüne kopyalar ve orada kurar; depoda npm install çalıştırma.",
   "type": "module",
   "main": "sunucu.mjs",
   "scripts": {
@@ -12,7 +12,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@teksifre/client": "file:indirilenler/teksifre-client-0.1.0.tgz",
+    "@teksifre/client": "file:teksifre-client-0.1.0.tgz",
     "express": "4.22.3"
   }
 }

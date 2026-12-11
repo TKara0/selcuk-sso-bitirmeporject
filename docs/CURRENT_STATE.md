@@ -1,7 +1,7 @@
 # CURRENT_STATE
 
-Son güncelleme: 2026-12-11 (R26, fakülte test API 2.1.0 uyumu).
-Son commit: bu belgeyi içeren "Fakülte test API 2.1.0 uyumu" (öncesi `182a911`); hash için `git log -1`.
+Son güncelleme: 2026-12-12 (R27, teslim öncesi temizlik ve prova).
+Son commit: bu belgeyi içeren "Teslim öncesi temizlik ve prova" (öncesi `db18f4b`), etiket `v1.0-rc1`; hash için `git log -1`.
 Dal `main`.
 
 ## Çalışanlar (kodda var ve testle kapsanıyor)
@@ -40,7 +40,8 @@ Dal `main`.
   `/danisman/{eposta}`, `/ogrenci/{no}`). Personelin kimliği küçük harfli e-posta (`personel_eposta` claim'i; eski `sicil`
   claim'i silinmez); bölüm başkanlığı `/ayarlar` + `EkRoller` birleşimi (API kapalıyken API kaynaklı başkanlık yok);
   görev atamaları e-postayla (migration `BolumGorevAtamaEpostasi`); öğrenci e-postasıyla giriş varsayılan kapalı
-  (`KurumsalHesap:OgrenciGirisi`, R42). Hata ayrımı: 404 kayıt yok, ağ/5xx ulaşılamıyor, 422/beklenmeyen "sözleşme uyuşmuyor".
+  (`KurumsalHesap:OgrenciGirisi`; KNOWN_ISSUES R24). R27: açmak için ayrıca
+  `KurumsalHesap:OgrenciNoKurali=EpostaYerelKismi` gerekir (varsayılan `Yok`). Hata ayrımı: 404 kayıt yok, ağ/5xx ulaşılamıyor, 422/beklenmeyen "sözleşme uyuşmuyor".
 
 ## Çalışmayan / eksik
 
@@ -51,6 +52,14 @@ Dal `main`.
 
 ## Doğrulama durumu
 
+- R27 (2026-12-12, teslim öncesi temizlik): `dotnet build` **0 uyarı** (NU190x dahil), `dotnet test SelcukSSO.sln`
+  (varsayılan paralel; 18 proje, **1560** test, başta 1526; Identity 664 → 698; atlanan 0), Tek Kapı `npm test` 35 + 14.
+  Kod kapsamı yeniden ölçüldü: satır **%93,3** (15043 / 16123), dal **%80,7** (5342 / 6617), 21 kaynak proje, Migrations
+  hariç (`test-kapsami.md`). Tez görselleri 52 (klasör = README listesi). Teslim provası: depodan ayrı bir klona
+  (`--no-local`, origin/main ile aynı commit), geçici LocalDB veritabanıyla `start.py --kurulum --deneme`, `--kurulum`
+  (7 migration), `--tarayici-acma`: 15 uygulama ayakta, discovery 200, `203011002` ile giriş, Uygulamalarım, Staj'a tek
+  girişle geçiş; `--durdur` sonrası portlar boş; klon ve veritabanı silindi. User-secrets bu makinenin değerleri olduğu
+  için temiz makine provası değildir. TekSifre uyum modunda .NET ve Node örnekleri depo dışı kit klasöründen 9/9.
 - R26 (2026-12-11, fakülte test API 2.1.0): `dotnet build` **0 uyarı** (NU190x dahil), `dotnet test SelcukSSO.sln`
   (varsayılan paralel; 18 proje, **1526** test, başta 1503; Identity 650 → 664, Otomasyon.Ortak 125 → 128, Demo OBİS
   71 → 73, Danışmanlık 55 → 58, Mezuniyet 55 → 56; atlanan 0), Tek Kapı `npm test` 35 + 14. Sözleşme ölçümü: 8 GET
@@ -137,7 +146,18 @@ Dal `main`.
 - Kod kapsamı R17 ve R18'de yeniden ölçülmedi; geçerli ölçüm 2026-12-03 (R16): satır %93,4 (11888 / 12722), dal %79,7
   (3763 / 4722).
 
-## Bu adımın değişiklikleri (R26)
+## Bu adımın değişiklikleri (R27)
+
+- `ekran-goruntuleri.mjs` ve `olcum-calistir.ps1`: uygulamaları `run-all.ps1 -ArkaPlan` ile başlatır, `finally`'de
+  yalnızca kendi PID kayıtlarını `durdur-hepsi.ps1` ile kapatır ve portların boş olduğunu denetler (KNOWN_ISSUES R47);
+  veritabanını `--migration-uygula` ile hazırlar (0/4/5 kodları için mesaj).
+- `ornekler/teksifre-ornek-*`: kit dosyaları ve `node_modules` deponun dışına (`%LOCALAPPDATA%\selcuk-sso\teksifre`,
+  `-KitKlasoru` veya `SELCUK_TEKSIFRE_KIT`).
+- `KurumsalHesap:OgrenciNoKurali` (`Yok` | `EpostaYerelKismi`, varsayılan `Yok`); varsayılanda davranış aynı.
+- `start.py --kurulum --deneme` artık "Kurulum tamam" yerine "Deneme tamam" yazar.
+- README başı teslim özeti olarak yeniden yazıldı; test-kapsami, KNOWN_ISSUES (R24, R41, R43, R47, R48), DECISIONS.
+
+## Önceki adım (R26)
 
 - `Selcuk.Otomasyon.Ortak/FakulteApi.cs` (2.1.0 uçları, `FakulteDurumu.SozlesmeUyusmuyor`), `Kurumsal/KurumsalApiIstemcisi.cs`,
   `Kurumsal/KurumsalAyarKaynagi.cs` (yeni; `/ayarlar` 5 dk önbellek, hata 30 sn), `KurumsalGiris.cs`, `KurumsalRolleri.cs`,

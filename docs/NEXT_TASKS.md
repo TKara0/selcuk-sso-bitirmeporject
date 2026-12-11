@@ -5,16 +5,17 @@ Kaynak: README > Yapılacaklar, tehdit modeli, mimari.md. Öncelikler koddan/bel
 
 | Görev | Öncelik (öneri) | Durum | Bağımlılık | Risk |
 |---|---|---|---|---|
+| **Teslimden sonra kalan işler (R27):** (1) tez metni ve görsellerin yerleştirilmesi; (2) elle ölçümler ve SUS anketi (aşağıdaki satır); (3) gerçek bir öğrenci test hesabıyla `KurumsalHesap:OgrenciNoKurali=EpostaYerelKismi` kuralının doğrulanması (KNOWN_ISSUES R24) | P0 | Bekliyor | Danışman, katılımcılar, fakülteden öğrenci test hesabı | Kural doğrulanmadan öğrenci kurumsal girişi açılmamalı |
 | Elle giriş ölçümleri (`manuel-giris-protokolu.md`), Tek Kapı ölçüm kayıtları ve SUS anketi — **kullanıcı yapacak** (şablonlar hazır; henüz ölçülmedi) | P0 (tez için) | Bekliyor | Gerçek katılımcı/gerçek sistem erişimi | Ölçülmemiş sayı yazılmaz |
 | Otomasyon API'si örneği (en az bir otomasyon için kaynak sunucusu; `VeriKaynagi:Mod=Api`) | P2 (isteğe bağlı) | Planlı | `api-sozlesmeleri/`, `<ad>.oku/.yaz` kapsamları | Gerçek veri/KVKK |
 | Tek Kapı'nın kaldırılması | Karar verildi ([DECISIONS](DECISIONS.md)): yeni işlere dahil edilmez, sonra iptal edilecek | **Kullanıcı kararı bekliyor** (tarih belirlenmedi) | Toplantı kararı | Kaldırılana kadar mevcut testleri (npm test 35 + 14) geçmeli |
 | Production hazırlığı (sertifika/anahtar yönetimi, gerçek `OpenIddict:Issuer`, dağıtık önbellek) | Öneri; mevcut kapsam dışı | Planlı | X.509 deposu/Key Vault; Redis/SQL | R3, R4, R8, R10; şu an Dev dışı açılmaz |
-| Test kapsamını yeniden ölç | P1 | Tamamlandı (2026-12-03, R16: satır %93,4, dal %79,7; `test-kapsami.md`) | – | – |
+| Test kapsamını yeniden ölç | P1 | Tamamlandı (2026-12-12, R27: satır %93,3, dal %80,7; `test-kapsami.md`) | – | – |
 | Performans ölçümü Release derlemesiyle | P1 | Tamamlandı (2026-11-24; `olcumler/derleme-karsilastirmasi-2026-11-24.md`) | – | Tek kullanıcılı süreler ortama duyarlı (KNOWN_ISSUES) |
 | Ekran görüntülerini ve tez görsellerini yenile | P1 | Tamamlandı (2026-11-25, R12; 96 ekran, 276 d2 PNG, tez 01-44) | `scripts/ekran-goruntuleri.mjs` | – |
 | `dotnet build`/`test`/`npm test` güncel yeşil durumunu doğrula | P1 | Yapıldı (R19: 1169 test, 35 + 14) | – | Her adımda tekrarlanır |
 | Fakülte test API'sine kalan ekranları (diğer otomasyonlar, OBİS sekmeleri, Demo API) bağlama | P2 (öneri) | R15-R16'da beş otomasyon ve OBİS anasayfa bağlandı; kalanı planlı | Kurumsal giriş (R14); `VeriKaynagi:Mod=Api` sözleşmeleri | R25: kurumsal kullanıcıda ekranlar boş |
-| Öğrenci kurumsal girişini açma (e-posta → öğrenci numarası kuralı belgelenince `KurumsalHesap:OgrenciGirisi=true`) ve gerçek API'de doğrulama; engelli öğrenim durumlarını OBS değerlerine güncelleme | P2 | Bekliyor (R26: kural belgede yok, `TEST_VERILERI.md` yok; giriş kapalı) | `TEST_VERILERI.md` veya API belgesinde kural (hocadan) | KNOWN_ISSUES R24, R43 |
+| Öğrenci kurumsal girişini açma (e-posta → öğrenci numarası kuralı belgelenince `KurumsalHesap:OgrenciGirisi=true`) ve gerçek API'de doğrulama; engelli öğrenim durumlarını OBS değerlerine güncelleme | P2 | Bekliyor (R26: kural belgede yok, `TEST_VERILERI.md` yok; giriş kapalı. R27: kural `KurumsalHesap:OgrenciNoKurali=EpostaYerelKismi` olarak kodlandı, varsayılan `Yok`; gerçek öğrenci test hesabıyla doğrulanmadı) | `TEST_VERILERI.md` veya API belgesinde kural (hocadan) | KNOWN_ISSUES R24, R43 |
 | R19: Bölüm yönetimi, görev ve komisyon atama | P1 | Tamamlandı (2026-12-04; `/Yonetim/Bolum`) | `roller.md` | R34-R36 |
 | R20: bölüm başkanının kendi bölümü için otomasyon şart değerlerini yönetmesi | P1 | Tamamlandı (2026-12-06; `/Yonetim/Bolum/Sartlar`) | `DECISIONS.md`, tehdit modeli E11-E12 | R37 (önbellek süresi kadar gecikme: varsayılan 5 dk, Development'ta 15 sn; R20b ile Mock modunda da okunur) |
 | R21: TekSifre uyum modu (kit istemcileri yalnızca Authority değiştirerek bağlanır) | P1 | Tamamlandı (2026-12-07; `docs/teksifre-uyumu.md`; kit aracı 9/9) | `docs/DECISIONS.md` | R38, R39 |

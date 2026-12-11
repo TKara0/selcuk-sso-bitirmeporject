@@ -847,7 +847,10 @@ def kurulum(uygulamalar: list[dict], deneme: bool) -> int:
         yaz("      dotnet dev-certs https --trust")
     yaz()
     if basarili and not uyusmayan:
-        yaz("Kurulum tamam. Şifreleri görmek için: dotnet user-secrets list --project src/Selcuk.Identity")
+        if deneme:
+            yaz("Deneme tamam: hiçbir şey yazılmadı veya uygulanmadı. Uygulamak için: python start.py --kurulum")
+        else:
+            yaz("Kurulum tamam. Şifreleri görmek için: dotnet user-secrets list --project src/Selcuk.Identity")
         return 0
     return 1
 

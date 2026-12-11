@@ -5,7 +5,9 @@
 kişi, hesap ve değerler kurgusal test verisidir (203011…, ORN-…, `@test.local`); QR kod, anahtar ve kurtarma kodları örnek
 değerlerle değiştirilmiştir. Son yenileme: 2026-12-03 (R17: 01-47 aynı adlarla toplu yenilendi, 48 eklendi;
 **48 görsel**). 49-50 bölüm yönetimi ekranıdır (2026-12-04,
-`--sadece yonetim`, yerel `baskan.test`; toplam **50 görsel**). 01-44 yerel test hesaplarıyla; 45-48 kurumsal hesapla (`--sadece kurumsal`), fakülte test API'sinin
+`--sadece yonetim`, yerel `baskan.test`); 51 Şart değerleri (2026-12-06) ve 52 Uygulama erişimi (2026-12-07) sekmeleri de
+öyle. Toplam **52 görsel** (2026-12-12'de klasörle ve betiğin `TEZ_SIRASI`'yla karşılaştırıldı: eksik, fazla veya yanlış
+adlı dosya yok). 01-44 yerel test hesaplarıyla; 45-48 kurumsal hesapla (`--sadece kurumsal`), fakülte test API'sinin
 verisiyle çekilir ve bu dördündeki kişi adları ve numaralar API'nin **kurgusal** verisidir. 18 ve 48, aday tablosu karta sığdırıldıktan
 sonra yenilendi (R18). Aynı ekranların açık/koyu/mobil hâlleri:
 [docs/tasarim/d2/](../tasarim/d2/README.md).
@@ -62,3 +64,5 @@ sonra yenilendi (R18). Aynı ekranların açık/koyu/mobil hâlleri:
 | 48 | `48-kurumsal-mezuniyet-adaylar.png` (Melez: son sınıf adayları, API'den AKTS ve GNO, uygunluk bölüm şartıyla; API 2.1.0) |
 | 49 | `49-yonetim-liste.png` (Bölüm yönetimi: bölümün kişileri ve görevleri, kaynağıyla) |
 | 50 | `50-yonetim-kaldirma-onayi.png` (görev kaldırma onayı, görev ekleme formu, son değişiklikler) |
+| 51 | `51-yonetim-sartlar-liste.png` (Bölüm yönetimi, Şart değerleri sekmesi: otomasyon şartlarının bölüm değerleri) |
+| 52 | `52-yonetim-erisim-liste.png` (Bölüm yönetimi, Uygulama erişimi sekmesi: bölüm otomasyonlarına rol bazında erişim) |
